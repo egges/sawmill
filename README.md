@@ -26,8 +26,9 @@ it. Run it again any time to reinstall.
 
 Or install it by hand:
 
-1. Download the `.dmg` from the
-   [latest release](https://github.com/egges/sawmill/releases/latest).
+1. Download
+   [Sawmill_aarch64.dmg](https://github.com/egges/sawmill/releases/latest/download/Sawmill_aarch64.dmg)
+   from the latest release.
 2. Open it and drag **Sawmill** to Applications.
 3. Open Sawmill. The first time, macOS blocks it, because the app isn't
    notarized by Apple yet. Go to **System Settings › Privacy & Security**,

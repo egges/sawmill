@@ -112,3 +112,15 @@ jobs:
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
+      # The .dmg gets a name without the version, so
+      # releases/latest/download/Sawmill_aarch64.dmg always links to the
+      # newest one (for the website and the README).
+      - name: Give the .dmg a stable name
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dmg="Sawmill_${GITHUB_REF_NAME#v}_aarch64.dmg"
+          cp "apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/$dmg" \
+            "$RUNNER_TEMP/Sawmill_aarch64.dmg"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/Sawmill_aarch64.dmg" --clobber
+          gh release delete-asset "$GITHUB_REF_NAME" "$dmg" --yes
