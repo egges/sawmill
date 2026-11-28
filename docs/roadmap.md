@@ -243,8 +243,10 @@ moved to step 5.
       (`packages/editor/src/callouts.ts`). The importer turns Notion's
       exported callouts (`<aside>` blocks, icon first) into callouts
       (`docsync::import::callouts`; checked against the documented format,
-      not yet a real export). Not yet: Obsidian's titles after the marker
-      (`> [!faq] Title` stays a quote, #66), and choosing an emoji, which
+      not yet a real export). Obsidian's titles and fold signs
+      (`> [!faq]- Title`) are kept as written (#66): the title is just the
+      callout's first line of text, and there's no way to add one, since
+      GitHub then shows a plain quote. Not yet: choosing an emoji, which
       waits for the emoji picker.
 - [x] **Toggles.** Toggle lists and toggle heading 1–3, as in Notion: a
       line of text or a heading with an arrow, and blocks folded under it,

@@ -24,5 +24,5 @@
 > [!tip]
 > Obsidian writes the type in lowercase.
 
-> \[!faq] A title after the marker
-> This one stays a quote: the editor can't show the title yet.
+> [!faq]- A title after the marker
+> Obsidian's titles and fold signs are kept.
