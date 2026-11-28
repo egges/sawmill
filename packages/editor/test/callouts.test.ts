@@ -63,8 +63,42 @@ describe("callouts in Markdown", () => {
     }
   });
 
+  test("Obsidian's titles and fold signs are kept, the title as the first line of text", async () => {
+    const editor = await open("> [!faq]- Why **two** hours?\n> The batteries are old.\n");
+    const node = editor.view.state.doc.firstChild!;
+    expect(node.type.name).toBe("callout");
+    expect(node.attrs).toEqual({ type: "faq", fold: "-", titled: true });
+    expect(node.firstChild!.textContent).toBe("Why two hours?\nThe batteries are old.");
+    const pages = [
+      "> [!faq] Why two hours?\n> The batteries are old.\n",
+      "> [!faq]- Folded, with a **bold** title\n> Text.\n",
+      "> [!tip]+\n> Open, without a title.\n",
+      "> [!NOTE] Only a title\n",
+      "> [!example] A title\n>\n> - a list under it\n",
+    ];
+    for (const page of pages) {
+      const editor = await open(`Some words here.\n\n${page}`);
+      editOneWord(editor.view);
+      expect(editor.save()).toBe(`Some EDITED here.\n\n${page}`);
+    }
+  });
+
+  test("a titled callout whose text is gone is saved with the marker alone", async () => {
+    const editor = await open("> [!faq] Title\n>\n> - item\n");
+    const { view } = editor;
+    const title = view.state.doc.firstChild!.firstChild!;
+    view.dispatch(view.state.tr.delete(2, 2 + title.content.size));
+    expect(editor.save()).toBe("> [!faq]\n>\n> - item\n");
+  });
+
+  test("changing the type of a titled callout keeps its title", async () => {
+    const editor = await open("> [!faq] Title\n> Text.\n");
+    editor.view.dispatch(setCalloutType(editor.view.state, 0, "TIP"));
+    expect(editor.save()).toBe("> [!TIP] Title\n> Text.\n");
+  });
+
   test("other quotes stay quotes", async () => {
-    for (const page of ["> Plain quote.\n", "> [!tip] With a title\n> Text.\n", "> Text [!NOTE]\n"]) {
+    for (const page of ["> Plain quote.\n", "> [!tip]x Not a marker\n", "> Text [!NOTE]\n", "> [ !NOTE]\n"]) {
       const editor = await open(page);
       expect(editor.view.state.doc.firstChild!.type.name).toBe("blockquote");
     }

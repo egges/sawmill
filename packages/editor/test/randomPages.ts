@@ -17,7 +17,7 @@ function write(kind: Kind, text: string, done: boolean): string[] {
     case "heading": return [`## Heading ${text}`];
     case "code": return ["```", `code ${text}`, "```"];
     case "quote": return [`> Quote ${text}.`];
-    case "callout": return done ? [`> [!TIP]`, `> Callout ${text}.`] : [`> [!💡]`, `> Callout ${text}.`, ">", "> - item"];
+    case "callout": return done ? [`> [!TIP]`, `> Callout ${text}.`] : [`> [!faq]- Callout ${text}`, ">", "> - item"];
     case "image": return [`![${text}](${text}.png)`];
     case "table": return [`| ${text} | b |`, "| --- | --- |", "| c | d |"];
     case "rule": return ["***"];
