@@ -107,7 +107,10 @@ pub fn move_page(
             return Err("A position is a number.".into());
         }
     }
-    let own = positions.get(id).copied().unwrap_or_else(|| find(id).and_then(|p| p.position));
+    let own = positions
+        .get(id)
+        .copied()
+        .unwrap_or_else(|| find(id).and_then(|p| p.position));
     ws.move_page(id, parent, own).map_err(|e| e.to_string())?;
     for (page, position) in positions.iter().filter(|(page, _)| *page != id) {
         ws.set_page_position(page, *position).map_err(|e| e.to_string())?;
@@ -386,6 +389,9 @@ mod tests {
         assert!(move_page(&ws, &top, Some(&child), &none).is_err());
         assert!(move_page(&ws, &top, Some(&top), &none).is_err());
         assert!(move_page(&ws, &top, Some("gone"), &none).is_err());
-        assert_eq!(ws.read_page_meta(&top).unwrap()["parent"], serde_json::Value::Null);
+        assert_eq!(
+            ws.read_page_meta(&top).unwrap()["parent"],
+            serde_json::Value::Null
+        );
     }
 }

@@ -48,6 +48,9 @@ Follow these whenever you work in this repo.
 - ProseMirror puts `img.ProseMirror-separator` elements next to inline
   nodes such as images: query `img[src]` in tests, and don't rely on
   `:only-child` in CSS.
+- `apps/desktop/src-tauri` is not in the root Cargo workspace: run
+  `cargo fmt --check` (and clippy, tests) in that folder too, as CI does;
+  `cargo fmt --all` at the root skips it.
 - Run interactive-looking commands (`npx vitest`, `cat >`) with
   `</dev/null`, or a stray stdin read hangs the shell.
 
