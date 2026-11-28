@@ -33,6 +33,7 @@ import {
 } from "./blocks.ts";
 import { itemAtCursor, itemToText, setListType } from "./lists.ts";
 import { prepareForSave } from "./markdown.ts";
+import { wrapInCallout } from "./callouts.ts";
 import { setToggle, toggleAtCursor, toggleToBlocks } from "./toggles.ts";
 import {
   type TableCell,
@@ -60,6 +61,7 @@ export type BlockFormat =
   | "taskList"
   | "toggle"
   | "quote"
+  | "callout"
   | "codeBlock"
   | "divider"
   | "table";
@@ -104,11 +106,12 @@ function blockFormatAt(state: EditorState): BlockFormat | null {
     if (level > 3) return null;
     return (toggleAtCursor(state) ? `toggleHeading${level}` : `heading${level}`) as BlockFormat;
   }
-  // An item's line is the item; a paragraph in a quote is the quote.
+  // An item's line is the item; a paragraph in a quote or callout is the quote or callout.
   const item = itemAtCursor(state);
   if (item?.node.attrs.checked != null) return "taskList";
   if (item) return item.node.attrs.listType === "ordered" ? "numberedList" : "bulletList";
   if ($from.depth > 1 && $from.node(-1).type.name === "blockquote") return "quote";
+  if ($from.depth > 1 && $from.node(-1).type.name === "callout") return "callout";
   if (toggleAtCursor(state)) return "toggle";
   return block.type.name === "paragraph" ? "text" : null;
 }
@@ -200,8 +203,9 @@ export function createCommands(editor: Editor) {
     /**
      * Turns the block the cursor is in into `format`. A list item or toggle
      * turned into anything else becomes that, in place (what's nested in it
-     * staying where it is); a quote's paragraph turned into text, a heading,
-     * a toggle or code leaves the quote.
+     * staying where it is); a paragraph in a quote or callout turned into
+     * text, a heading, a toggle or code leaves it. Turned into a callout, a
+     * block leaves its quote or callout for a new callout around it.
      */
     setBlock(format: BlockFormat): boolean {
       const v = view();
@@ -219,6 +223,11 @@ export function createCommands(editor: Editor) {
       dispatchIf(v, itemToText(v.state));
       if (format === "divider") return run(insertHrCommand.key);
       if (format === "table") return run(insertTableCommand.key, { row: 3, col: 3 });
+      if (format === "callout") {
+        if (blockFormatAt(v.state) === "callout") return true;
+        leaveQuote(v);
+        return dispatchIf(v, wrapInCallout(v.state));
+      }
       if (format !== "quote") leaveQuote(v);
       switch (format) {
         case "text":
@@ -380,11 +389,11 @@ function dispatchIf(view: EditorView, tr: Transaction | null): boolean {
   return tr !== null;
 }
 
-/** Takes the cursor's block out of any quotes. */
+/** Takes the cursor's block out of any quotes and callouts. */
 function leaveQuote(view: EditorView): void {
   const inQuote = () => {
     const { $from } = view.state.selection;
-    for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type.name === "blockquote") return true;
+    for (let depth = $from.depth; depth > 0; depth--) if (["blockquote", "callout"].includes($from.node(depth).type.name)) return true;
     return false;
   };
   for (let i = 0; i < 20 && inQuote(); i++) {

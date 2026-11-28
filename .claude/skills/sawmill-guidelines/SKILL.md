@@ -73,6 +73,11 @@ Follow these whenever you work in this repo.
   by then a block of HTML at the top level, in a list item or a quote is
   a paragraph holding an `html` node. Match both shapes (`htmlOf` in
   toggles.ts).
+- Milkdown's `remarkLineBreak` also runs before our remark plugins: a
+  soft line break inside a paragraph is already a `break` node there, not
+  `\n` in the text (see `groupCallouts` in callouts.ts).
+- To write a marker remark would escape (`[!NOTE]`), add it as an `html`
+  node in `toMarkdown`, and use a `join` rule for what follows it.
 - State that isn't part of the page (whether a toggle is open) lives in a
   plugin state shown through decorations, never in node attributes: those
   would make the page dirty and end up compared on save.

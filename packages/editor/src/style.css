@@ -15,6 +15,13 @@
   /* Conflict blocks: where two devices edited the same text. */
   --page-conflict: #9a5600;
   --page-conflict-bg: #fff2d9;
+  /* Callouts: each type's colour, for its icon and (faintly) its background. */
+  --page-callout-note: #255f9c;
+  --page-callout-tip: #1b6b43;
+  --page-callout-important: #14213d;
+  --page-callout-warning: #9a5600;
+  --page-callout-caution: #b42f25;
+  --page-callout-other: #5f6b85;
   --page-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --page-font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
   /* For the editor's menus and labels; the text itself uses --page-font. */
@@ -53,6 +60,12 @@
   --page-menu-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
   --page-conflict: #fca311;
   --page-conflict-bg: #3a2b14;
+  --page-callout-note: #7fb4f0;
+  --page-callout-tip: #5fd39a;
+  --page-callout-important: #c3c8d4;
+  --page-callout-warning: #fca311;
+  --page-callout-caution: #ff8a7a;
+  --page-callout-other: #9aa3b8;
   --page-hl-keyword: #ff8a7a;
   --page-hl-string: #5fd39a;
   --page-hl-comment: #9aa3b8;
@@ -78,6 +91,12 @@
     --page-menu-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
     --page-conflict: #fca311;
     --page-conflict-bg: #3a2b14;
+    --page-callout-note: #7fb4f0;
+    --page-callout-tip: #5fd39a;
+    --page-callout-important: #c3c8d4;
+    --page-callout-warning: #fca311;
+    --page-callout-caution: #ff8a7a;
+    --page-callout-other: #9aa3b8;
     --page-hl-keyword: #ff8a7a;
     --page-hl-string: #5fd39a;
     --page-hl-comment: #9aa3b8;
@@ -236,6 +255,76 @@
   border-left: 3px solid var(--page-border);
   color: var(--page-muted);
 }
+/*
+ * Callouts (callouts.ts): the icon on the left, the blocks beside it, on a
+ * faint wash of the type's colour.
+ */
+.page-editor .ProseMirror .page-callout {
+  --page-callout: var(--page-callout-other);
+  position: relative;
+  display: flex;
+  gap: 0.5em;
+  padding: 0.75em 1em 0.75em 0.75em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--page-callout) 9%, transparent);
+}
+.page-editor .ProseMirror .page-callout[data-callout="NOTE"] { --page-callout: var(--page-callout-note); }
+.page-editor .ProseMirror .page-callout[data-callout="TIP"] { --page-callout: var(--page-callout-tip); }
+.page-editor .ProseMirror .page-callout[data-callout="IMPORTANT"] { --page-callout: var(--page-callout-important); }
+.page-editor .ProseMirror .page-callout[data-callout="WARNING"] { --page-callout: var(--page-callout-warning); }
+.page-editor .ProseMirror .page-callout[data-callout="CAUTION"] { --page-callout: var(--page-callout-caution); }
+.page-editor .ProseMirror .page-callout-content { flex: 1; min-width: 0; }
+.page-editor .ProseMirror .page-callout-content > * + * { margin-top: 0.4em; }
+.page-editor .ProseMirror .page-callout-icon {
+  all: unset;
+  flex: none;
+  width: 1.5em;
+  height: 1.6em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--page-callout);
+  font-size: 1.05em;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.page-editor .ProseMirror .page-callout-icon:hover { background: color-mix(in srgb, var(--page-callout) 14%, transparent); }
+.page-editor .page-callout-menu {
+  position: absolute;
+  top: calc(0.75em + 1.6em + 4px);
+  left: 0.5em;
+  z-index: 20;
+  width: 170px;
+  padding: 4px;
+  background: var(--page-menu-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 8px;
+  box-shadow: var(--page-menu-shadow);
+  font: 13px var(--page-font-ui);
+}
+.page-editor .page-callout-menu.above { top: auto; bottom: calc(100% - 0.75em + 4px); }
+.page-editor .page-callout-choice {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  color: var(--page-text);
+  cursor: pointer;
+}
+.page-editor .page-callout-choice:hover,
+.page-editor .page-callout-choice[aria-checked="true"] { background: var(--page-menu-hover); }
+.page-editor .page-callout-choice-icon { display: flex; }
+.page-editor .page-callout-choice[data-callout="NOTE"] .page-callout-choice-icon { color: var(--page-callout-note); }
+.page-editor .page-callout-choice[data-callout="TIP"] .page-callout-choice-icon { color: var(--page-callout-tip); }
+.page-editor .page-callout-choice[data-callout="IMPORTANT"] .page-callout-choice-icon { color: var(--page-callout-important); }
+.page-editor .page-callout-choice[data-callout="WARNING"] .page-callout-choice-icon { color: var(--page-callout-warning); }
+.page-editor .page-callout-choice[data-callout="CAUTION"] .page-callout-choice-icon { color: var(--page-callout-caution); }
 /*
  * List items are blocks side by side, with no list around them (lists.ts),
  * so each makes its own room for its bullet, number or checkbox.

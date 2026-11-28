@@ -12,7 +12,7 @@ const MOD = MAC ? "⌘" : "Ctrl+";
 const SHIFT = MAC ? "⇧" : "Shift+";
 
 /** Blocks "Turn into" works on: ones made of text. */
-const TURNABLE = new Set(["paragraph", "heading", "list_item", "toggle", "blockquote", "code_block"]);
+const TURNABLE = new Set(["paragraph", "heading", "list_item", "toggle", "blockquote", "callout", "code_block"]);
 
 interface Action {
   id: string;

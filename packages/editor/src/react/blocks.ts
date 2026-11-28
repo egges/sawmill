@@ -25,6 +25,7 @@ export const BLOCKS: BlockOption[] = [
   { format: "toggleHeading1", label: "Toggle heading 1", icon: "▸H1", keywords: "collapse fold details h1", turnInto: true },
   { format: "toggleHeading2", label: "Toggle heading 2", icon: "▸H2", keywords: "collapse fold details h2", turnInto: true },
   { format: "toggleHeading3", label: "Toggle heading 3", icon: "▸H3", keywords: "collapse fold details h3", turnInto: true },
+  { format: "callout", label: "Callout", icon: "ⓘ", keywords: "note tip warning alert admonition aside", turnInto: true },
   { format: "quote", label: "Quote", icon: "❝", keywords: "blockquote citation", shortcut: ">", turnInto: true },
   { format: "codeBlock", label: "Code", icon: "</>", keywords: "code block snippet", shortcut: "```", turnInto: true },
   { format: "divider", label: "Divider", icon: "—", keywords: "rule hr line separator", shortcut: "---", turnInto: false },

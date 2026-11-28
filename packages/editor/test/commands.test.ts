@@ -62,6 +62,7 @@ describe("block formats", () => {
     ["numberedList", "1. Title words\n"],
     ["taskList", "- [ ] Title words\n"],
     ["quote", "> Title words\n"],
+    ["callout", "> [!NOTE]\n> Title words\n"],
   ] as const)("%s", async (format, expected) => {
     const editor = await open("Title words\n");
     select(editor, "Title", { cursor: true });

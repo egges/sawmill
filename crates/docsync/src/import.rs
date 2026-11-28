@@ -14,11 +14,15 @@
 //!   `../<id>/page.md`. Images and other files a page links to are copied
 //!   into the page's `assets/` folder, but only from inside what was chosen
 //!   to import, so a page can't pull in files from elsewhere on the disk.
+//! - Notion's callouts (`<aside>` blocks) become callouts, written as
+//!   blockquote alerts (see [`callouts`]).
 //! - Files and folders whose names start with `.` (`.obsidian`, `.git`) and
 //!   symbolic links are skipped.
 //!
 //! Pages keep their Markdown as written: the editor rewrites a page in its
 //! house style on the first real edit, like any other page.
+
+mod callouts;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -288,7 +292,7 @@ fn write_node(
                     root: &index.roots[node.root],
                     assets: &mut assets,
                 };
-                body = rewrite_links(&text, &mut links);
+                body = callouts::from_asides(&rewrite_links(&text, &mut links));
             }
             Err(_) => report.skipped.push(file.clone()),
         }
@@ -505,24 +509,39 @@ fn normalize(path: &Path) -> PathBuf {
     out
 }
 
-/// Rewrite the links in a page, leaving code blocks and code spans alone.
-fn rewrite_links(text: &str, links: &mut Links) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut fence: Option<(u8, usize)> = None;
-    for line in text.split_inclusive('\n') {
+/// Tracks fenced code blocks while going through a page line by line.
+#[derive(Default)]
+struct Fences(Option<(u8, usize)>);
+
+impl Fences {
+    /// Whether `line` (the next line of the page) is part of a fenced code
+    /// block, its fences included.
+    fn code(&mut self, line: &str) -> bool {
         let trimmed = line.trim_start_matches(' ');
         let indented = line.len() - trimmed.len() >= 4;
         let marker = trimmed.bytes().next().filter(|b| *b == b'`' || *b == b'~');
         let run = marker.map_or(0, |m| trimmed.bytes().take_while(|b| *b == m).count());
-        if let Some((m, n)) = fence {
+        if let Some((m, n)) = self.0 {
             if !indented && marker == Some(m) && run >= n && trimmed[run..].trim().is_empty() {
-                fence = None;
+                self.0 = None;
             }
-            out.push_str(line);
-            continue;
+            return true;
         }
         if !indented && run >= 3 {
-            fence = Some((marker.unwrap_or(b'`'), run));
+            self.0 = Some((marker.unwrap_or(b'`'), run));
+            return true;
+        }
+        false
+    }
+}
+
+/// Rewrite the links in a page, leaving code blocks and code spans alone.
+fn rewrite_links(text: &str, links: &mut Links) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut fences = Fences::default();
+    for line in text.split_inclusive('\n') {
+        let indented = line.len() - line.trim_start_matches(' ').len() >= 4;
+        if fences.code(line) {
             out.push_str(line);
             continue;
         }
