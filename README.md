@@ -56,7 +56,8 @@ git remote and resolves every conflict automatically, so users never see git.
 The second is the **page editor** (`packages/editor`): Milkdown, set up so
 saving a page only changes the lines someone edited. See
 [packages/editor/README.md](packages/editor/README.md); try it with
-`cd packages/editor && npm install && npm run dev`.
+`cd packages/editor && npm install && npm run dev`. How every block is
+written in Markdown: [docs/markdown.md](docs/markdown.md).
 
 The third is the **desktop app** (`apps/desktop`): Tauri 2 + React, with a
 page tree, the editor, conflict resolution and background sync. See
