@@ -1,0 +1,287 @@
+// Callouts, as in Notion: a framed block with an icon and a colour, holding
+// text and other blocks. In Markdown a callout is a blockquote alert, so
+// GitHub and Obsidian show it too:
+//
+//     > [!NOTE]
+//     > Footage for this episode lives on the external drive.
+//
+// The five GitHub types (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`)
+// each have a fixed icon and colour; any other type (`> [!💡]`) is shown
+// with that text, an emoji, as its icon. The type is kept as written.
+// Clicking the icon picks one of the five types.
+import type { MilkdownPlugin } from "@milkdown/kit/ctx";
+import type { Node } from "@milkdown/kit/prose/model";
+import type { EditorState, Transaction } from "@milkdown/kit/prose/state";
+import { findWrapping } from "@milkdown/kit/prose/transform";
+import type { EditorView, NodeView } from "@milkdown/kit/prose/view";
+import { $nodeSchema, $remark, $view } from "@milkdown/kit/utils";
+import { placeMenu, windowSize } from "./placement.ts";
+
+const svg = (body: string) =>
+  `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+/** The GitHub types, in the order the menu lists them, with their Lucide icons (ISC licence). */
+export const CALLOUT_TYPES = [
+  { type: "NOTE", label: "Note", icon: svg('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>') },
+  {
+    type: "TIP",
+    label: "Tip",
+    icon: svg('<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>'),
+  },
+  {
+    type: "IMPORTANT",
+    label: "Important",
+    icon: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v2"/><path d="M12 13h.01"/>'),
+  },
+  {
+    type: "WARNING",
+    label: "Warning",
+    icon: svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+  },
+  {
+    type: "CAUTION",
+    label: "Caution",
+    icon: svg('<path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z"/><path d="M12 8v4"/><path d="M12 16h.01"/>'),
+  },
+] as const;
+
+/** One of the five GitHub types (any case, as GitHub reads them), or undefined. */
+export const knownType = (type: string) => CALLOUT_TYPES.find((t) => t.type === type.toUpperCase());
+
+export const calloutSchema = $nodeSchema("callout", () => ({
+  group: "block",
+  content: "block+",
+  defining: true,
+  attrs: { type: { default: "NOTE", validate: "string" } },
+  parseDOM: [
+    {
+      tag: "div.page-callout",
+      contentElement: ".page-callout-content",
+      getAttrs: (dom) => ({ type: (dom as HTMLElement).dataset.callout || "NOTE" }),
+    },
+  ],
+  toDOM: (node) => ["div", { class: "page-callout", "data-callout": node.attrs.type }, ["div", { class: "page-callout-content" }, 0]],
+  parseMarkdown: {
+    match: ({ type }) => type === "callout",
+    runner: (state, node, type) => {
+      state.openNode(type, { type: (node as typeof node & { calloutType: string }).calloutType });
+      state.next(node.children);
+      state.closeNode();
+    },
+  },
+  toMarkdown: {
+    match: (node) => node.type.name === "callout",
+    runner: (state, node) => {
+      // The marker as HTML, so it's written as it is (as text, `[` would be
+      // escaped). The house style puts a paragraph on the next line.
+      state.openNode("blockquote");
+      state.addNode("html", undefined, `[!${node.attrs.type}]`);
+      state.next(node.content);
+      state.closeNode();
+    },
+  },
+}));
+
+// --- Reading Markdown ---------------------------------------------------------
+
+interface MarkdownNode {
+  type: string;
+  value?: string;
+  children?: MarkdownNode[];
+  calloutType?: string;
+}
+
+/** `[!TYPE]` alone on the first line of a quote. A title after it (Obsidian's `[!tip] Title`) keeps it a quote. */
+const MARKER = /^\[!([^\]\s]+)\][ \t]*(\n|$)/;
+
+/** Whether an HTML node is the marker the house style writes (see `joinMarker`). */
+export const isMarker = (node: { type: string; value?: unknown }) =>
+  node.type === "html" && typeof node.value === "string" && /^\[![^\]\s]+\]$/.test(node.value);
+
+/**
+ * Turns each quote whose first line is `[!TYPE]` into a callout of that
+ * type, holding the rest of the quote, at every level.
+ */
+export function groupCallouts(node: MarkdownNode): void {
+  node.children?.forEach(groupCallouts);
+  if (node.type !== "blockquote") return;
+  const first = node.children?.[0];
+  const line = first?.type === "paragraph" ? first.children! : [];
+  const match = line[0]?.type === "text" ? line[0].value!.match(MARKER) : null;
+  // Milkdown has already turned the line's end into a `break` node.
+  if (!first || !match || (!match[2] && line.length > 1 && line[1].type !== "break")) return;
+  node.type = "callout";
+  node.calloutType = match[1];
+  line[0].value = line[0].value!.slice(match[0].length);
+  if (!line[0].value) line.splice(0, line[1]?.type === "break" ? 2 : 1);
+  if (!line.length) node.children!.shift();
+}
+
+export const remarkCallouts = $remark("pageCallouts", () => () => (tree) => groupCallouts(tree as MarkdownNode));
+
+/**
+ * The house style's `join` rule: a paragraph goes right under a callout's
+ * marker, as GitHub writes them. Anything else gets a blank line, so it
+ * can't read as more of the marker's line (a table, a setext underline).
+ */
+export function joinMarker(left: { type: string; value?: unknown }, right: { type: string }, parent: { type: string }): number | undefined {
+  return parent.type === "blockquote" && isMarker(left) && right.type === "paragraph" ? 0 : undefined;
+}
+
+// --- Commands -----------------------------------------------------------------
+
+/** The innermost callout around the selection. */
+export function calloutAtCursor(state: EditorState): { pos: number; node: Node } | null {
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === "callout") return { pos: $from.before(depth), node: $from.node(depth) };
+  }
+  return null;
+}
+
+/** Wraps the block the cursor is in in a new callout. Null where one can't go (a table cell). */
+export function wrapInCallout(state: EditorState, type = "NOTE"): Transaction | null {
+  const range = state.selection.$from.blockRange();
+  const wrapping = range && findWrapping(range, state.schema.nodes.callout, { type });
+  return range && wrapping ? state.tr.wrap(range, wrapping) : null;
+}
+
+/** Changes the callout at `pos` to `type`. */
+export function setCalloutType(state: EditorState, pos: number, type: string): Transaction {
+  return state.tr.setNodeAttribute(pos, "type", type);
+}
+
+// --- Drawing ------------------------------------------------------------------
+
+/** A callout: its icon (a button that opens the menu of types) and its blocks. */
+class CalloutView implements NodeView {
+  dom: HTMLElement;
+  contentDOM: HTMLElement;
+  private button: HTMLButtonElement;
+  private menu: HTMLElement | null = null;
+
+  constructor(
+    private node: Node,
+    private view: EditorView,
+    private getPos: () => number | undefined,
+  ) {
+    const doc = view.dom.ownerDocument;
+    this.dom = doc.createElement("div");
+    this.dom.className = "page-callout";
+    this.button = doc.createElement("button");
+    this.button.type = "button";
+    this.button.className = "page-callout-icon";
+    this.button.contentEditable = "false";
+    this.button.tabIndex = -1;
+    this.button.title = "Change type";
+    this.button.setAttribute("aria-haspopup", "menu");
+    this.button.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      if (this.menu) this.closeMenu();
+      else if (view.editable) this.openMenu();
+    });
+    this.contentDOM = doc.createElement("div");
+    this.contentDOM.className = "page-callout-content";
+    this.dom.append(this.button, this.contentDOM);
+    this.render();
+  }
+
+  private render() {
+    const type = this.node.attrs.type as string;
+    const known = knownType(type);
+    this.dom.dataset.callout = known?.type ?? "OTHER";
+    if (known) this.button.innerHTML = known.icon;
+    else this.button.textContent = type;
+    this.button.setAttribute("aria-label", `${known?.label ?? type}: change type`);
+  }
+
+  private openMenu() {
+    const doc = this.dom.ownerDocument;
+    const menu = doc.createElement("div");
+    menu.className = "page-callout-menu";
+    menu.setAttribute("role", "menu");
+    const current = knownType(this.node.attrs.type)?.type;
+    for (const { type, label, icon } of CALLOUT_TYPES) {
+      const row = doc.createElement("button");
+      row.type = "button";
+      row.className = "page-callout-choice";
+      row.dataset.callout = type;
+      row.setAttribute("role", "menuitemradio");
+      row.setAttribute("aria-checked", String(type === current));
+      row.innerHTML = `<span class="page-callout-choice-icon">${icon}</span>`;
+      row.append(label);
+      row.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.choose(type);
+      });
+      menu.append(row);
+    }
+    this.menu = menu;
+    this.dom.append(menu);
+    this.dom.classList.add("menu-open");
+    this.button.setAttribute("aria-expanded", "true");
+    const line = this.button.getBoundingClientRect();
+    const place = placeMenu(line, { width: menu.offsetWidth, height: menu.offsetHeight }, windowSize(doc));
+    menu.classList.toggle("above", place.top < line.top);
+    doc.addEventListener("mousedown", this.closeOutside, true);
+    doc.addEventListener("keydown", this.closeOnEscape, true);
+  }
+
+  private closeOutside = (e: MouseEvent) => {
+    const target = e.target as globalThis.Node;
+    // The icon opens and closes the menu itself.
+    if (!this.menu?.contains(target) && !this.button.contains(target)) this.closeMenu();
+  };
+
+  private closeOnEscape = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.closeMenu();
+  };
+
+  private closeMenu() {
+    if (!this.menu) return;
+    const doc = this.dom.ownerDocument;
+    doc.removeEventListener("mousedown", this.closeOutside, true);
+    doc.removeEventListener("keydown", this.closeOnEscape, true);
+    this.menu.remove();
+    this.menu = null;
+    this.dom.classList.remove("menu-open");
+    this.button.setAttribute("aria-expanded", "false");
+  }
+
+  private choose(type: string) {
+    this.closeMenu();
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    this.view.dispatch(setCalloutType(this.view.state, pos, type));
+    this.view.focus();
+  }
+
+  update(node: Node): boolean {
+    if (node.type !== this.node.type) return false;
+    this.node = node;
+    this.render();
+    return true;
+  }
+
+  stopEvent(event: Event): boolean {
+    const target = event.target as globalThis.Node;
+    return this.button.contains(target) || !!this.menu?.contains(target);
+  }
+
+  ignoreMutation(mutation: MutationRecord | { type: "selection"; target: globalThis.Node }): boolean {
+    if (mutation.type === "selection") return false;
+    const target = mutation.target;
+    return this.button.contains(target) || !!this.menu?.contains(target) || target === this.dom;
+  }
+
+  destroy() {
+    this.closeMenu();
+  }
+}
+
+export const calloutView = $view(calloutSchema.node, () => (node, view, getPos) => new CalloutView(node, view, getPos));
+
+export const callouts: MilkdownPlugin[] = [calloutSchema, remarkCallouts, calloutView].flat();

@@ -1,0 +1,119 @@
+import { describe, expect, test } from "vitest";
+import { TextSelection } from "@milkdown/kit/prose/state";
+import { type PageEditor, createPageEditor, formatPage, formatState, setCalloutType } from "../src/index.ts";
+import { editOneWord, render } from "./helpers.ts";
+
+const open = (markdown: string) => createPageEditor({ root: document.createElement("div"), markdown });
+
+function cursor(editor: PageEditor, text: string) {
+  const { view } = editor;
+  let pos = -1;
+  view.state.doc.descendants((node, p) => {
+    if (pos >= 0 || !node.isText || !node.text!.includes(text)) return pos < 0;
+    pos = p + node.text!.indexOf(text);
+    return false;
+  });
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+}
+
+describe("callouts in Markdown", () => {
+  test("a quote starting with [!TYPE] is read as a callout", async () => {
+    const editor = await open("> [!WARNING]\n> Footage lives on the **external** drive.\n");
+    const node = editor.view.state.doc.firstChild!;
+    expect(node.type.name).toBe("callout");
+    expect(node.attrs.type).toBe("WARNING");
+    expect(node.childCount).toBe(1);
+    expect(node.textContent).toBe("Footage lives on the external drive.");
+  });
+
+  test("and written back unchanged", async () => {
+    const pages = [
+      "> [!NOTE]\n> Footage for this episode lives on the external drive.\n",
+      "> [!TIP]\n> One.\n>\n> Two.\n",
+      "> [!IMPORTANT]\n> **Bold** first.\n",
+      "> [!💡]\n> An emoji callout.\n",
+      "> [!note]\n> Obsidian writes them in lowercase.\n",
+      "> [!CAUTION]\n>\n> - a list\n> - of things\n",
+      "> [!NOTE]\n>\n> ## A heading\n>\n> Text.\n",
+      "> [!NOTE]\n>\n> ```js\n> code()\n> ```\n",
+      "> [!NOTE]\n>\n> | a | b |\n> | - | - |\n> | 1 | 2 |\n",
+      "> [!NOTE]\n>\n> > [!TIP]\n> > Nested.\n",
+      "- item\n\n  > [!NOTE]\n  > In a list.\n",
+      "> [!NOTE]\n",
+    ];
+    for (const page of pages) {
+      const editor = await open(`Some words here.\n\n${page}`);
+      editOneWord(editor.view);
+      expect(editor.save()).toBe(`Some EDITED here.\n\n${page}`);
+    }
+  });
+
+  test("a blank line after the marker is read too, and dropped on save", async () => {
+    expect(await formatPage("> [!TIP]\n>\n> Text.\n")).toBe("> [!TIP]\n> Text.\n");
+  });
+
+  test("text that could continue the marker's line gets a blank line", async () => {
+    for (const text of ["===", "---", "- item", "1. one", "# heading", "| a |"]) {
+      const editor = await open("> [!NOTE]\n> x\n");
+      const { view } = editor;
+      view.dispatch(view.state.tr.insertText(text, 2, 3));
+      const saved = editor.save()!;
+      const reopened = await open(saved);
+      expect(reopened.view.state.doc.toString(), JSON.stringify(saved)).toBe(view.state.doc.toString());
+    }
+  });
+
+  test("other quotes stay quotes", async () => {
+    for (const page of ["> Plain quote.\n", "> [!tip] With a title\n> Text.\n", "> Text [!NOTE]\n"]) {
+      const editor = await open(page);
+      expect(editor.view.state.doc.firstChild!.type.name).toBe("blockquote");
+    }
+  });
+
+  test("GitHub renders the saved callout as a quote starting with the marker", async () => {
+    expect(render("> [!NOTE]\n> Text.\n")).toBe("<blockquote><p>[!NOTE] Text.</p></blockquote>");
+  });
+});
+
+describe("callout commands", () => {
+  test("turning text into a callout and back", async () => {
+    const editor = await open("Title words\n");
+    cursor(editor, "Title");
+    editor.commands.setBlock("callout");
+    expect(formatState(editor.view.state).block).toBe("callout");
+    expect(editor.save()).toBe("> [!NOTE]\n> Title words\n");
+    editor.commands.setBlock("text");
+    expect(editor.save()).toBeNull();
+  });
+
+  test("a quote turned into a callout becomes one, not a callout around a quote", async () => {
+    const editor = await open("> Quoted.\n");
+    cursor(editor, "Quoted");
+    editor.commands.setBlock("callout");
+    expect(editor.save()).toBe("> [!NOTE]\n> Quoted.\n");
+  });
+
+  test("changing the type", async () => {
+    const editor = await open("> [!NOTE]\n> Text.\n");
+    editor.view.dispatch(setCalloutType(editor.view.state, 0, "CAUTION"));
+    expect(editor.save()).toBe("> [!CAUTION]\n> Text.\n");
+  });
+
+  test("the icon shows the type, and its menu changes it", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const editor = await createPageEditor({ root, markdown: "> [!TIP]\n> Text.\n\n> [!🎬]\n> Film.\n" });
+    const [tip, emoji] = root.querySelectorAll<HTMLElement>(".page-callout");
+    expect(tip.dataset.callout).toBe("TIP");
+    expect(tip.querySelector(".page-callout-icon svg")).not.toBeNull();
+    expect(emoji.dataset.callout).toBe("OTHER");
+    expect(emoji.querySelector(".page-callout-icon")!.textContent).toBe("🎬");
+    tip.querySelector(".page-callout-icon")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    const warning = tip.querySelector<HTMLElement>('.page-callout-choice[data-callout="WARNING"]')!;
+    warning.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(editor.save()).toBe("> [!WARNING]\n> Text.\n\n> [!🎬]\n> Film.\n");
+    expect(root.querySelector(".page-callout-menu")).toBeNull();
+    await editor.destroy();
+    root.remove();
+  });
+});

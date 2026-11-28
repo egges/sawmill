@@ -229,7 +229,7 @@ moved to step 5.
       yet is numbered once). Pages nobody dragged come after, by name, and
       a page dropped onto another goes there (`apps/desktop/src/PageTree.tsx`,
       `pageMoves.ts`, `tree::move_page`).
-- [ ] **Callouts.** A framed block with an icon and a colour, as in
+- [x] **Callouts.** (#65) A framed block with an icon and a colour, as in
       Notion, written as a blockquote alert so GitHub and Obsidian show it
       too:
       ```markdown
@@ -237,11 +237,15 @@ moved to step 5.
       > Footage for this episode lives on the external drive.
       ```
       The five GitHub types (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`,
-      `CAUTION`) each have a fixed icon and colour; any other type
-      (`> [!💡]`) is shown with that emoji. Needs a remark plugin so the
-      marker isn't written back as `\[!NOTE]`, and a Milkdown node. The
-      importer turns Notion's exported callouts (`<aside>` blocks, to be
-      checked against a real export) into callouts.
+      `CAUTION`) each have a fixed icon and colour, picked from a menu on
+      the icon; any other type (`> [!💡]`) is shown with that emoji and
+      kept as written. "Callout" is in the slash menu and "Turn into"
+      (`packages/editor/src/callouts.ts`). The importer turns Notion's
+      exported callouts (`<aside>` blocks, icon first) into callouts
+      (`docsync::import::callouts`; checked against the documented format,
+      not yet a real export). Not yet: Obsidian's titles after the marker
+      (`> [!faq] Title` stays a quote, #66), and choosing an emoji, which
+      waits for the emoji picker.
 - [x] **Toggles.** Toggle lists and toggle heading 1–3, as in Notion: a
       line of text or a heading with an arrow, and blocks folded under it,
       from the slash menu or "Turn into"; ⌘Enter opens and closes one.

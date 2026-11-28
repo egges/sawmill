@@ -4,6 +4,7 @@ import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import { remarkGFMPlugin } from "@milkdown/kit/preset/gfm";
+import { joinMarker } from "./callouts.ts";
 
 /**
  * Our house style for remark's Markdown output. Without it Milkdown writes
@@ -15,7 +16,7 @@ export function configureHouseStyle(ctx: Ctx): void {
     ...options,
     bullet: "-" as const,
     rule: "-" as const,
-    join: [...(options.join ?? []), separateInItem],
+    join: [...(options.join ?? []), separateInItem, joinMarker],
   }));
   ctx.set(remarkGFMPlugin.options.key, { tablePipeAlign: false });
 }
@@ -64,8 +65,8 @@ const isEmptyParagraph = (node: Node) => node.type.name === "paragraph" && node.
 
 /**
  * Removes empty paragraphs (the blank lines left by pressing Enter twice)
- * from the top level of a page, from quotes, toggles and list items (except
- * the own line of an item or toggle). Markdown can't store them: Milkdown
+ * from the top level of a page, from quotes, callouts, toggles and list
+ * items (except the own line of an item or toggle). Markdown can't store them: Milkdown
  * would write each one as a `<br />` line.
  */
 export function withoutEmptyParagraphs(node: Node): Node {
@@ -77,10 +78,10 @@ export function withoutEmptyParagraphs(node: Node): Node {
       changed = true;
       return;
     }
-    const holdsBlocks = ["blockquote", "list_item", "toggle"].includes(child.type.name);
+    const holdsBlocks = ["blockquote", "callout", "list_item", "toggle"].includes(child.type.name);
     const cleaned = holdsBlocks ? withoutEmptyParagraphs(child) : child;
     if (cleaned !== child) changed = true;
-    // A quote left with nothing in it goes too.
+    // A quote left with nothing in it goes too; an empty callout stays, as its marker.
     if (cleaned.type.name === "blockquote" && cleaned.childCount === 0) return;
     children.push(cleaned);
   });

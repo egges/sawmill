@@ -36,6 +36,8 @@ export function placeholderAt(state: EditorState, focused: boolean): { pos: numb
       return { pos, text: container.attrs.checked != null ? "To-do" : "List" };
     case "blockquote":
       return { pos, text: "Quote" };
+    case "callout":
+      return { pos, text: $from.index($from.depth - 1) > 0 ? WRITE_HINT : "Callout" };
     default:
       return null; // table cells and anything else: no hint
   }
