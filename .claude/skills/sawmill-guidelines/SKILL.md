@@ -88,6 +88,9 @@ Follow these whenever you work in this repo.
   save. `editor.load()` makes a new editor state, so such state is gone
   after it: whatever waits on it (a rewrite in the making) must check it's
   still there.
+- WebKit paints the gaps between blocks in the selection colour of the
+  editor element itself, so hiding a selected block's native selection needs
+  `.ProseMirror-hideselection::selection` as well as `*::selection`.
 - Not every selection is a `TextSelection`: a triple click in a table cell
   gives prosemirror-tables' `CellSelection` (its `$from`/`$to` are the
   first cell's only: go over `selection.ranges`), ⌘A an `AllSelection`,

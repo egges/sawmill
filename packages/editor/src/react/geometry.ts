@@ -64,14 +64,17 @@ export function pickTarget(targets: DropTarget[], lefts: number[], x: number): D
   return chosen;
 }
 
-/** Where something dropped at (x, y) goes; `dragged` is the block being moved, if it's one. */
-export function dropTargetAt(view: EditorView, x: number, y: number, dragged?: Block): DropTarget | null {
+/**
+ * Where something dropped at (x, y) goes; `dragged` is the block being moved,
+ * if it's one. The nesting level goes by `levelX` (by default the pointer's x).
+ */
+export function dropTargetAt(view: EditorView, x: number, y: number, dragged?: Block, levelX = x): DropTarget | null {
   const over = blockFromPoint(view, x, y);
   const line = over && lineRect(view, over);
   if (!over || !line) return null;
   const side = y < line.top + line.height / 2 ? "before" : "after";
   const targets = dropTargets(view.state.doc, over, side, dragged, (pos) => isFolded(view.state, pos));
-  const target = pickTarget(targets, targets.map((t) => levelLeft(view, t.parent)), x);
+  const target = pickTarget(targets, targets.map((t) => levelLeft(view, t.parent)), levelX);
   // Right where it is already: no line.
   if (target && dragged && (target.pos === dragged.pos || target.pos === dragged.pos + dragged.node.nodeSize)) return null;
   return target;

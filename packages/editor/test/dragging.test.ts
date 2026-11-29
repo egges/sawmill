@@ -4,7 +4,7 @@
 // into an example test in blocks.test.ts once fixed.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import fc from "fast-check";
-import { NodeSelection } from "@milkdown/kit/prose/state";
+import { NodeSelection, type Selection } from "@milkdown/kit/prose/state";
 import { undo } from "@milkdown/kit/prose/history";
 import type { Node } from "@milkdown/kit/prose/model";
 import { type Block, type DropTarget, type PageEditor, createPageEditor, dropTargets } from "../src/index.ts";
@@ -122,10 +122,7 @@ describe("dropping a block", () => {
           expect(contentOf(after), drop).toEqual(contentOf(before));
 
           // The block moved whole, nested where the place said.
-          const { selection } = editor.view.state;
-          expect(selection, drop).toBeInstanceOf(NodeSelection);
-          expect((selection as NodeSelection).node.eq(dragged.node), drop).toBe(true);
-          const $moved = after.resolve(selection.from);
+          const $moved = after.resolve(movedBlock(editor.view.state.selection, dragged.node, drop));
           if (target.parent) {
             expect($moved.parent.type.name, drop).toBe(target.parent.node.type.name);
             expect($moved.index(), drop).toBeGreaterThan(0);
@@ -150,3 +147,27 @@ describe("dropping a block", () => {
     );
   }, TIMEOUT);
 });
+
+/** Where the moved block is: selected, or holding the cursor (every block's text is unique). */
+function movedBlock(selection: Selection, node: Node, drop: string): number {
+  if (selection instanceof NodeSelection) {
+    expect(selection.node.eq(node), drop).toBe(true);
+    return selection.from;
+  }
+  // Otherwise a cursor at the end of its first line.
+  expect(selection.empty, drop).toBe(true);
+  const { $from } = selection;
+  expect($from.parentOffset, drop).toBe($from.parent.content.size);
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if (!$from.node(depth).eq(node)) continue;
+    const moved = $from.node(depth);
+    let first: Node | null = moved.isTextblock ? moved : null;
+    moved.descendants((child) => {
+      if (!first && child.isTextblock) first = child;
+      return !first;
+    });
+    expect(first === $from.parent, `${drop}: the cursor isn't on the moved block's first line`).toBe(true);
+    return $from.before(depth);
+  }
+  throw new Error(`${drop}: the cursor isn't in the moved block`);
+}

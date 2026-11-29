@@ -130,7 +130,7 @@ describe("moving by dragging", () => {
     expect(editor.save()).toBe("B.\n\nC.\n\nA.\n");
     drop(editor, "A", "B", "before");
     expect(editor.save()).toBeNull(); // back where it was
-    expect(editor.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.view.state.selection.$from.parent.textContent).toBe("A.");
   });
 
   test("dropping a block next to itself does nothing", async () => {
@@ -201,6 +201,22 @@ describe("moving by dragging", () => {
     expect(targets.map((t) => t.parent?.node.firstChild?.textContent ?? "top")).toEqual(["top", "text"]);
     editor.commands.moveBlockTo(image, targets[0].pos);
     expect(editor.save()).toBe("- text\n\n![](a.png)\n\nAfter.\n");
+  });
+
+  test("the cursor ends up after the moved block's first line; an image or rule is selected instead", async () => {
+    const editor = await open("A.\n\n- one\n  - inner\n\n```\ncode\n```\n");
+    drop(editor, "one", "A", "before");
+    const { selection } = editor.view.state;
+    expect(selection).toBeInstanceOf(TextSelection);
+    expect(selection.empty && selection.$from.parent.textContent).toBe("one");
+    expect(selection.$from.parentOffset).toBe(3);
+    drop(editor, "code", "A", "before");
+    expect(editor.view.state.selection.$from.parent.textContent).toBe("code");
+    expect(editor.view.state.selection.$from.parentOffset).toBe(4);
+
+    const rule = await open("---\n\nText.\n");
+    rule.commands.moveBlockTo(blockAt(rule.view.state.doc, 0)!, rule.view.state.doc.content.size);
+    expect(rule.view.state.selection).toBeInstanceOf(NodeSelection);
   });
 
   test("not into itself", async () => {

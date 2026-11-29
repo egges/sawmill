@@ -21,6 +21,8 @@ interface Drag {
   startY: number;
   pointerId: number;
   started: boolean;
+  /** How far right of the block's left edge it was grabbed (an image, in its middle): the drop level goes by that edge, not the pointer. */
+  grabX: number;
   /** What a press that never became a drag does. */
   onClick: () => void;
 }
@@ -189,7 +191,7 @@ export function BlockHandle({ editor, container }: {
     const current = drag.current;
     if (!current?.started) return;
     const { x, y } = pointer.current;
-    setDrop(dropTargetAt(view, x, y, current.block));
+    setDrop(dropTargetAt(view, x, y, current.block, x - current.grabX));
   };
 
   const endDrag = (commit: boolean) => {
@@ -206,14 +208,17 @@ export function BlockHandle({ editor, container }: {
       if (commit && target) {
         // Positions may have shifted if the page changed during the drag.
         const now = blockStartingAt(view.state.doc, current.block.pos);
-        if (now && now.node.eq(current.block.node)) commands.moveBlockTo(now, target.pos);
+        if (now && now.node.eq(current.block.node) && commands.moveBlockTo(now, target.pos)) {
+          // The handle was for the old spot, where another block is now: it shows again when the pointer moves.
+          setHovered(null);
+        }
       }
       view.focus();
     }
   };
 
-  const startPress = (block: Block, event: { clientX: number; clientY: number; pointerId: number }, onClick: () => void) => {
-    drag.current = { block, startX: event.clientX, startY: event.clientY, pointerId: event.pointerId, started: false, onClick };
+  const startPress = (block: Block, event: { clientX: number; clientY: number; pointerId: number }, onClick: () => void, grabX = 0) => {
+    drag.current = { block, startX: event.clientX, startY: event.clientY, pointerId: event.pointerId, started: false, grabX, onClick };
   };
 
   const onPressMove = (event: PointerEvent) => {
@@ -270,7 +275,7 @@ export function BlockHandle({ editor, container }: {
         const now = imageBlock(view, event.target);
         if (now) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, now.pos)));
         view.focus();
-      });
+      }, Math.max(0, event.clientX - (blockElement(view, found.block)?.getBoundingClientRect().left ?? event.clientX)));
     };
     view.dom.addEventListener("pointerdown", onDown);
     return () => view.dom.removeEventListener("pointerdown", onDown);
