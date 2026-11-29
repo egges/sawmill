@@ -1,43 +1,65 @@
-// The sidebar's width and whether it's shown. Kept per device (in the
-// window's local storage), not in the workspace: it's how this screen is set
-// up, not something to sync.
+// The widths of the panels beside the page (the sidebar, and the AI chat when
+// it's beside the page) and whether the sidebar is shown. Kept per device (in
+// the window's local storage), not in the workspace: it's how this screen is
+// set up, not something to sync.
 import { useCallback, useEffect, useState } from "react";
 
+export interface WidthLimits {
+  min: number;
+  default: number;
+  max: number;
+}
+
 export const SIDEBAR_WIDTH = { min: 180, default: 260, max: 520 } as const;
+export const CHAT_WIDTH = { min: 300, default: 400, max: 760 } as const;
 
-const KEY = "sidebar";
-
-interface Layout {
-  width: number;
-  hidden: boolean;
+export function clampWidth(width: number, limits: WidthLimits): number {
+  if (!Number.isFinite(width)) return limits.default;
+  return Math.round(Math.min(limits.max, Math.max(limits.min, width)));
 }
 
-export function clampWidth(width: number): number {
-  if (!Number.isFinite(width)) return SIDEBAR_WIDTH.default;
-  return Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
-}
-
-function load(): Layout {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return { width: clampWidth(saved.width ?? SIDEBAR_WIDTH.default), hidden: saved.hidden === true };
-  } catch {
-    return { width: SIDEBAR_WIDTH.default, hidden: false };
-  }
-}
-
-export function useSidebarLayout() {
-  const [layout, setLayout] = useState(load);
+/** State saved under `key`, read back with `read` (which gets `{}` when nothing usable was saved). */
+function useSaved<T>(key: string, read: (saved: Record<string, unknown>) => T) {
+  const [state, setState] = useState(() => {
+    try {
+      return read(JSON.parse(localStorage.getItem(key) ?? "{}") ?? {});
+    } catch {
+      return read({});
+    }
+  });
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(layout));
+      localStorage.setItem(key, JSON.stringify(state));
     } catch {
       // Not saved: it resets on the next start, nothing worse.
     }
-  }, [layout]);
+  }, [key, state]);
+  return [state, setState] as const;
+}
+
+const savedWidth = (saved: Record<string, unknown>, limits: WidthLimits) =>
+  clampWidth(typeof saved.width === "number" ? saved.width : limits.default, limits);
+
+export function useSidebarLayout() {
+  const [layout, setLayout] = useSaved("sidebar", (saved) => ({
+    width: savedWidth(saved, SIDEBAR_WIDTH),
+    hidden: saved.hidden === true,
+  }));
   return {
     ...layout,
-    setWidth: useCallback((width: number) => setLayout((l) => ({ ...l, width: clampWidth(width) })), []),
-    toggle: useCallback(() => setLayout((l) => ({ ...l, hidden: !l.hidden })), []),
+    setWidth: useCallback(
+      (width: number) => setLayout((l) => ({ ...l, width: clampWidth(width, SIDEBAR_WIDTH) })),
+      [setLayout],
+    ),
+    toggle: useCallback(() => setLayout((l) => ({ ...l, hidden: !l.hidden })), [setLayout]),
+  };
+}
+
+/** The AI chat's width when it's beside the page. */
+export function useChatWidth() {
+  const [layout, setLayout] = useSaved("chatWidth", (saved) => ({ width: savedWidth(saved, CHAT_WIDTH) }));
+  return {
+    width: layout.width,
+    setWidth: useCallback((width: number) => setLayout({ width: clampWidth(width, CHAT_WIDTH) }), [setLayout]),
   };
 }

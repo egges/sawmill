@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import {
   CircleArrowUp,
   Plus,
@@ -12,6 +11,7 @@ import type { PageSummary, SyncStatus, WorkspaceInfo } from "./api.ts";
 import { ImportMenu } from "./ImportMenu.tsx";
 import type { PageMove } from "./pageMoves.ts";
 import { PageTree } from "./PageTree.tsx";
+import { Resizer } from "./Resizer.tsx";
 import type { SettingsSection } from "./Settings.tsx";
 import { SHORTCUTS, keysLabel, tip } from "./shortcuts.ts";
 import { SIDEBAR_WIDTH } from "./sidebarLayout.ts";
@@ -145,52 +145,13 @@ export function Sidebar(props: SidebarProps) {
           </div>
         </div>
       </div>
-      <Resizer width={props.width} onResize={props.onResize} />
+      <Resizer
+        edge="right"
+        label="Resize the sidebar"
+        width={props.width}
+        limits={SIDEBAR_WIDTH}
+        onResize={props.onResize}
+      />
     </aside>
-  );
-}
-
-/** The sidebar's right edge: drag to resize, double-click for the default width, or arrow keys. */
-function Resizer({ width, onResize }: { width: number; onResize: (width: number) => void }) {
-  const drag = useRef<{ x: number; width: number } | null>(null);
-  return (
-    <div
-      className="sidebar-resizer"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize the sidebar"
-      aria-valuemin={SIDEBAR_WIDTH.min}
-      aria-valuemax={SIDEBAR_WIDTH.max}
-      aria-valuenow={width}
-      tabIndex={0}
-      title="Drag to resize, double-click to reset"
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { x: e.clientX, width };
-        document.body.classList.add("resizing");
-      }}
-      onPointerMove={(e) => {
-        if (drag.current) onResize(drag.current.width + e.clientX - drag.current.x);
-      }}
-      onPointerUp={(e) => {
-        drag.current = null;
-        e.currentTarget.releasePointerCapture(e.pointerId);
-        document.body.classList.remove("resizing");
-      }}
-      onLostPointerCapture={() => {
-        drag.current = null;
-        document.body.classList.remove("resizing");
-      }}
-      onDoubleClick={() => onResize(SIDEBAR_WIDTH.default)}
-      onKeyDown={(e) => {
-        const step = e.shiftKey ? 48 : 16;
-        if (e.key === "ArrowLeft") onResize(width - step);
-        else if (e.key === "ArrowRight") onResize(width + step);
-        else return;
-        e.preventDefault();
-      }}
-    />
   );
 }

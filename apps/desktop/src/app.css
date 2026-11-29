@@ -727,7 +727,7 @@ body.resizing .layout {
   height: 100%;
 }
 
-.sidebar-hidden .sidebar-resizer {
+.sidebar-hidden .sidebar .resizer {
   display: none;
 }
 
@@ -851,18 +851,25 @@ body.resizing .layout {
   height: var(--bar-height);
 }
 
-/* Over the sidebar's border, a little wider than it, so it's easy to grab. */
-.sidebar-resizer {
+/* Over a panel's border (Resizer.tsx), a little wider than it, so it's easy to grab. */
+.resizer {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: -4px;
   width: 8px;
   cursor: col-resize;
   z-index: 2;
 }
 
-.sidebar-resizer::after {
+.resizer-right {
+  right: -4px;
+}
+
+.resizer-left {
+  left: -4px;
+}
+
+.resizer::after {
   content: "";
   position: absolute;
   top: 0;
@@ -873,13 +880,13 @@ body.resizing .layout {
   transition: background 0.12s;
 }
 
-.sidebar-resizer:hover::after,
-.sidebar-resizer:focus-visible::after,
-body.resizing .sidebar-resizer::after {
+.resizer:hover::after,
+.resizer:focus-visible::after,
+.resizer.dragging::after {
   background: var(--accent);
 }
 
-.sidebar-resizer:focus-visible {
+.resizer:focus-visible {
   outline: none;
 }
 
@@ -1514,10 +1521,6 @@ body.dragging-page .tree-row .add-child {
 
 /* ---- AI chat (ChatPanel.tsx) ------------------------------------------------ */
 
-.layout {
-  --chat-width: clamp(300px, 32vw, 400px);
-}
-
 /* What opens it: a round button in the window's corner. */
 .chat-button {
   position: fixed;
@@ -1555,8 +1558,9 @@ body.dragging-page .tree-row .add-child {
   min-height: 0;
 }
 
-/* Beside the page, as high as the window. */
+/* Beside the page, as high as the window; its left edge resizes it. */
 .chat-sidebar {
+  position: relative;
   border-left: 1px solid var(--border);
 }
 
