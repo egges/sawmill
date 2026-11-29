@@ -123,7 +123,8 @@ export function Wordmark({ height = 32 }: { height?: number }) {
 /**
  * The spinning saw: Sawmill's sign that something is in progress
  * (brand/README.md). The mark with a thicker ring, in amber, or the text's
- * colour with `inherit`; app.css turns it, slower for people who asked for
+ * colour with `inherit`. The ring and sparkles are Ink on light and cut out
+ * on dark (app.css); app.css turns it, slower for people who asked for
  * less motion.
  */
 export function SawSpinner({
@@ -142,6 +143,9 @@ export function SawSpinner({
       aria-hidden
     >
       <CutBlade fill="currentColor" ringWidth={RING.spinnerWidth} />
+      <g className="saw-spinner-details">
+        <Details color="#14213d" ringWidth={RING.spinnerWidth} />
+      </g>
     </svg>
   );
 }

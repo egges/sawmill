@@ -1,10 +1,10 @@
 /*
  * The spinning saw: Sawmill's "in progress" indicator.
  *
- * saw-spinner.svg is the mark with a thicker ring, the ring and sparkles cut
- * out, drawn in currentColor: `color` sets the colour of the blade. The whole
- * mark turns, so the small sparkle circles the big one. See demo.html for the
- * markup.
+ * saw-spinner.svg is the mark with a thicker ring, drawn in currentColor:
+ * `color` sets the colour of the blade. The ring and sparkles are Ink, or cut
+ * out on dark backgrounds. The whole mark turns, so the small sparkle circles
+ * the big one. See demo.html for the markup.
  */
 
 .saw-spinner {
@@ -17,6 +17,14 @@
 /* Inside buttons and muted text the blade takes the text colour. */
 .saw-spinner--inherit {
   color: inherit;
+}
+
+/* On a light background the ring and sparkles are Ink. On a dark one
+   (inside an element with data-theme="dark"), and in the text's colour,
+   they are cut out of the blade. */
+[data-theme="dark"] .saw-spinner-details,
+.saw-spinner--inherit .saw-spinner-details {
+  display: none;
 }
 
 @keyframes saw-spin {

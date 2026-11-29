@@ -212,11 +212,12 @@ spinner and makes waiting look like work getting done.
 Open `spinner/demo.html` in a browser to see it move.
 
 - **One drawing.** `saw-spinner.svg` is the mark with a thicker ring, at
-  every size. The ring and sparkles are cut out of the blade.
+  every size. As in the logo, the ring and sparkles are Ink on a light
+  background and cut out of the blade on a dark one (`spinner.css`).
 - **The whole mark turns.** Clockwise, the way the teeth lean, at a steady
   3 seconds per turn: calm, like work going on in the background.
 - **Colour.** Amber by default. Inside a button or muted text the blade
-  takes the colour of the text.
+  takes the colour of the text, with the ring and sparkles cut out.
 - **Less motion.** For people who have asked their system for reduced
   motion, it turns once in 8 seconds.
 

@@ -102,6 +102,16 @@ def svg(width, height, label, comment, body):
     )
 
 
+def spinner_body(id):
+    """The spinner: the blade in currentColor with the ring and sparkles cut
+    out, and drawn again in Ink on top for light backgrounds. On a dark one,
+    or in the text's colour, CSS hides them (`.saw-spinner-details`)."""
+    return (
+        on_dark(id, SPINNER_RING_WIDTH, "currentColor")
+        + f'  <g class="saw-spinner-details">\n  {details(INK, SPINNER_RING_WIDTH)}  </g>\n'
+    )
+
+
 def icon(background, macos_grid):
     """The mark on a rounded square, 512 × 512."""
     body = f'<rect width="{SIZE}" height="{SIZE}" rx="{SIZE * 116 / 512:.1f}" fill="{background}"/>\n  '
@@ -169,14 +179,14 @@ def demo():
     def panel(dark):
         sizes = "".join(f'<div class="size">{spinner(n)}<span>{n}px</span></div>' for n in (16, 20, 24, 32, 48, 72))
         return (
-            f'<section class="panel{" dark" if dark else ""}">\n  <h2>{"Dark" if dark else "Light"} background</h2>\n'
+            f'<section class="panel{" dark" if dark else ""}"{" data-theme=\"dark\"" if dark else ""}>\n  <h2>{"Dark" if dark else "Light"} background</h2>\n'
             f'  <div class="sizes">{sizes}</div>\n  <div class="examples">\n'
             f'    <div class="row">{spinner(20)}<div><b>Agent is drafting the email</b><small>Step 2 of 4</small></div></div>\n'
             f'    <span class="button">{spinner(16, " saw-spinner--inherit")}Saving…</span>\n'
             f'    <span class="inline">{spinner(16, " saw-spinner--inherit")} Syncing 3 notes</span>\n  </div>\n</section>'
         )
 
-    return DEMO.replace("SAW", on_dark("saw-cut", SPINNER_RING_WIDTH, "currentColor").rstrip()).replace(
+    return DEMO.replace("SAW", spinner_body("saw-cut").rstrip()).replace(
         "PANELS", panel(False) + "\n" + panel(True)
     )
 
@@ -197,7 +207,7 @@ def main():
     write("assets/icon.svg", svg(512, 512, "Sawmill", "The app icon (brand/logo/sawmill-app-icon.svg) in macOS's icon grid, an 824/1024 body, so it is as big as other apps' icons in the Dock.", icon(INK, True)))
     write("assets/icon-dev.svg", svg(512, 512, "Sawmill Dev", "Sawmill Dev: the app icon on Paper instead of Ink, so development builds (apps/desktop/src-tauri/icons-dev) are easy to tell apart.", icon(PAPER, True)))
     write("apps/desktop/public/favicon.svg", light_mark.replace("The mark for light backgrounds", "The favicon: brand/logo/sawmill-mark-light.svg"))
-    write("brand/spinner/saw-spinner.svg", svg(SIZE, SIZE, "Working", "The spinning saw: the mark in currentColor with a thicker ring, the ring and sparkles cut out. Turn it clockwise.", on_dark("cut", SPINNER_RING_WIDTH, "currentColor")))
+    write("brand/spinner/saw-spinner.svg", svg(SIZE, SIZE, "Working", "The spinning saw: the mark in currentColor with a thicker ring and Ink ring and sparkles; on dark backgrounds spinner.css hides those, so they are cut out. Turn it clockwise.", spinner_body("cut")))
     write("brand/spinner/demo.html", demo())
     write("apps/desktop/src/logoShapes.ts", f"""// The Sawmill mark's shapes, in a {SIZE} × {SIZE} box. Written by brand/build.py:
 // change that and run it again rather than editing this file.

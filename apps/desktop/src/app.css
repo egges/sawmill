@@ -1972,6 +1972,12 @@ body.dragging-page .tree-row .add-child {
   color: inherit;
 }
 
+/* Ink ring and sparkles on light; cut out of the blade on dark and in the text's colour. */
+:root[data-theme="dark"] .saw-spinner-details,
+.saw-spinner-inherit .saw-spinner-details {
+  display: none;
+}
+
 @keyframes saw-spin {
   to {
     transform: rotate(360deg);
