@@ -1,7 +1,7 @@
 // The crop dialog (opened from an image's Crop button): a panel like Notion's.
 import { useRef, useState } from "react";
 import type { EditorView } from "@milkdown/kit/prose/view";
-import { type CropRect, readAlt, readCrop, writeAlt, writeCrop } from "../imageView.ts";
+import { type CropRect, readCrop, writeCrop } from "../imageView.ts";
 import { imageDialog } from "../images.ts";
 import { CheckIcon, ChevronDownIcon, CircleIcon, CropIcon, RectangleIcon, ResetIcon, SquareIcon } from "./icons.tsx";
 import { useDialogFocus } from "./ImageDialogs.tsx";
@@ -121,12 +121,8 @@ export function Cropper({ view, url, crop, onClose }: {
     const now = imageDialog(view.state);
     if (same || !now) return onClose();
     const { file } = readCrop(now.node.attrs.src);
-    const { caption, width } = readAlt(now.node.attrs.alt ?? "");
-    // A set width keeps the image's scale: a smaller part is shown smaller.
-    const alt = writeAlt(caption, width && Math.max(1, Math.round((width * rect.w) / crop.w)));
-    view.dispatch(
-      view.state.tr.setNodeAttribute(now.pos, "src", writeCrop(file, result)).setNodeAttribute(now.pos, "alt", alt),
-    );
+    // The width stays (imageView.ts): only the part shown, and so the height, changes.
+    view.dispatch(view.state.tr.setNodeAttribute(now.pos, "src", writeCrop(file, result)));
     onClose();
   };
 

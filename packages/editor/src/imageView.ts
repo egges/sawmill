@@ -215,8 +215,8 @@ export class ImageView implements NodeView {
     const styles = crop && loaded ? cropStyles(crop, { width: naturalWidth, height: naturalHeight }) : NO_CROP;
     Object.assign(this.frame.style, styles.frame);
     Object.assign(this.img.style, styles.img);
-    // A cropped image is as large as the part shown, unless sized.
-    const shown = width ?? (crop && loaded ? Math.round(naturalWidth * crop.w) : null);
+    // A crop keeps the width: unsized, a cropped image is as wide as the whole one.
+    const shown = width ?? (crop && loaded ? naturalWidth : null);
     this.dom.style.width = shown ? `${shown}px` : "";
     this.dom.classList.toggle("page-image-sized", shown !== null);
     // Not while it's being typed in: that would move the cursor.
