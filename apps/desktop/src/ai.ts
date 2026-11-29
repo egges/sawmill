@@ -4,7 +4,7 @@ import type { AiProvider } from "./api.ts";
 
 export type AiAction = "get" | "check" | "signIn" | "connect" | "try" | "disconnect";
 
-export interface AiCard {
+interface AiCard {
   line: string;
   tone: "muted" | "good" | "problem";
   /** The main thing to do first. */

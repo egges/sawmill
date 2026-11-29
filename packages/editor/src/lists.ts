@@ -20,7 +20,7 @@ import { SerializerState } from "@milkdown/kit/transformer";
 import { $inputRule, $nodeSchema, $remark, $useKeymap } from "@milkdown/kit/utils";
 import { type Block, blockStartingAt, isContainer, lineOwnerAtCursor } from "./blocks.ts";
 
-export type ListType = "bullet" | "ordered";
+type ListType = "bullet" | "ordered";
 
 export const listItemSchema = $nodeSchema("list_item", () => ({
   group: "block",
@@ -117,7 +117,7 @@ interface MarkdownNode {
 }
 
 /** Notes on each item what it needs from its list (see `ListItemNotes`). */
-export function noteListItems(node: MarkdownNode): void {
+function noteListItems(node: MarkdownNode): void {
   const children = node.children ?? [];
   children.forEach((child, index) => {
     if (child.type === "list") {
@@ -137,14 +137,14 @@ export function noteListItems(node: MarkdownNode): void {
   });
 }
 
-export const remarkListItems = $remark("pageListItems", () => () => (tree) => noteListItems(tree as MarkdownNode));
+const remarkListItems = $remark("pageListItems", () => () => (tree) => noteListItems(tree as MarkdownNode));
 
 /**
  * Joins lists side by side into one, as Markdown has them: bullets with
  * bullets, and numbered items with the numbered list before them unless
  * they start counting again.
  */
-export function joinLists(node: MarkdownNode): void {
+function joinLists(node: MarkdownNode): void {
   if (!node.children) return;
   const joined: MarkdownNode[] = [];
   for (const child of node.children) {
@@ -161,7 +161,7 @@ export function joinLists(node: MarkdownNode): void {
 }
 
 /** Makes the serializer join lists (see `joinLists`), for saving and for copying as text. */
-export const joinListsOnSave: MilkdownPlugin = (ctx) => async () => {
+const joinListsOnSave: MilkdownPlugin = (ctx) => async () => {
   await ctx.wait(SerializerReady);
   const schema = ctx.get(schemaCtx);
   const remark = ctx.get(remarkCtx);
@@ -201,7 +201,7 @@ function cursorBlock(state: EditorState): Block | null {
 }
 
 /** Attributes for an item added after `item`: the same kind, unticked, counting on. */
-export function nextItemAttrs(item: Node): Attrs {
+function nextItemAttrs(item: Node): Attrs {
   return { ...item.attrs, checked: item.attrs.checked != null ? false : null, start: null };
 }
 
@@ -312,7 +312,7 @@ const backspace: Command = (state, dispatch) => {
   return !!tr;
 };
 
-export const listKeymap = $useKeymap("pageLists", {
+const listKeymap = $useKeymap("pageLists", {
   NewItem: { shortcuts: "Enter", priority: 60, command: () => enter },
   ToText: { shortcuts: "Backspace", priority: 60, command: () => backspace },
   Indent: { shortcuts: ["Tab", "Mod-]"], priority: 60, command: () => indent },
@@ -368,7 +368,7 @@ function markerRule(pattern: RegExp, attrs: (match: RegExpMatchArray) => { listT
   });
 }
 
-export const listInputRules = [
+const listInputRules = [
   $inputRule(() => markerRule(/^\s*[-+*]\s$/, () => ({ listType: "bullet" }))),
   $inputRule(() =>
     markerRule(/^(\d+)[.)]\s$/, (m) => {

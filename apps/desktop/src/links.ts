@@ -2,7 +2,7 @@
 // address in the browser (or mail app).
 import type { PageSummary } from "./api.ts";
 
-export type LinkTarget = { kind: "page"; id: string } | { kind: "external"; url: string } | { kind: "none" };
+type LinkTarget = { kind: "page"; id: string } | { kind: "external"; url: string } | { kind: "none" };
 
 /**
  * Where a link goes. A link to another page is a relative path containing

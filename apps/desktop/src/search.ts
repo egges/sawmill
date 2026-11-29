@@ -19,7 +19,7 @@ export interface SearchResult {
   action: SearchAction;
 }
 
-export interface SearchSection {
+interface SearchSection {
   label: string;
   results: SearchResult[];
 }

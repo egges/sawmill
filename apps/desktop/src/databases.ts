@@ -65,7 +65,7 @@ export function parseCell(type: ColumnType, text: string): { value: CellValue | 
   }
 }
 
-export type SortDirection = "asc" | "desc";
+type SortDirection = "asc" | "desc";
 export interface Sort {
   column: string;
   direction: SortDirection;

@@ -25,7 +25,7 @@ export const SHORTCUTS = {
   filterLog: { keys: "mod+f", label: "Developer log: filter" },
 } as const;
 
-export type ShortcutId = keyof typeof SHORTCUTS;
+type ShortcutId = keyof typeof SHORTCUTS;
 
 /**
  * Keys in code blocks, handled by the editor; listed in the ⌘/ overview.

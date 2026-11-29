@@ -16,6 +16,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import type { NodeView } from "@milkdown/kit/prose/view";
 import { tableCellSchema, tableHeaderSchema, tableSchema } from "@milkdown/kit/preset/gfm";
 import { type $NodeSchema, $remark, $view } from "@milkdown/kit/utils";
+import { htmlOf } from "./markdown.ts";
 import { type TableWidths, fitsContent, tableWidths } from "./tables.ts";
 
 const COMMENT = /^<!--\s*table-widths:\s*([^]*?)\s*-->$/;
@@ -50,16 +51,6 @@ interface MdNode {
   value?: string;
   children?: MdNode[];
   [key: string]: unknown;
-}
-
-/**
- * The HTML of a block that's nothing but HTML. Milkdown's own remark plugin
- * has already wrapped each block of HTML in a paragraph by then.
- */
-function htmlOf(node: MdNode): string | null {
-  if (node.type === "html") return node.value ?? null;
-  const only = node.type === "paragraph" && node.children?.length === 1 ? node.children[0] : null;
-  return only?.type === "html" ? (only.value ?? null) : null;
 }
 
 /**

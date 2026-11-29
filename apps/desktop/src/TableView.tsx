@@ -5,7 +5,7 @@
 //
 // It edits nothing itself: every change goes to `actions`, which saves it
 // and passes the database back in.
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Plus, Trash2, X } from "lucide-react";
 import type { Column, Database } from "./api.ts";
 import { ColumnMenu, MenuItem } from "./ColumnMenu.tsx";
@@ -14,7 +14,7 @@ import { type Sort, movedPosition, sortRows, typeLabel } from "./databases.ts";
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
 import type { DatabaseActions } from "./useDatabase.ts";
 
-export type TableActions = DatabaseActions;
+type TableActions = DatabaseActions;
 
 
 export function TableView({

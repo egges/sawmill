@@ -27,7 +27,7 @@ export interface ImageOptions {
 }
 
 /** A dialog open for the image at `pos`: cropping it, or showing it across the window. */
-export interface ImageDialog {
+interface ImageDialog {
   kind: "crop" | "expand";
   pos: number;
 }

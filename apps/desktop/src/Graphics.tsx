@@ -83,21 +83,6 @@ function Mark({ sparkleClass }: { sparkleClass?: string }) {
   );
 }
 
-/** The Sawmill mark: a saw blade with two sparkles. The same drawing as brand/logo/sawmill-mark-*.svg. */
-export function Logo({ size = 32 }: { size?: number }) {
-  return (
-    <svg
-      className="logo"
-      width={size}
-      height={size}
-      viewBox="0 0 400 400"
-      aria-hidden
-    >
-      <Mark />
-    </svg>
-  );
-}
-
 /** The full logo, mark and "sawmill", for the welcome screen. */
 export function Wordmark({ height = 32 }: { height?: number }) {
   return (
@@ -200,7 +185,7 @@ export function PagesArt({ size = 168 }: { size?: number }) {
 const AVATAR_TONES = 5;
 
 /** One of the avatar colours for `name`, the same on every device. */
-export function toneOf(name: string): number {
+function toneOf(name: string): number {
   let hash = 0;
   for (const ch of name.trim().toLowerCase())
     hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;

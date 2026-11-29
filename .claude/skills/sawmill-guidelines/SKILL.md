@@ -7,11 +7,13 @@ description: Standard working guidelines for the Sawmill codebase. Use for any d
 
 Follow these whenever you work in this repo.
 
-## Keep it simple
+## Code quality: the housekeeping skill
 
-- Build the simplest thing that solves the actual problem. Don't overengineer.
-- No speculative abstractions, config options, or extension points "for later".
-- Prefer a few clear lines over a clever general solution. Three similar lines beat a premature helper.
+- The rules for simple, well-designed code (shortest solution, KISS, YAGNI,
+  DRY, cohesion, coupling, structure, unused code and dependencies) are in
+  the `housekeeping` skill. Write code with them in mind from the start.
+- **Before finishing any development work** (saying it's done, committing,
+  opening a PR), run the housekeeping skill's short pass.
 
 ## Prefer existing dependencies
 
@@ -20,12 +22,6 @@ Follow these whenever you work in this repo.
   - Frontend: `apps/desktop/package.json`, `packages/*/package.json`.
 - Use an existing dependency (or the standard library) when it can do the job reasonably.
 - Only add a new dependency when nothing in place fits, and say why in your summary.
-
-## Check the structure as you go
-
-- During any development work, ask whether the folder/module/file layout still fits the work.
-- If a file is getting too big, mixes unrelated concerns, or new code doesn't have a natural home, restructure (split a module, move a file, add a folder) as part of the change.
-- Keep restructuring proportional: move things because it makes the code clearer now, not for hypothetical future needs.
 
 ## Capture lessons as skills
 
@@ -76,7 +72,7 @@ Follow these whenever you work in this repo.
 - Milkdown's `remarkHtmlTransformer` runs before our own remark plugins:
   by then a block of HTML at the top level, in a list item or a quote is
   a paragraph holding an `html` node. Match both shapes (`htmlOf` in
-  toggles.ts).
+  markdown.ts).
 - Milkdown's `remarkLineBreak` also runs before our remark plugins: a
   soft line break inside a paragraph is already a `break` node there, not
   `\n` in the text (see `groupCallouts` in callouts.ts).

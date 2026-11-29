@@ -47,7 +47,7 @@ export function joinable(remote: RemoteWorkspace[], known: WorkspaceEntry[]): Re
  * Starting a new workspace, joining one from another device, or changing
  * where the open one is kept.
  */
-export type Intent = "new" | "join" | "change";
+type Intent = "new" | "join" | "change";
 
 type Step = { k: "start" } | { k: "new" } | { k: "join" } | { k: "change" };
 

@@ -3,7 +3,7 @@
 // component that shows it sees the same value, and changes apply at once.
 import { useEffect, useState } from "react";
 
-export interface DevicePref<T> {
+interface DevicePref<T> {
   get: () => T;
   set: (value: T) => void;
   /** The value, kept up to date, for React. */

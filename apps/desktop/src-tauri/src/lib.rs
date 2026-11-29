@@ -22,6 +22,7 @@ mod session;
 mod show;
 mod tree;
 mod updater;
+mod util;
 mod worker;
 mod workspaces;
 

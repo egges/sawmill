@@ -27,10 +27,11 @@ import { findWrapping } from "@milkdown/kit/prose/transform";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $nodeSchema, $prose, $remark, $useKeymap } from "@milkdown/kit/utils";
 import { type Block, blockStartingAt } from "./blocks.ts";
+import { htmlOf } from "./markdown.ts";
 
 export const EMPTY_TOGGLE_HINT = "Empty toggle. Click or drop blocks inside.";
 
-export const toggleSchema = $nodeSchema("toggle", () => ({
+const toggleSchema = $nodeSchema("toggle", () => ({
   group: "block",
   content: "(paragraph | heading) block*",
   defining: true,
@@ -95,16 +96,6 @@ function readSummary(html: string): { level: number; title: string } | null {
 }
 const DETAILS_END = /^<\/details\s*>$/i;
 
-/**
- * The HTML a block is, if it's one: an HTML block, or the paragraph
- * Milkdown wraps one in (its `remarkHtmlTransformer` runs before us).
- */
-function htmlOf(node: MarkdownNode): string | null {
-  if (node.type === "html") return node.value ?? "";
-  const only = node.type === "paragraph" && node.children?.length === 1 ? node.children[0] : null;
-  return only?.type === "html" ? (only.value ?? "") : null;
-}
-
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
 
 /** The index of the `</details>` closing the toggle that starts at `start`, or -1. */
@@ -126,7 +117,7 @@ function closingIndex(children: MarkdownNode[], start: number): number {
  * into one toggle holding those blocks, at every level. Anything else stays
  * raw HTML.
  */
-export function groupToggles(node: MarkdownNode): void {
+function groupToggles(node: MarkdownNode): void {
   if (!node.children) return;
   const children = node.children;
   const grouped: MarkdownNode[] = [];
@@ -146,7 +137,7 @@ export function groupToggles(node: MarkdownNode): void {
   grouped.forEach(groupToggles);
 }
 
-export const remarkToggles = $remark("pageToggles", () => () => (tree) => groupToggles(tree as MarkdownNode));
+const remarkToggles = $remark("pageToggles", () => () => (tree) => groupToggles(tree as MarkdownNode));
 
 // --- The line as HTML ---------------------------------------------------------
 
@@ -162,7 +153,7 @@ const MARK_TAGS: Record<string, (mark: Mark) => [open: string, close: string]> =
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The line's text and formatting as HTML, for its `<summary>`. */
-export function lineHtml(line: Node): string {
+function lineHtml(line: Node): string {
   let html = "";
   const open: Mark[] = [];
   const closeTo = (keep: number) => {
@@ -525,7 +516,7 @@ const flip: Command = (state, dispatch) => {
   return true;
 };
 
-export const toggleKeymap = $useKeymap("pageToggles", {
+const toggleKeymap = $useKeymap("pageToggles", {
   NewBlock: { shortcuts: "Enter", priority: 60, command: () => enter },
   ToLine: { shortcuts: "Backspace", priority: 60, command: () => backspace },
   OpenOrClose: { shortcuts: "Mod-Enter", priority: 60, command: () => flip },

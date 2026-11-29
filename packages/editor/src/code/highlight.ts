@@ -75,7 +75,7 @@ function decorate(doc: Node): DecorationSet {
   return DecorationSet.create(doc, decorations);
 }
 
-export const highlightKey = new PluginKey<DecorationSet>("codeHighlight");
+const highlightKey = new PluginKey<DecorationSet>("codeHighlight");
 
 export function highlightPlugin(): Plugin<DecorationSet> {
   return new Plugin({

@@ -45,7 +45,7 @@ export function filterChoices(choices: Choice[], query: string): Choice[] {
     .map((x) => x.choice);
 }
 
-export class CodeBlockView implements NodeView {
+class CodeBlockView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
   private pre: HTMLElement;

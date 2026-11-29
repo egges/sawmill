@@ -64,7 +64,7 @@ function select(code: Code, tr: EditorState["tr"], from: number, to = from) {
   return tr.setSelection(TextSelection.create(tr.doc, code.start + from, code.start + to));
 }
 
-export const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
+const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
 const CLOSERS = new Set([")", "]", "}"]);
 
 /** Languages where a line ending in ":" opens a block. */
@@ -232,7 +232,7 @@ const LINE_COMMENTS: Record<string, string> = {
 };
 
 /** ⌘/: comments the selected lines out, or back in if they all are. */
-export const toggleComment: Command = (state, dispatch) => {
+const toggleComment: Command = (state, dispatch) => {
   const code = inCode(state);
   if (!code) return false;
   const prefix = LINE_COMMENTS[shownLanguage(code.node) ?? ""];

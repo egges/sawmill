@@ -11,7 +11,7 @@ export const GUTTER = 72;
 export const MARKER = 22;
 
 /** How much further right than an item's text the pointer goes to nest a dropped block in it. */
-export const NEST_STEP = 40;
+const NEST_STEP = 40;
 
 /**
  * The block at height `y`: the top-level block there or, below the line of
@@ -19,8 +19,8 @@ export const NEST_STEP = 40;
  * so the gutter (where the handle is) counts as part of the block, and the
  * space between blocks goes to the nearer one.
  */
-export function blockAtY(view: EditorView, y: number): Block | null {
-  let children = childBlocks(view, view.state.doc, 0);
+function blockAtY(view: EditorView, y: number): Block | null {
+  let children = childBlocks(view.state.doc, 0);
   let found: Block | null = null;
   while (children.length) {
     const child = nearest(view, children, y);
@@ -29,7 +29,7 @@ export function blockAtY(view: EditorView, y: number): Block | null {
     if (!isContainer(child.node) || child.node.childCount < 2 || isFolded(view.state, child.pos)) break;
     const line = lineRect(view, child);
     if (!line || y <= line.bottom) break;
-    children = childBlocks(view, child.node, child.pos + 1).slice(1);
+    children = childBlocks(child.node, child.pos + 1).slice(1);
   }
   return found;
 }
@@ -80,13 +80,13 @@ export function dropTargetAt(view: EditorView, x: number, y: number, dragged?: B
   return target;
 }
 
-export function childBlocks(view: EditorView, parent: Block["node"], start: number): Block[] {
+function childBlocks(parent: Block["node"], start: number): Block[] {
   const blocks: Block[] = [];
   parent.forEach((node, offset) => blocks.push({ node, pos: start + offset }));
   return blocks;
 }
 
-export function rectOf(view: EditorView, block: Block): DOMRect | null {
+function rectOf(view: EditorView, block: Block): DOMRect | null {
   const element = blockElement(view, block);
   return element ? element.getBoundingClientRect() : null;
 }

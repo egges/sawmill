@@ -62,9 +62,7 @@ pub fn clean_name(name: &str) -> String {
 
 /// A new random person id: 16 hex digits.
 pub fn new_local_id() -> String {
-    let mut bytes = [0u8; 8];
-    getrandom::fill(&mut bytes).expect("random bytes");
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    crate::util::random_hex(8)
 }
 
 /// At startup: the name chosen in Settings and this install's person id.

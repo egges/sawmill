@@ -162,12 +162,6 @@ impl Workspace {
         })
     }
 
-    pub fn set_parent(&self, id: &str, parent: Option<&str>) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
-            meta.insert("parent".into(), parent.into());
-        })
-    }
-
     /// Where a page sits among the pages next to it, once it's been put
     /// there by hand: its meta.json's `position`. `None` removes it, and the
     /// page sorts by name after the ones that have one.

@@ -12,7 +12,7 @@ import { tip, useShortcuts } from "./shortcuts.ts";
 import { WINDOW_MOVE_ONLY } from "./windowChrome.ts";
 
 /** The panel's sections. */
-export type DevTab = "log" | "databases";
+type DevTab = "log" | "databases";
 
 /** Whether the panel is available, and its open, size and section state. Shortcuts are in App. */
 export function useDevPanel() {

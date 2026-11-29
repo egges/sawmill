@@ -40,7 +40,7 @@ export function lineOwnerAtCursor(state: EditorState): Block | null {
 }
 
 /** Whether the toggle at a position is closed, for code that only has the document (see toggles.ts). */
-export type IsFolded = (pos: number) => boolean;
+type IsFolded = (pos: number) => boolean;
 const NOTHING_FOLDED: IsFolded = () => false;
 
 /** The block `$pos` is in: the innermost one (see `holdsBlock`). */
@@ -344,7 +344,7 @@ export function dropTargets(
 
 // --- The block being dragged, shown faded ---------------------------------
 
-export const blockStateKey = new PluginKey<{ dragging: number | null }>("page-blocks");
+const blockStateKey = new PluginKey<{ dragging: number | null }>("page-blocks");
 
 /** Marks a block as being dragged (or none with null), so it shows faded. */
 export function setDragging(tr: Transaction, pos: number | null): Transaction {
