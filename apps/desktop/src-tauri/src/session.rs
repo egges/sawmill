@@ -233,8 +233,7 @@ impl Session {
         // Without a watcher the app still works; it just notices outside
         // edits on the next sync instead of right away.
         let notify = worker.file_change_notifier();
-        // A note left while the app wasn't looking is nobody's any more.
-        show::take(&root);
+        show::prepare(&root);
         let watched = root.clone();
         let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
             if let Ok(event) = event {

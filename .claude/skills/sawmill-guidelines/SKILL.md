@@ -94,6 +94,10 @@ Follow these whenever you work in this repo.
   window has to do for an agent goes by a note in `.docsync/` that the
   app's folder watcher takes (`show.rs`, for `show_page`), handled in the
   watcher itself, not the sync worker, which may be busy for seconds.
+- On Linux a folder watcher misses files written into a folder that was
+  made a moment before (it only starts watching a new folder once it hears
+  of it), which macOS doesn't show. Make the folder before watching
+  (`show::prepare`), and never from the side that writes the file.
 - A program that writes beside the app (the MCP server) changes files only
   inside `SyncEngine::edit`, which commits exactly that change in its own
   name. Writing through `Workspace` alone leaves the files for the app to

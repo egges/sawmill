@@ -5,6 +5,10 @@
 //! workspace's `.docsync/` folder; the app, which watches that folder, takes
 //! the note and shows the page. A note nobody takes means the app isn't
 //! open on this workspace, and the agent is told so.
+//!
+//! The app makes the `.docsync/` folder before it starts watching
+//! ([`prepare`]): on Linux a watcher misses what's written into a folder
+//! made a moment before, so the note never makes the folder itself.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +23,7 @@ const NOTE: &str = "show.json";
 
 /// How long the app gets to take a note. It hears of the file within a
 /// moment; much longer and the agent would wait on an app that isn't there.
-const WAIT: Duration = Duration::from_millis(if cfg!(test) { 400 } else { 3000 });
+const WAIT: Duration = Duration::from_millis(if cfg!(test) { 1000 } else { 3000 });
 
 /// A note older than this was left behind (the server was stopped while it
 /// waited): showing its page now would only surprise.
@@ -34,12 +38,20 @@ pub fn is_note(path: &Path) -> bool {
     path.ends_with(Path::new(DEVICE_DIR).join(NOTE))
 }
 
+/// From the app, before it watches the workspace in `root`: make the
+/// folder notes come in, and drop a note left while nobody was looking.
+pub fn prepare(root: &Path) {
+    let _ = fs::create_dir_all(root.join(DEVICE_DIR));
+    take(root);
+}
+
 /// From the MCP server: ask the app that has the workspace in `root` open
 /// to show `page`. Whether it did.
 pub fn ask(root: &Path, page: &str) -> bool {
     let path = note(root);
     let written = || {
-        fs::create_dir_all(path.parent()?).ok()?;
+        // No folder: no app has had this workspace open.
+        path.parent().filter(|folder| folder.is_dir())?;
         // Whole or not at all: the app reads it the moment it appears.
         let temp = path.with_extension(format!("json{}", docsync::layout::TEMP_SUFFIX));
         fs::write(&temp, json!({ "page": page, "asked": now_ms() }).to_string()).ok()?;
@@ -79,6 +91,11 @@ mod tests {
     #[test]
     fn nobody_to_show_it_leaves_nothing_behind() {
         let dir = tempfile::tempdir().unwrap();
+        // Never opened in the app: there's nowhere to leave a note.
+        assert!(!ask(dir.path(), "roadmap00001"));
+        assert!(!dir.path().join(DEVICE_DIR).exists());
+        // Opened before, but not now.
+        prepare(dir.path());
         assert!(!ask(dir.path(), "roadmap00001"));
         assert!(!note(dir.path()).exists());
         assert_eq!(take(dir.path()), None);
@@ -92,6 +109,7 @@ mod tests {
         let root = dir.path().to_path_buf();
         let (shown, was_shown) = mpsc::channel();
         let watched = root.clone();
+        prepare(&root);
         let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
             let Ok(event) = event else { return };
             if event.paths.iter().any(|path| is_note(path))

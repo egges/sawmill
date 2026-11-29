@@ -629,6 +629,7 @@ fn shows_a_page_in_the_app_when_it_is_open_on_the_workspace() {
 
     // The app, taking the note as its watcher does (see show.rs).
     let root = agent.root().to_path_buf();
+    crate::show::prepare(&root);
     let app = std::thread::spawn(move || {
         for _ in 0..200 {
             if let Some(page) = crate::show::take(&root) {
