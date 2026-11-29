@@ -93,7 +93,7 @@ impl std::fmt::Debug for Tracer {
     }
 }
 
-type ConfigFn = dyn Fn() -> Vec<(String, String)> + Send + Sync;
+type ConfigFn = dyn Fn(&[&str]) -> Vec<(String, String)> + Send + Sync;
 
 #[derive(Clone)]
 struct ConfigSource(std::sync::Arc<ConfigFn>);
@@ -138,12 +138,13 @@ impl CliGit {
     }
 
     /// Settings read again before every command, for values that change
-    /// while the app runs, such as an access token that expires. They come
-    /// after [`CliGit::with_config`] settings and, like them, are passed
-    /// through the environment.
+    /// while the app runs, such as an access token that expires. `source`
+    /// gets the command's arguments, so it can give settings only to the
+    /// commands that need them. They come after [`CliGit::with_config`]
+    /// settings and, like them, are passed through the environment.
     pub fn with_config_source(
         mut self,
-        source: impl Fn() -> Vec<(String, String)> + Send + Sync + 'static,
+        source: impl Fn(&[&str]) -> Vec<(String, String)> + Send + Sync + 'static,
     ) -> Self {
         self.config_source = Some(ConfigSource(std::sync::Arc::new(source)));
         self
@@ -171,7 +172,7 @@ impl CliGit {
         }
     }
 
-    fn command(&self, repo: Option<&Path>) -> Command {
+    fn command(&self, repo: Option<&Path>, args: &[&str]) -> Command {
         let mut cmd = Command::new(&self.binary);
         if let Some(repo) = repo {
             cmd.arg("-C").arg(repo);
@@ -188,7 +189,11 @@ impl CliGit {
             cmd.env(key, value);
         }
 
-        let dynamic = self.config_source.as_ref().map(|s| (s.0)()).unwrap_or_default();
+        let dynamic = self
+            .config_source
+            .as_ref()
+            .map(|s| (s.0)(args))
+            .unwrap_or_default();
         let config: Vec<(&str, &str)> = FIXED_CONFIG
             .iter()
             .copied()
@@ -239,7 +244,7 @@ impl CliGit {
         stdin: Option<&[u8]>,
         env: &[(&str, &str)],
     ) -> Result<Output> {
-        let mut cmd = self.command(repo);
+        let mut cmd = self.command(repo, args);
         cmd.args(args);
         for (key, value) in env {
             cmd.env(key, value);
@@ -914,9 +919,9 @@ mod tests {
     fn reads_the_config_source_before_every_command() {
         let counter = std::sync::Arc::new(AtomicU64::new(0));
         let seen = counter.clone();
-        let git = CliGit::from_path().with_config_source(move || {
+        let git = CliGit::from_path().with_config_source(move |args| {
             let n = seen.fetch_add(1, Ordering::SeqCst) + 1;
-            vec![("docsync.test".into(), format!("value-{n}"))]
+            vec![("docsync.test".into(), format!("value-{n} for {}", args[0]))]
         });
         let read = || {
             let out = git
@@ -924,8 +929,8 @@ mod tests {
                 .unwrap();
             String::from_utf8(out.stdout).unwrap().trim().to_string()
         };
-        assert_eq!(read(), "value-1");
-        assert_eq!(read(), "value-2");
+        assert_eq!(read(), "value-1 for config");
+        assert_eq!(read(), "value-2 for config");
     }
 
     #[test]

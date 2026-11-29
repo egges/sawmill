@@ -116,6 +116,17 @@ Follow these whenever you work in this repo.
   name. Writing through `Workspace` alone leaves the files for the app to
   commit as the person's.
 
+- Page views (`PageView`, `DatabasePageView`) have effects on their props
+  (`initial`, `onDisplay`, `reread`) that set state in `App`. Pass them
+  stable values (`useMemo`, `useCallback`), never `{ ...page }` or an
+  inline arrow: each render would rerun the effect, and that renders again
+  without end. A repeated "Opened … page" line in the log is the sign.
+- After an update, macOS can take seconds to hand over the keychain (it may
+  ask the user). Nothing on the way to the first page may wait for
+  `github::user()` or `access_token()`: use `github::known_user()`, and
+  git only gets the token for commands that reach the remote
+  (`github::git_config`).
+
 ## Trying the MCP server
 
 - By hand: pipe JSON-RPC lines into `src-tauri/target/debug/sawmill mcp

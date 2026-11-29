@@ -16,6 +16,10 @@ pub fn description() -> Option<String> {
     DESCRIPTION.lock().unwrap().clone()
 }
 
+/// The git [`find_local_git`] found, so it's looked for once. Not finding
+/// one isn't kept: the user may install it while the app runs.
+static FOUND: Mutex<Option<CliGit>> = Mutex::new(None);
+
 /// Every git command goes to the developer log. Successful ones are debug
 /// entries (a sync runs about ten); failures say why. Some failures are
 /// normal, such as `rev-parse` on a branch that doesn't exist yet.
@@ -142,6 +146,16 @@ pub fn find_git() -> Result<CliGit, String> {
 /// [`find_git`] for work that stays on this device (the MCP server, which
 /// commits but never syncs): it doesn't read the sign-in from the keychain.
 pub fn find_local_git() -> Result<CliGit, String> {
+    let mut found = FOUND.lock().unwrap();
+    if let Some(git) = found.as_ref() {
+        return Ok(git.clone());
+    }
+    let git = look_for_git()?;
+    *found = Some(git.clone());
+    Ok(git)
+}
+
+fn look_for_git() -> Result<CliGit, String> {
     let mut problems = Vec::new();
     for (path, git) in candidates() {
         let git = NETWORK_CONFIG

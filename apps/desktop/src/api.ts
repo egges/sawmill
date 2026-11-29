@@ -334,6 +334,8 @@ export const api = {
   githubCreateRepo: () => invoke<CreatedRepo>("github_create_repo"),
   syncStatus: () => invoke<SyncStatus | null>("sync_status"),
   syncNow: () => invoke<void>("sync_now"),
+  /** The first page is on screen: the first sync may start. */
+  workspaceShown: () => invoke<void>("workspace_shown"),
   listPages: () => invoke<PageSummary[]>("list_pages"),
   readPage: (id: string) => invoke<Page>("read_page", { id }),
   searchText: (query: string) => invoke<TextMatch[]>("search_text", { query }),

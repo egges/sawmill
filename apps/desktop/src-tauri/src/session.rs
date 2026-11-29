@@ -218,7 +218,7 @@ impl Session {
             devlog::warn("cloud", format!("The workspace's folder is inside {cloud}"));
         }
         engine.set_person(crate::person::person(
-            crate::github::user().as_ref(),
+            crate::github::known_user().as_ref(),
             crate::person::linked(settings.remote.as_deref()),
         ));
         let engine = Arc::new(engine);
@@ -312,7 +312,7 @@ impl Session {
     /// between a Git repository and a cloud folder.
     pub fn refresh_person(&self) {
         self.engine.set_person(crate::person::person(
-            crate::github::user().as_ref(),
+            crate::github::known_user().as_ref(),
             crate::person::linked(self.info.remote.as_deref()),
         ));
     }
