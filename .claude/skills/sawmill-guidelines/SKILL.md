@@ -51,6 +51,10 @@ Follow these whenever you work in this repo.
 - `apps/desktop/src-tauri` is not in the root Cargo workspace: run
   `cargo fmt --check` (and clippy, tests) in that folder too, as CI does;
   `cargo fmt --all` at the root skips it.
+- Dev builds report `git describe` as their version (build.rs, `run` in
+  lib.rs); tauri.conf.json's `0.1.0` is a placeholder, and releases take
+  the tag's. A build script's output is under
+  `target/debug/build/sawmill/<hash>/`, not `build/sawmill-<hash>/`.
 - Run interactive-looking commands (`npx vitest`, `cat >`) with
   `</dev/null`, or a stray stdin read hangs the shell.
 

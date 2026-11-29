@@ -30,7 +30,15 @@ use tauri::{Emitter, Manager, WindowEvent};
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     commands::app_started();
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+    // Release builds only: see updater.rs.
+    let updates = updater::configured(context.config());
+    // Release builds take their version from the tag (release.yml); the
+    // version in tauri.conf.json is a placeholder, so other builds say what
+    // git says (build.rs).
+    if !updates && let Ok(version) = env!("SAWMILL_GIT_VERSION").parse() {
+        context.package_info_mut().version = version;
+    }
     // `sawmill mcp [workspace]`: an MCP server on stdin and stdout for an AI
     // agent, instead of the window (see mcp.rs).
     if let Some(workspace) = mcp::requested() {
@@ -42,8 +50,6 @@ pub fn run() {
         }
         return;
     }
-    // Release builds only: see updater.rs.
-    let updates = updater::configured(context.config());
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
