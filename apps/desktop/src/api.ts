@@ -651,6 +651,8 @@ export const events = {
     listen<string>("update-ready", (e) => handler(e.payload)),
   /** "Settings…" in the app menu (macOS), which also takes ⌘,. */
   onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listen("open-settings", () => handler()),
+  /** "What's New…" in the app menu (macOS). */
+  onOpenWhatsNew: (handler: () => void): Promise<UnlistenFn> => listen("open-whats-new", () => handler()),
   /** "Restart Now" in the dialog after "Check for Updates…" installed one. */
   onRestartToUpdate: (handler: () => void): Promise<UnlistenFn> => listen("restart-to-update", () => handler()),
   onDevLog: (handler: (entry: LogEntry) => void): Promise<UnlistenFn> =>

@@ -5,6 +5,7 @@ import {
   Search,
   Settings,
   Sheet,
+  Sparkles,
   SquareTerminal,
 } from "lucide-react";
 import type { PageSummary, SyncStatus, WorkspaceInfo } from "./api.ts";
@@ -46,6 +47,9 @@ interface SidebarProps {
   /** A newer version installed in the background, waiting for a restart. */
   updateVersion: string | null;
   onRestartToUpdate: () => void;
+  /** The running version, when its release notes are still unseen. */
+  newNotes: string | null;
+  onShowWhatsNew: () => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -102,12 +106,22 @@ export function Sidebar(props: SidebarProps) {
             />
             {props.updateVersion && (
               <button
-                className="icon-button update-ready"
+                className="icon-button notice"
                 title={`Restart to update to version ${props.updateVersion}`}
                 aria-label="Restart to update"
                 onClick={props.onRestartToUpdate}
               >
                 <CircleArrowUp size={15} />
+              </button>
+            )}
+            {props.newNotes && (
+              <button
+                className="icon-button notice"
+                title={`What's new in version ${props.newNotes}`}
+                aria-label="What's new"
+                onClick={props.onShowWhatsNew}
+              >
+                <Sparkles size={15} />
               </button>
             )}
             <button
