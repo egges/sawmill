@@ -1009,7 +1009,7 @@ test("cropping again starts from the crop shown, on the whole image", async () =
   expect(cropper.querySelector("img")?.getAttribute("src")).toBe("assets/a.png");
   const box = cropper.querySelector<HTMLElement>(".page-image-crop-box")!.style;
   expect([box.left, box.top, box.width, box.height]).toEqual(["10%", "20%", "50%", "50%"]);
-  // Reset (in the shape menu), then Save: the link goes back to the plain file, and the width keeps the scale.
+  // Reset (in the shape menu), then Save: the link goes back to the plain file, and the width stays.
   act(() => cropper.querySelector<HTMLButtonElement>(".page-image-crop-shape-button")!.click());
   const menu = cropper.querySelector(".page-image-crop-menu")!;
   expect([...menu.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
@@ -1019,7 +1019,7 @@ test("cropping again starts from the crop shown, on the whole image", async () =
   expect(cropper.querySelector(".page-image-crop-menu")).toBeNull();
   act(() => cropper.querySelector<HTMLButtonElement>(".page-image-crop-save")!.click());
   expect(container.querySelector(".page-image-cropper")).toBeNull();
-  expect(editor.save()).toBe("![|600](assets/a.png)\n");
+  expect(editor.save()).toBe("![|300](assets/a.png)\n");
 });
 
 test("the image viewer goes to the page's other images and zooms", async () => {
