@@ -149,6 +149,12 @@ body,
   margin: 0;
 }
 
+/* No rubber-band bounce of the whole window at the top or bottom of a scroll. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
