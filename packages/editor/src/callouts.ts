@@ -27,7 +27,7 @@ import type { EditorState, Transaction } from "@milkdown/kit/prose/state";
 import { findWrapping } from "@milkdown/kit/prose/transform";
 import type { EditorView, NodeView } from "@milkdown/kit/prose/view";
 import { $nodeSchema, $remark, $view } from "@milkdown/kit/utils";
-import { placeMenu, windowSize } from "./placement.ts";
+import { placeInArea, placeMenu, visibleArea } from "./placement.ts";
 
 const svg = (body: string) =>
   `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -258,7 +258,7 @@ class CalloutView implements NodeView {
     this.dom.classList.add("menu-open");
     this.button.setAttribute("aria-expanded", "true");
     const line = this.button.getBoundingClientRect();
-    const place = placeMenu(line, { width: menu.offsetWidth, height: menu.offsetHeight }, windowSize(doc));
+    const place = placeInArea(visibleArea(this.button), placeMenu, line, { width: menu.offsetWidth, height: menu.offsetHeight });
     menu.classList.toggle("above", place.top < line.top);
     doc.addEventListener("mousedown", this.closeOutside, true);
     doc.addEventListener("keydown", this.closeOnEscape, true);

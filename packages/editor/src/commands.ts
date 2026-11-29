@@ -1,7 +1,7 @@
 // Formatting commands and the editor state the UI needs (active formats, the
 // slash command being typed). Kept free of any UI framework so it can be
 // tested without a browser; the React toolbar and menu only call these.
-import { type Editor, editorViewCtx, serializerCtx } from "@milkdown/kit/core";
+import { type Editor, editorViewCtx, parserCtx, serializerCtx } from "@milkdown/kit/core";
 import {
   createCodeBlockCommand,
   insertHrCommand,
@@ -45,6 +45,7 @@ import {
   setTableWidths,
   tableCellAt,
 } from "./tables.ts";
+import { type MarkdownIO, type Writer, acceptSuggestion, discardSuggestion, rewrite } from "./writing.ts";
 
 export type InlineFormat = "bold" | "italic" | "strikethrough" | "code";
 
@@ -152,6 +153,10 @@ export function createCommands(editor: Editor) {
   const run = (key: Parameters<typeof callCommand>[0], payload?: unknown) =>
     editor.action(callCommand(key, payload));
   const view = () => editor.action((ctx) => ctx.get(editorViewCtx));
+  const markdown: MarkdownIO = {
+    parse: (text) => editor.action((ctx) => ctx.get(parserCtx)(text)),
+    serialize: (doc) => editor.action((ctx) => ctx.get(serializerCtx)(doc)),
+  };
 
   return {
     toggle(format: InlineFormat): boolean {
@@ -370,6 +375,25 @@ export function createCommands(editor: Editor) {
       if (!tr) return false;
       v.dispatch(tr);
       return this.setBlock(format);
+    },
+
+    /**
+     * Has `writer` rewrite the selection as `instruction` says, shown in
+     * place as a suggestion (writing.ts). `label` is what the command is
+     * called. False when there's nothing selected to rewrite.
+     */
+    rewrite(writer: Writer, label: string, instruction: string): boolean {
+      return rewrite(view(), markdown, writer, label, instruction);
+    },
+
+    /** Puts the suggestion that's showing in the text's place. */
+    acceptSuggestion(): boolean {
+      return acceptSuggestion(view());
+    },
+
+    /** Takes the suggestion away, stopping it if it's still being written. */
+    discardSuggestion(): boolean {
+      return discardSuggestion(view());
     },
 
     /** Replaces the "/query" being typed with the chosen block. */

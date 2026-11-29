@@ -542,7 +542,19 @@ export const aiApi = {
     channel.onmessage = onEvent;
     return invoke<{ text: string }>("ai_ask", { prompt, onEvent: channel }).then((answer) => answer.text);
   },
-  /** Stop the answer being written, here or in the chat. */
+  /**
+   * Have the connected AI rewrite `text`, a piece of a page as Markdown, as
+   * `instruction` says: a writing command on selected text
+   * (src-tauri/src/ai/writing.rs). `onText` gets what's written so far; all
+   * of it comes back at the end. It only answers: it can't reach the workspace.
+   */
+  write: (instruction: string, text: string, onText: (soFar: string) => void) => {
+    const channel = new Channel<string>();
+    let soFar = "";
+    channel.onmessage = (piece) => onText((soFar += piece));
+    return invoke<string>("ai_write", { instruction, text, onText: channel });
+  },
+  /** Stop the answer being written: here, in the chat or for a writing command. */
   stop: () => invoke<void>("ai_stop"),
 };
 

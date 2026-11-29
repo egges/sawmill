@@ -4,10 +4,9 @@ The order of the work. Why it is in this order, and when that changed, is
 in [decisions.md](decisions.md). Concrete work is tracked in GitHub issues;
 an item that has one shows its number.
 
-Where we are (2026-11-29): steps 1 to 3 are done and an installed release is
-in daily use, with an AI chat. Next are the writing commands in step 4,
-then the **First** items of step 5, for the email agent and the video
-pipeline.
+Where we are (2026-11-29): steps 1 to 4 are done and an installed release is
+in daily use, with an AI chat and writing commands. Next are the **First**
+items of step 5, for the email agent and the video pipeline.
 
 Finished items are kept to one line, with the PRs where the details are.
 How things work is in the design notes: [sync-design.md](sync-design.md),
@@ -48,7 +47,7 @@ and [markdown.md](markdown.md).
 - [x] **Drag pages in the sidebar** (#62).
 - [x] **Bundled Git** (#29).
 
-## 4. Release for daily use, and an AI chat
+## 4. Release for daily use, and an AI chat — done
 
 The smallest thing that tests the core claim of
 [product-design.md](product-design.md): someone who has never heard of git
@@ -81,11 +80,9 @@ check. Drafts with review and apply come in step 5.
 - [x] **Chat window** (#85): chats with the AI, floating over the page or
       beside it, with the earlier ones to go back to
       ([apps/desktop/README.md](../apps/desktop/README.md#ai-chat)).
-- [ ] **Writing commands.** On selected text, next to the formatting
-      toolbar: "Improve writing", "Shorten", "Make longer", "Fix spelling
-      and grammar", "Change tone" and "Ask AI…" (a prompt of your own),
-      through the same adapter. The result is shown in place as a suggested
-      change, to accept or discard.
+- [x] **Writing commands** (#88): on selected text, in the formatting
+      toolbar, with the result in place as a suggestion to accept or discard
+      ([apps/desktop/README.md](../apps/desktop/README.md#writing-commands)).
 
 ## 5. Agents as files
 

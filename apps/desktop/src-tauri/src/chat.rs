@@ -235,6 +235,8 @@ fn ask(
     });
     let request = Request {
         prompt: prompt(&question, open.as_ref()),
+        instructions: ai::INSTRUCTIONS,
+        tools: true,
         workspace: root.to_path_buf(),
         // Another provider knows nothing of what was said to this one.
         conversation: match chat.conversation {

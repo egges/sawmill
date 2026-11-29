@@ -146,6 +146,115 @@ export const ChevronRightIcon = (p: IconProps) => (
   </Icon>
 );
 
+// The writing commands (AiMenu.tsx).
+
+/** Lucide's "wand-sparkles": improve writing. */
+export const WandIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" />
+    <path d="m14 7 3 3" />
+    <path d="M5 6v4" />
+    <path d="M19 14v4" />
+    <path d="M10 2v2" />
+    <path d="M7 8H3" />
+    <path d="M21 16h-4" />
+    <path d="M11 3H9" />
+  </Icon>
+);
+
+export const SpellCheckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m20 15-5.5 5.5L12 18" />
+    <path d="m4 16 6-12 5.115 10.23" />
+    <path d="M6 12h8" />
+  </Icon>
+);
+
+/** Lucide's "list-minus": shorten. */
+export const ShorterIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M16 5H3" />
+    <path d="M11 12H3" />
+    <path d="M16 19H3" />
+    <path d="M21 12h-6" />
+  </Icon>
+);
+
+/** Lucide's "list-plus": make longer. */
+export const LongerIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M16 5H3" />
+    <path d="M11 12H3" />
+    <path d="M16 19H3" />
+    <path d="M18 9v6" />
+    <path d="M21 12h-6" />
+  </Icon>
+);
+
+/** Lucide's "mic-vocal": change tone. */
+export const ToneIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12" />
+    <path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5" />
+    <circle cx="16" cy="7" r="5" />
+  </Icon>
+);
+
+/** Lucide's "message-circle-question-mark": ask AI. */
+export const AskIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <path d="M12 17h.01" />
+  </Icon>
+);
+
+/** Lucide's "briefcase-business": a professional tone. */
+export const BriefcaseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 12h.01" />
+    <path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+    <path d="M22 13a18.15 18.15 0 0 1-20 0" />
+    <rect width="20" height="14" x="2" y="6" rx="2" />
+  </Icon>
+);
+
+/** A casual tone. */
+export const CoffeeIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 2v2" />
+    <path d="M14 2v2" />
+    <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
+    <path d="M6 2v2" />
+  </Icon>
+);
+
+/** A friendly tone. */
+export const SmileIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+    <path d="M9 9h.01" />
+    <path d="M15 9h.01" />
+  </Icon>
+);
+
+/** A confident tone. */
+export const ZapIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" />
+  </Icon>
+);
+
+export const SparklesIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
+    <path d="M20 2v4" />
+    <path d="M22 4h-4" />
+    <circle cx="4" cy="20" r="2" />
+  </Icon>
+);
+
 /** Lucide's "fold-horizontal": columns shrink to their content. */
 export const FitWidthIcon = (p: IconProps) => (
   <Icon {...p}>

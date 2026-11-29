@@ -19,6 +19,19 @@ In React, `<PageEditorView>` is the editor with its menus:
 
 - **Toolbar** above a text selection: turn into (text, headings, lists, to-do,
   quote, code), bold, italic, strikethrough, code and link.
+- **Writing commands**, when the app passes its AI as `writer`: the toolbar
+  starts with "AI" ("Improve writing", "Fix spelling and grammar", "Shorten",
+  "Make longer", "Change tone" with its tones beside it on pointing at it,
+  and "Ask AI…" for an instruction of your own; `src/react/AiMenu.tsx`). What the AI writes shows in place as a suggestion, as it's written:
+  the old text struck through, the new text after it, and a bar to accept
+  (⌘↩) or discard it (Esc). A suggestion is drawn with decorations only, so
+  the page isn't changed, and `save()` returns nothing, until it's accepted;
+  accepting is one undo step. Selected text inside one block is rewritten as
+  text, whatever the block; a selection over several blocks rewrites those
+  blocks whole; the whole page (⌘A) gets none, as in Notion: that's for the
+  chat. Neither does code inside a code block, also as in Notion. A table cell
+  selected as a cell (a triple click) counts as its text, several cells as
+  the table (`src/writing.ts`).
 - **Slash menu**: type `/` on an empty line, filter by typing, pick with the
   arrow keys and Enter (or the mouse), close with Escape.
 - **To-dos**: click the box to tick an item.
@@ -155,7 +168,10 @@ page written by an AI agent. For each one the tests check that:
 saves, `test/blocks.test.ts` the block operations (delete, duplicate, move,
 drop between and into list items, add, turn into, the keys),
 `test/lists.test.ts` lists (reading and writing them, Enter, Tab, Backspace,
-typing markers) and
+typing markers), `test/writing.test.ts` the writing commands (what's sent to
+the AI, the suggestion, and what accepting puts in the page, for text in
+every kind of block and for whole blocks of every kind; an AI that changes
+nothing must leave any selection on any random page as it was) and
 `test/react.test.tsx` checks the React menus: one editor under StrictMode,
 the toolbar formatting a selection, the slash menu's filtering, keyboard
 navigation and Escape, and the block handle's menu, "+" and dragging.

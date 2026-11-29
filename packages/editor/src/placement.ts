@@ -68,13 +68,16 @@ export function placeBeside(row: Line, size: Size, window: Size): Placement {
  * Places the formatting toolbar for a selection whose first line is
  * `line` (from its start to its end on that line): centred above it, or
  * below it when there's no room above, and shifted to stay inside the
- * window's sides.
+ * window. A first line scrolled out of view keeps the toolbar at the
+ * window's edge, so it can always be reached.
  */
 export function placeToolbar(line: Line, size: Size, window: Size): Placement {
   const centre = (line.left + (line.right ?? line.left)) / 2;
   const left = Math.max(WINDOW_MARGIN, Math.min(centre - size.width / 2, window.width - WINDOW_MARGIN - size.width));
   const above = line.top - TOOLBAR_GAP - size.height;
-  return { left, top: above >= WINDOW_MARGIN ? above : line.bottom + TOOLBAR_GAP, maxHeight: null };
+  const wanted = above >= WINDOW_MARGIN ? above : line.bottom + TOOLBAR_GAP;
+  const top = Math.max(WINDOW_MARGIN, Math.min(wanted, window.height - WINDOW_MARGIN - size.height));
+  return { left, top, maxHeight: null };
 }
 
 /** Space kept between the toolbar and the selection. */
@@ -86,6 +89,52 @@ export type Place = (line: Line, size: Size, window: Size) => Placement;
 /** The window's size, without scroll bars. */
 export function windowSize(doc: Document = document): Size {
   return { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight };
+}
+
+/** A box in window coordinates. */
+export interface Area {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The part of the window where what's inside `element` can be seen: the
+ * window, cut down to every scrolling or clipping box around it (without
+ * their scroll bars). A menu placed outside it would be cut off, as under
+ * a title bar above the scrolling page.
+ */
+export function visibleArea(element: Element): Area {
+  const window = windowSize(element.ownerDocument);
+  let left = 0;
+  let top = 0;
+  let right = window.width;
+  let bottom = window.height;
+  for (let el = element.parentElement; el && el !== element.ownerDocument.documentElement; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+    const box = el.getBoundingClientRect();
+    left = Math.max(left, box.left + el.clientLeft);
+    top = Math.max(top, box.top + el.clientTop);
+    // clientWidth leaves out the scroll bar; jsdom, without layout, gives 0.
+    right = Math.min(right, box.left + el.clientLeft + (el.clientWidth || box.width));
+    bottom = Math.min(bottom, box.top + el.clientTop + (el.clientHeight || box.height));
+  }
+  // An area squeezed to nothing (a box out of view) leaves the window.
+  if (right - left < 1 || bottom - top < 1) return { left: 0, top: 0, ...window };
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+/**
+ * `place` in `area` rather than the whole window: the line is taken into
+ * the area's coordinates and the result back to the window's.
+ */
+export function placeInArea(area: Area, place: Place, line: Line, size: Size): Placement {
+  const right = line.right ?? line.left;
+  const local = { left: line.left - area.left, right: right - area.left, top: line.top - area.top, bottom: line.bottom - area.top };
+  const at = place(local, size, { width: area.width, height: area.height });
+  return { ...at, left: at.left + area.left, top: at.top + area.top };
 }
 
 /**

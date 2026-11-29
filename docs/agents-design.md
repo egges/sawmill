@@ -182,7 +182,7 @@ and subscription, and shows the session in the thread it was started from.
   starts `claude --print --output-format stream-json` and resumes the
   session of the one before, so nothing runs between questions. Its
   permission requests aren't handled yet: the chat has only the workspace's
-  tools, which never ask. They need the two-way form (`--input-format
+  tools, which never ask, and a writing command has no tools at all. They need the two-way form (`--input-format
   stream-json`), which comes with running agents. Codex's protocol still
   needs checking.
 - **An adapter is a provider** (since 2026-11-29): one entry in the list

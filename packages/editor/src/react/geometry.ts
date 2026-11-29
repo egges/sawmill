@@ -2,6 +2,7 @@
 // Shared by the block handle (dragging blocks) and file drops.
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { type Block, type DropTarget, blockAt, dropTargets, isContainer } from "../blocks.ts";
+import type { Line } from "../placement.ts";
 import { isFolded } from "../toggles.ts";
 
 /** How far left of the text the handle still shows (the gutter it sits in). */
@@ -123,4 +124,12 @@ export function blockFromPoint(view: EditorView, x: number, y: number): Block | 
 export function blockElement(view: EditorView, block: Block): HTMLElement | null {
   const dom = view.nodeDOM(block.pos);
   return dom instanceof HTMLElement ? dom : null;
+}
+
+/** The first line of the text between `from` and `to`, from where it starts to where it ends on that line. */
+export function firstLine(view: EditorView, from: number, to: number): Line {
+  const start = view.coordsAtPos(from);
+  const end = view.coordsAtPos(to);
+  const sameLine = Math.abs(start.top - end.top) < 4;
+  return { left: start.left, right: sameLine ? end.left : start.left, top: Math.min(start.top, end.top), bottom: start.bottom };
 }
