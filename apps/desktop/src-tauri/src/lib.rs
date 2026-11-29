@@ -36,6 +36,7 @@ pub fn run() {
     builder
         .register_asynchronous_uri_scheme_protocol(page_assets::PROTOCOL, page_assets::serve)
         .menu(menu::build)
+        .on_menu_event(menu::handle)
         .manage(commands::AppState::default())
         .manage(updater::UpdateState::default())
         .setup(move |app| {

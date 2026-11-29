@@ -163,6 +163,20 @@ function WorkspaceView({
     await updates.restart();
   };
 
+  // The app menu's "Settings…" and the restart offered after "Check for Updates…".
+  const coveredNow = useRef(covered);
+  coveredNow.current = covered;
+  useEffect(() => {
+    const unlisten = [
+      events.onOpenSettings(() => {
+        if (!coveredNow.current) openSettings();
+      }),
+      events.onRestartToUpdate(() => void restartToUpdate()),
+    ];
+    return () => unlisten.forEach((u) => void u.then((f) => f()));
+    // openSettings and restartToUpdate only set state and use refs.
+  }, []);
+
   // Save before the window goes away or loses focus (and so before a sync on refocus).
   useEffect(() => {
     const flush = () => void page.current?.flush();
