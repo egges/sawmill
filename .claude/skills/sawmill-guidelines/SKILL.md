@@ -82,6 +82,33 @@ Follow these whenever you work in this repo.
   plugin state shown through decorations, never in node attributes: those
   would make the page dirty and end up compared on save.
 
+- The app's program is also the MCP server (`sawmill mcp [folder]`,
+  mcp.rs), where stdout is the protocol: nothing in the Rust backend may
+  print to stdout (`devlog` goes to stderr). It runs without Tauri, so what
+  the app gets from its `AppHandle` (settings folder, resource folder) is
+  worked out by hand there.
+- The sync lock (`SyncEngine::lock`) is a file lock and not re-entrant: an
+  engine method that holds it can't call another that takes it. Split off a
+  `_locked` part, as `write_page_body` does.
+- A program that writes beside the app (the MCP server) changes files only
+  inside `SyncEngine::edit`, which commits exactly that change in its own
+  name. Writing through `Workspace` alone leaves the files for the app to
+  commit as the person's.
+
+## Trying the MCP server
+
+- By hand: pipe JSON-RPC lines into `src-tauri/target/debug/sawmill mcp
+  <folder>` (`initialize`, then `tools/call`); `2>/dev/null` hides the
+  developer log. Use a scratch workspace: without a folder it serves the
+  one Sawmill Dev had open last.
+- With the real client: `claude -p "<what to do>" --mcp-config <file>
+  --strict-mcp-config --allowedTools mcp__sawmill </dev/null`, the file being
+  `{"mcpServers":{"sawmill":{"command":"<binary>","args":["mcp","<folder>"]}}}`.
+  Then `git log --format='%an <%ae> | %s'` in the folder shows whose
+  commits they are.
+- `mcp/tests.rs` drives the server with the messages a client sends
+  (`Agent::ask`); add a tool's cases there.
+
 ## Testing the editor
 
 - `test/dragging.test.ts` drops every block at every offered place on

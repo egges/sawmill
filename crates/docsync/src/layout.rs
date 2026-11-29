@@ -147,6 +147,13 @@ pub fn is_device_email(email: &str) -> bool {
     email.ends_with(DEVICE_EMAIL_DOMAIN)
 }
 
+/// The email address of the agent called `name`, for the commits it
+/// authors: `claude-code@agents.invalid`. Not a device's and not a
+/// person's, so the history shows which changes an AI made.
+pub fn agent_email(name: &str) -> String {
+    format!("{}@agents.invalid", slug(name))
+}
+
 /// Lowercase ASCII letters, digits and dashes.
 pub fn slug(text: &str) -> String {
     let mut out = String::new();

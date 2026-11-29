@@ -246,5 +246,40 @@ you point at the title): click a property's name to rename it, change its
 type or delete it. The commands, which treat a page and a row alike, are in
 `src-tauri/src/page_properties.rs`.
 
+## MCP server
+
+The app's own program is also an MCP server, so an AI agent can read and
+change a workspace through tools rather than by editing its files:
+
+```sh
+/Applications/Sawmill.app/Contents/MacOS/sawmill mcp [workspace folder]
+```
+
+Without a folder it serves the workspace the app had open last. To use it
+from Claude Code:
+
+```sh
+claude mcp add sawmill -- /Applications/Sawmill.app/Contents/MacOS/sawmill mcp
+```
+
+(In development: `src-tauri/target/debug/sawmill mcp <folder>`, after
+`npm run tauri dev` or `cargo build` in `src-tauri`. It reads the settings
+of Sawmill Dev, so name the folder unless it's the one that app had open.)
+
+The tools: `list_pages`, `search`, `read_page`, `create_page`,
+`update_page`, `list_databases`, `create_database`, `add_rows`,
+`update_row`, `query_database` and `list_backlinks`
+(`src-tauri/src/mcp/tools.rs`). Columns go by name and values are checked
+against their column's type, as in the window. Nothing deletes yet: that
+waits for the Trash.
+
+It speaks MCP over stdin and stdout (`src-tauri/src/mcp.rs`), opens no
+window, and runs beside the app on the same folder. Each change takes the
+sync lock, merges with what's on disk as a save from the editor does, and is
+committed in the agent's name
+([sync-design.md](../../docs/sync-design.md#edits-by-an-ai-agent)). The
+window shows it right away, like an edit from another device, and the app's
+next sync publishes it; the server itself never syncs.
+
 Not yet: the block handle, table
 controls, search, signing and updates. See the [roadmap](../../docs/roadmap.md).

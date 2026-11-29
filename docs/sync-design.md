@@ -225,6 +225,34 @@ is kept in the app's `settings.json`, for every workspace on that device.
 Every resolution is listed in `SyncReport::conflicts` and in the merge commit
 message.
 
+## Edits by an AI agent
+
+An agent doesn't edit the files itself. It works through the app's MCP
+server ([apps/desktop/README.md](../apps/desktop/README.md#mcp-server)), a
+process of its own on the same folder, with an engine whose person is the
+agent (`Person::agent`). Each tool call that changes something is one
+`SyncEngine::edit`:
+
+1. Takes the sync lock, so the app can't commit or sync halfway.
+2. Notes what the working tree holds: a person's edits may be waiting
+   there, since the app commits a couple of seconds after the last one.
+3. Makes the change. A page's whole new text goes through the same merge as
+   a save from the editor (`write_page_body`, from the text the agent last
+   read), so what the person typed since is kept.
+4. Commits what step 3 changed, and only that, on top of the current
+   commit. The person's waiting edits stay out of it, for the app to commit
+   as theirs. Only a file both changed goes in whole.
+
+The commit's author is the agent, at an address no person or device has
+(`<slug>@agents.invalid`, e.g. `claude-code@agents.invalid`), so the history
+shows which changes an AI made. Its committer is the device, as always. In a
+conflict block the agent's version is labelled like a person's: "Claude
+Code (Laptop)".
+
+The MCP server never syncs. The app's file watcher sees the change, shows
+it, and the next sync publishes the commit. With the app closed, it goes
+out when the app next opens the workspace.
+
 ## Git binary
 
 `CliGit` runs a specific `git` executable. The desktop app ships its own copy,

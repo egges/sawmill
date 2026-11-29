@@ -8,7 +8,9 @@ mod databases;
 mod devlog;
 mod git;
 mod github;
+mod links;
 mod locations;
+mod mcp;
 mod menu;
 mod page_assets;
 mod page_properties;
@@ -25,6 +27,17 @@ use tauri::{Emitter, Manager, WindowEvent};
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
+    // `sawmill mcp [workspace]`: an MCP server on stdin and stdout for an AI
+    // agent, instead of the window (see mcp.rs).
+    if let Some(workspace) = mcp::requested() {
+        let resources =
+            tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default()).ok();
+        if let Err(e) = mcp::run(&context.config().identifier, resources, workspace) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     // Release builds only: see updater.rs.
     let updates = updater::configured(context.config());
     let mut builder = tauri::Builder::default()
