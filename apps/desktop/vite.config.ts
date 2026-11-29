@@ -8,8 +8,9 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
-    // The editor package is linked from ../../packages/editor.
-    fs: { allow: ["..", "../../packages/editor"] },
+    // The editor package is linked from ../../packages/editor; the release
+    // notes are the repo's CHANGELOG.md.
+    fs: { allow: ["..", "../../packages/editor", "../../CHANGELOG.md"] },
     watch: { ignored: ["**/src-tauri/**"] },
   },
   // The linked editor package has its own React for its tests; use one copy.

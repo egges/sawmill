@@ -152,7 +152,11 @@ Release (`.github/workflows/release.yml`):
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-The tag sets the version. For now it builds for Apple Silicon Macs only.
+The tag sets the version, and the release notes are its section of
+`CHANGELOG.md` (at the top of the repo), which the app also shows under
+"What's New…". The steps for making a release, from checking `main` to
+checking the result, are in `.claude/skills/release/SKILL.md`. For now it
+builds for Apple Silicon Macs only.
 
 - **Updates.** Release builds check the latest release 20 seconds after
   starting and every 4 hours (`src-tauri/src/updater.rs`), download and

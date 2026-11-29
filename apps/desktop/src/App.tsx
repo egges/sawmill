@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
+import { getVersion } from "@tauri-apps/api/app";
 import { message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -31,8 +32,10 @@ import { inCodeBlock, useShortcuts } from "./shortcuts.ts";
 import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { useSidebarLayout } from "./sidebarLayout.ts";
+import { notesSeen, unseenRelease } from "./releaseNotes.ts";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
+import { WhatsNew } from "./WhatsNew.tsx";
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
@@ -96,7 +99,7 @@ function WorkspaceView({
   const sidebar = useSidebarLayout();
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [error, setErrorState] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
   const openSettings = (section?: SettingsSection) => {
     setSettingsSection(section);
@@ -189,18 +192,31 @@ function WorkspaceView({
     const unlisten = events.onUpdateReady(setUpdateVersion);
     return () => void unlisten.then((f) => f());
   }, []);
+  // This version's release notes, pointed out until they've been seen.
+  const [running, setRunning] = useState<string | null>(null);
+  useEffect(() => void getVersion().then(setRunning, () => {}), []);
+  const seen = notesSeen.use();
+  const newNotes = running ? unseenRelease(running, seen) : null;
+  const showWhatsNew = () => {
+    if (running) notesSeen.set(running);
+    setDialog("whatsNew");
+  };
   const restartToUpdate = async () => {
     await page.current?.flush();
     await updates.restart();
   };
 
-  // The app menu's "Settings…" and the restart offered after "Check for Updates…".
+  // The app menu's "Settings…", "What's New…" and the restart offered after
+  // "Check for Updates…".
   const coveredNow = useRef(covered);
   coveredNow.current = covered;
   useEffect(() => {
     const unlisten = [
       events.onOpenSettings(() => {
         if (!coveredNow.current) openSettings();
+      }),
+      events.onOpenWhatsNew(() => {
+        if (!coveredNow.current) showWhatsNew();
       }),
       events.onRestartToUpdate(() => void restartToUpdate()),
     ];
@@ -396,6 +412,8 @@ function WorkspaceView({
         onResize={sidebar.setWidth}
         onOpenDevPanel={dev.enabled ? dev.toggle : undefined}
         updateVersion={updateVersion}
+        newNotes={newNotes?.version ?? null}
+        onShowWhatsNew={showWhatsNew}
         onRestartToUpdate={() => void restartToUpdate().catch((e) => setError(errorText(e)))}
       />
       <main className="main">
@@ -479,6 +497,7 @@ function WorkspaceView({
         />
       )}
       {dialog === "search" && <Search pages={pages} onAction={runSearch} onClose={() => setDialog(null)} />}
+      {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
       {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
       {dialog === "settings" && (
         <Settings

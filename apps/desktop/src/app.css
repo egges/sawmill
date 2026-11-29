@@ -1090,7 +1090,8 @@ button.workspace-name[aria-expanded="true"] {
   border-top: 1px solid var(--border);
 }
 
-.sidebar-footer .update-ready {
+/* "Restart to update" and "What's new": something to look at. */
+.sidebar-footer .notice {
   color: var(--accent);
 }
 
@@ -3558,6 +3559,22 @@ body.dragging-page .tree-row .add-child {
 
 .shortcuts {
   overflow-y: auto;
+}
+
+.whats-new ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.whats-new li {
+  padding: 3px 0;
+  line-height: 1.45;
+}
+
+.whats-new-date {
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .shortcut-row {
