@@ -3,11 +3,17 @@
 //! Left to themselves they take the running process's name, which is the
 //! Cargo binary's when the app runs unbundled with `tauri dev`. The About
 //! panel also shows the app icon, which an unbundled app doesn't have.
+//! The app menu also has "Check for Updates…" and "Settings…" (⌘,).
 
-use tauri::menu::Menu;
 #[cfg(target_os = "macos")]
-use tauri::menu::{AboutMetadata, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Runtime};
+use tauri::menu::{AboutMetadata, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, MenuEvent};
+use tauri::{AppHandle, Emitter, Runtime};
+
+use crate::updater;
+
+const CHECK_FOR_UPDATES: &str = "check-for-updates";
+const SETTINGS: &str = "settings";
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let menu = Menu::default(app)?;
@@ -27,6 +33,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             true,
             &[
                 &PredefinedMenuItem::about(app, Some(&format!("About {name}")), Some(about))?,
+                &MenuItem::with_id(app, CHECK_FOR_UPDATES, "Check for Updates…", true, None::<&str>)?,
+                &PredefinedMenuItem::separator(app)?,
+                &MenuItem::with_id(app, SETTINGS, "Settings…", true, Some("CmdOrCtrl+,"))?,
                 &PredefinedMenuItem::separator(app)?,
                 &PredefinedMenuItem::services(app, None)?,
                 &PredefinedMenuItem::separator(app)?,
@@ -42,4 +51,16 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         menu.insert(&app_menu, 0)?;
     }
     Ok(menu)
+}
+
+/// The window opens Settings on "open-settings": the menu's ⌘, takes the
+/// key before the window sees it.
+pub fn handle<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
+    match event.id().as_ref() {
+        CHECK_FOR_UPDATES => updater::check_now(app),
+        SETTINGS => {
+            let _ = app.emit("open-settings", ());
+        }
+        _ => {}
+    }
 }

@@ -521,6 +521,10 @@ export const events = {
   /** A newer version was installed and runs from the next start. */
   onUpdateReady: (handler: (version: string) => void): Promise<UnlistenFn> =>
     listen<string>("update-ready", (e) => handler(e.payload)),
+  /** "Settings…" in the app menu (macOS), which also takes ⌘,. */
+  onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listen("open-settings", () => handler()),
+  /** "Restart Now" in the dialog after "Check for Updates…" installed one. */
+  onRestartToUpdate: (handler: () => void): Promise<UnlistenFn> => listen("restart-to-update", () => handler()),
   onDevLog: (handler: (entry: LogEntry) => void): Promise<UnlistenFn> =>
     listen<LogEntry>("dev-log", (e) => handler(e.payload)),
 };

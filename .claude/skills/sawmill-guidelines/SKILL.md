@@ -121,8 +121,9 @@ Follow these whenever you work in this repo.
 ## Tracking work in GitHub issues
 
 Bugs, features and chores are tracked as issues on `egges/sawmill`.
-`docs/roadmap.md` stays the plan: the order of the work and the decisions
-behind it. Issues hold the concrete work.
+`docs/roadmap.md` is the plan: the order of the work. The reasons for that
+order, and changes to it, go in `docs/decisions.md` as a dated entry.
+Issues hold the concrete work.
 
 - **Before starting work**, look for its issue (`gh issue list --search
   "<words>"`, or `--state all`). If there is none, open one, unless the
@@ -145,6 +146,10 @@ behind it. Issues hold the concrete work.
   add its number to the item (`- [ ] **Trash.** (#61) …`). Tick the item
   when the issue closes. Only open issues for roadmap items that are about
   to be worked on, not the whole list in advance.
+- **Finishing a roadmap item:** tick it in the PR that finishes it and
+  shrink it to one line with the PR numbers. The details belong in the PR
+  and the design notes (`docs/*-design.md`, `docs/markdown.md`); a
+  follow-up the item mentioned becomes an open item or an issue.
 - **The repository is public.** Issues must not contain private details:
   no real email contents, names of customers, tokens or paths with personal
   data. Describe the case in general terms instead.
