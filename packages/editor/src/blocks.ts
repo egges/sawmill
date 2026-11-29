@@ -141,7 +141,7 @@ export function moveBlockStep(state: EditorState, block: Block, direction: -1 | 
 /**
  * Moves `block` to document position `target`, a position between blocks
  * (from `dropTargets`). The cursor ends up after the moved block's first line
- * of text; a block without text (an image, a rule) ends up selected. Null
+ * (after an image, if that's all it holds); a rule ends up selected. Null
  * when nothing would change.
  */
 export function moveBlockTo(state: EditorState, block: Block, target: number): Transaction | null {
@@ -154,7 +154,7 @@ export function moveBlockTo(state: EditorState, block: Block, target: number): T
   return tr.setSelection(afterFirstLine(tr.doc, moved) ?? NodeSelection.create(tr.doc, moved));
 }
 
-/** A cursor at the end of the first line in the block at `pos`, unless that line is only an image (or there's no line, as in a rule). */
+/** A cursor at the end of the first line in the block at `pos`, unless there's no line (a rule). */
 function afterFirstLine(doc: Node, pos: number): Selection | null {
   const block = doc.nodeAt(pos)!;
   let line: { node: Node; pos: number } | null = block.isTextblock ? { node: block, pos } : null;
@@ -163,7 +163,7 @@ function afterFirstLine(doc: Node, pos: number): Selection | null {
     if (node.isTextblock) line = { node, pos: pos + 1 + offset };
     return !node.isTextblock;
   });
-  if (!line || (!line.node.textContent && line.node.childCount > 0)) return null;
+  if (!line) return null;
   return TextSelection.create(doc, line.pos + line.node.nodeSize - 1);
 }
 
