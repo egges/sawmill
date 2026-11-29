@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::json;
 
 use crate::error::IoContext;
-use crate::git::{GitBackend, Oid, PushResult, Signature};
+use crate::git::{GitBackend, Oid, PushResult, Signature, TreeEdit};
 use crate::merge::{self, ResolvedConflict};
 use crate::text_merge::{VersionLabel, Writer};
 use crate::{Clock, Error, Result, Workspace, conflicts, json_merge, layout, text_merge};
@@ -77,6 +77,36 @@ pub struct Person {
     /// Recorded in every commit they make as a [`PERSON_ID_TRAILER`], and
     /// read back from there when a merge labels a conflict block.
     pub id: Option<String>,
+}
+
+impl Person {
+    /// An AI agent, or another program that writes for someone: its commits
+    /// are by `name` at an address no person has ([`layout::agent_email`]),
+    /// so the history tells them from a person's.
+    pub fn agent(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            email: layout::agent_email(name),
+            id: None,
+        }
+    }
+}
+
+/// The workspace while [`SyncEngine::edit`] holds the sync lock.
+pub struct Editing<'a> {
+    engine: &'a SyncEngine,
+    workspace: Workspace,
+}
+
+impl Editing<'_> {
+    pub fn workspace(&self) -> &Workspace {
+        &self.workspace
+    }
+
+    /// [`SyncEngine::write_page_body`], inside the edit.
+    pub fn write_page_body(&self, id: &str, base: &str, body: &str) -> Result<PageWrite> {
+        self.engine.write_page_body_locked(id, base, body)
+    }
 }
 
 /// Settings for one device's copy of a workspace.
@@ -495,6 +525,72 @@ impl SyncEngine {
         self.commit_locked(message)
     }
 
+    /// Change the workspace and commit exactly that change, by this
+    /// engine's person. For a program that writes beside the app, such as
+    /// the MCP server an AI agent works through: its engine's person is the
+    /// agent ([`Person::agent`]), so the history says which changes are its.
+    ///
+    /// `edit` runs under the sync lock, so nothing else commits or syncs
+    /// halfway. Edits that were already waiting in the working tree (a
+    /// person typing in the app, which commits a moment later) are left out
+    /// of the commit, for the app to commit as theirs. Only in a file both
+    /// changed does the commit hold the person's part too.
+    ///
+    /// What `edit` wrote before it failed is committed all the same: it's
+    /// in the files either way.
+    pub fn edit<T>(&self, message: &str, edit: impl FnOnce(&Editing) -> Result<T>) -> Result<T> {
+        let _lock = self.lock()?;
+        let before = self.working_tree()?;
+        let result = edit(&Editing {
+            engine: self,
+            workspace: Workspace::new(&self.root),
+        });
+        let after = self.working_tree()?;
+        if after != before {
+            self.commit_change(&before, &after, message)?;
+        }
+        result
+    }
+
+    /// The working tree as a tree object, staged on the way.
+    fn working_tree(&self) -> Result<Oid> {
+        self.git.stage_all(&self.root)?;
+        self.git.write_index_tree(&self.root)
+    }
+
+    /// Commit what changed between the working trees `before` and `after`
+    /// on top of the current commit, without the edits that were waiting in
+    /// `before`. They stay staged, so the next commit takes them.
+    fn commit_change(&self, before: &Oid, after: &Oid, message: &str) -> Result<()> {
+        let head = self
+            .head()?
+            .ok_or_else(|| Error::InvalidState("the local branch has no commits".into()))?;
+        let head_tree = self
+            .git
+            .resolve(&self.root, &format!("{head}^{{tree}}"))?
+            .ok_or_else(|| Error::InvalidState(format!("commit {head} has no tree")))?;
+        let tree = if *before == head_tree {
+            after.clone()
+        } else {
+            let mut edits = Vec::new();
+            for path in self.git.changed_paths(&self.root, before, after)? {
+                let file = self.git.list_tree(&self.root, after, Some(&path))?;
+                edits.push(match file.into_iter().find(|entry| entry.path == path) {
+                    Some(entry) => TreeEdit::Upsert {
+                        path,
+                        mode: entry.mode,
+                        oid: entry.oid,
+                    },
+                    None => TreeEdit::Remove { path },
+                });
+            }
+            self.git.edit_tree(&self.root, &head_tree, &edits)?
+        };
+        let commit = self.commit(&tree, std::slice::from_ref(&head), message)?;
+        self.git
+            .update_ref(&self.root, &self.branch_ref(), &commit, Some(&head))
+    }
+
     /// Write a page's body that was edited starting from `base`, the body as
     /// it was read. If the file no longer equals `base`, the two sets of
     /// changes are merged line by line instead of overwriting the other one,
@@ -504,6 +600,10 @@ impl SyncEngine {
     /// Doesn't commit: call [`SyncEngine::commit_local`] shortly after.
     pub fn write_page_body(&self, id: &str, base: &str, body: &str) -> Result<PageWrite> {
         let _lock = self.lock()?;
+        self.write_page_body_locked(id, base, body)
+    }
+
+    fn write_page_body_locked(&self, id: &str, base: &str, body: &str) -> Result<PageWrite> {
         let workspace = Workspace::new(&self.root);
         if !workspace.page_exists(id) {
             return Ok(PageWrite::PageGone);

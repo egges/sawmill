@@ -21,9 +21,9 @@ use crate::devlog;
 #[derive(Debug, Serialize)]
 pub struct Properties {
     /// In display order. For a row, its database's columns but the title's.
-    columns: Vec<ColumnInfo>,
+    pub(crate) columns: Vec<ColumnInfo>,
     /// Keyed by column id; an empty property has no key.
-    values: Map<String, Value>,
+    pub(crate) values: Map<String, Value>,
 }
 
 /// Set on a page that's a row of a database.

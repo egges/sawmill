@@ -68,12 +68,8 @@ A simple way to use AI on the workspace before agents become files in step
 another device, and the chat lists each page it touched, so they're easy to
 check. Drafts with review and apply come in step 5.
 
-- [ ] **MCP server.** Built on the same crate, with tools to search, read
-      pages, create and update pages, create databases and add or change
-      rows, query databases and list backlinks. Writes go through the same
-      merge as the editor, so they never fight an open page. Commits made
-      by the AI are credited to it, so the history shows which changes
-      came from AI. No deleting yet: that waits for the Trash.
+- [x] **MCP server** (#79). Still to do: changing a database's columns
+      and a page's properties (#78).
 - [ ] **Harness adapter: Claude Code.** Over stdio in the Rust backend,
       streaming messages, tool calls and permission requests
       ([agents-design.md](agents-design.md#harnesses-claude-code-and-codex)).

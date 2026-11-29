@@ -60,7 +60,7 @@ fn install_id() -> &'static str {
 }
 
 /// The settings every workspace opens with on this device.
-fn sync_config() -> SyncConfig {
+pub(crate) fn sync_config() -> SyncConfig {
     let mut config = SyncConfig::new(device_name());
     // The install's id, so two devices with the same name are still told
     // apart, and a renamed one is still known.

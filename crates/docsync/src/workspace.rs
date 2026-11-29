@@ -586,16 +586,12 @@ impl Workspace {
             Some(column) => cells.remove(&column),
             None => None,
         };
-        let millis = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as f64)
-            .unwrap_or_default();
         let meta = json!({
             "id": row,
             PAGE_NAME: title.as_ref().and_then(Value::as_str).unwrap_or_default(),
             "parent": null,
             "properties": cells,
-            ROW_FIELD: { "database": db, "position": millis },
+            ROW_FIELD: { "database": db, "position": next_row_position() },
         });
         self.write_json(&self.page_dir(row).join(PAGE_META), &meta)?;
         self.write_file(&self.page_dir(row).join(PAGE_BODY), b"")
@@ -954,6 +950,20 @@ pub fn page_properties_from(meta: &Value) -> (Vec<Column>, Map<String, Value>) {
         }
     }
     (columns, values)
+}
+
+/// Where a new row goes: the time in milliseconds, but always after the
+/// last one handed out here, so rows added in one go (an import, an agent)
+/// stay in the order they were added.
+fn next_row_position() -> f64 {
+    static LAST: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or_default();
+    let mut last = LAST.lock().unwrap();
+    *last = now.max(*last + 1);
+    *last as f64
 }
 
 /// `map[key]` as an object, made one if it's missing or something else.

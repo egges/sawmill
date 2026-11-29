@@ -349,3 +349,8 @@ The example pages in `packages/editor/test/pages/` and their first-save
 output in `__formatted__/` are the reviewed reference for everything above;
 when this document and those snapshots disagree, fix one of them. When
 adding a block, follow the principles at the top and add a section here.
+
+An AI agent writing a page through the MCP server gets a few lines of these
+rules when it connects: the ones it would otherwise get wrong (`instructions`
+in `apps/desktop/src-tauri/src/mcp.rs`). Keep those in step with this
+document.

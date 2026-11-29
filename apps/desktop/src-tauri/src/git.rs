@@ -133,8 +133,15 @@ const NETWORK_CONFIG: &[(&str, &str)] = &[
     ("http.lowSpeedTime", "20"),
 ];
 
-/// The first git that is new enough for docsync.
+/// The first git that is new enough for docsync, signed in to GitHub when
+/// the user is.
 pub fn find_git() -> Result<CliGit, String> {
+    Ok(find_local_git()?.with_config_source(crate::github::git_config))
+}
+
+/// [`find_git`] for work that stays on this device (the MCP server, which
+/// commits but never syncs): it doesn't read the sign-in from the keychain.
+pub fn find_local_git() -> Result<CliGit, String> {
     let mut problems = Vec::new();
     for (path, git) in candidates() {
         let git = NETWORK_CONFIG
@@ -145,9 +152,7 @@ pub fn find_git() -> Result<CliGit, String> {
                 let description = format!("{} {version}", path.display());
                 devlog::info("app", format!("Using git: {description}"));
                 *DESCRIPTION.lock().unwrap() = Some(description);
-                return Ok(git
-                    .with_config_source(crate::github::git_config)
-                    .with_tracer(trace));
+                return Ok(git.with_tracer(trace));
             }
             Err(e @ docsync::Error::UnsupportedGitVersion { .. }) => {
                 problems.push(format!("{}: {e}", path.display()));
