@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::process::{self, Finished};
-use super::{About, Answer, Conversation, Event, INSTRUCTIONS, Provider, Request, Status, Stop, Use};
+use super::{About, Answer, Conversation, Event, Provider, Request, Status, Stop, Use};
 
 pub struct ClaudeCode {
     /// The program to use, instead of looking for it (tests).
@@ -211,11 +211,6 @@ impl ClaudeCode {
         stop: &Stop,
         on_event: &mut dyn FnMut(Event),
     ) -> Result<Run, String> {
-        let server = std::env::current_exe().map_err(|e| e.to_string())?;
-        let servers = json!({ "mcpServers": { SERVER: {
-            "command": server,
-            "args": ["mcp", request.workspace],
-        } } });
         let mut command = command(&found.program);
         command.current_dir(&request.workspace).args([
             // The question comes on stdin; the answer leaves as JSON lines,
@@ -225,14 +220,10 @@ impl ClaudeCode {
             "stream-json",
             "--verbose",
             "--include-partial-messages",
-            // Only the workspace's tools, and those without asking.
+            // None of its own tools, and no servers but the ones given here.
             "--tools",
             "",
             "--strict-mcp-config",
-            "--mcp-config",
-            &servers.to_string(),
-            "--allowedTools",
-            &format!("mcp__{SERVER}"),
             "--permission-mode",
             "dontAsk",
             // Nothing of the user's own Claude Code setup.
@@ -240,8 +231,22 @@ impl ClaudeCode {
             "",
             "--disable-slash-commands",
             "--system-prompt",
-            INSTRUCTIONS,
+            request.instructions,
         ]);
+        // The workspace's tools, and those without asking.
+        if request.tools {
+            let server = std::env::current_exe().map_err(|e| e.to_string())?;
+            let servers = json!({ "mcpServers": { SERVER: {
+                "command": server,
+                "args": ["mcp", request.workspace],
+            } } });
+            command.args([
+                "--mcp-config",
+                &servers.to_string(),
+                "--allowedTools",
+                &format!("mcp__{SERVER}"),
+            ]);
+        }
         // Claude Code keeps a conversation itself, as a session.
         match conversation {
             Conversation::Once => command.arg("--no-session-persistence"),
@@ -387,6 +392,7 @@ fn result_text(content: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::INSTRUCTIONS;
 
     fn read(lines: &[&str]) -> (Vec<Event>, Stream) {
         let mut events = Vec::new();
@@ -639,6 +645,8 @@ esac
         fn request(workspace: &Path, conversation: Conversation) -> Request {
             Request {
                 prompt: "How many pages are there?".into(),
+                instructions: INSTRUCTIONS,
+                tools: true,
                 workspace: workspace.to_path_buf(),
                 conversation,
                 record: None,
@@ -686,6 +694,24 @@ esac
             assert_eq!(after(&arguments, "--system-prompt"), INSTRUCTIONS);
             // A question on its own leaves no session behind.
             assert!(arguments.iter().any(|a| a == "--no-session-persistence"));
+        }
+
+        #[test]
+        fn without_tools_it_gets_no_server_and_its_own_instructions() {
+            let installed = install();
+            let workspace = tempfile::tempdir().unwrap();
+            let mut request = request(workspace.path(), Conversation::Once);
+            request.tools = false;
+            request.instructions = "Rewrite the text.";
+            let (answer, _) = installed.ask(&request);
+            assert_eq!(answer.text, "Hello!");
+
+            let arguments = installed.arguments();
+            assert_eq!(after(&arguments, "--tools"), "");
+            assert!(arguments.iter().any(|a| a == "--strict-mcp-config"));
+            assert!(!arguments.iter().any(|a| a == "--mcp-config"));
+            assert!(!arguments.iter().any(|a| a == "--allowedTools"));
+            assert_eq!(after(&arguments, "--system-prompt"), "Rewrite the text.");
         }
 
         #[test]

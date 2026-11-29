@@ -1,8 +1,8 @@
 import { ask } from "@tauri-apps/plugin-dialog";
-import type { PageEditor, Reader } from "@sawmill/editor";
+import type { PageEditor, Reader, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { type Conflict, type Page, type PageDisplay, type PageProperties as Properties, api, errorText } from "./api.ts";
+import { type Conflict, type Page, type PageDisplay, type PageProperties as Properties, aiApi, api, errorText } from "./api.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
@@ -11,6 +11,15 @@ import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { imageUrl } from "./pageAssets.ts";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
+
+/**
+ * The connected AI, for the editor's writing commands on selected text.
+ * Without one a command says where to connect it.
+ */
+const writer: Writer = {
+  rewrite: aiApi.write,
+  stop: () => void aiApi.stop(),
+};
 
 export interface PageViewHandle {
   /** Write unsaved edits (title and body). */
@@ -331,6 +340,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         onTogglesChange={(open) => keepOpenToggles(id, open)}
         imageSrc={(src) => imageUrl(id, src)}
         addImage={addImage}
+        writer={writer}
       />
     </article>
   );

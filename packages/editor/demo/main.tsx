@@ -3,12 +3,35 @@
 import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { diffLines } from "diff";
-import { type PageEditor, SaveRefusedError } from "../src/index.ts";
+import { type PageEditor, SaveRefusedError, type Writer } from "../src/index.ts";
 import { PageEditorView } from "../src/react/index.ts";
 import "../src/style.css";
 
 const pages = import.meta.glob("../test/pages/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const names = Object.keys(pages).sort();
+
+// A pretend AI for the writing commands: it writes the text back in capitals,
+// a word at a time, or fails when told to ("Ask AI…" with "fail").
+let writing: ReturnType<typeof setInterval> | undefined;
+const pretendAi: Writer = {
+  rewrite: (instruction, markdown, onText) =>
+    new Promise((resolve, reject) => {
+      const words = markdown.toUpperCase().split(/(?<=\s)/);
+      let written = 0;
+      writing = setInterval(() => {
+        if (instruction === "fail") {
+          clearInterval(writing);
+          reject(new Error("No AI is connected yet. Connect one in Settings › AI."));
+        } else if (written < words.length) {
+          onText(words.slice(0, ++written).join(""));
+        } else {
+          clearInterval(writing);
+          resolve(words.join(""));
+        }
+      }, 60);
+    }),
+  stop: () => clearInterval(writing),
+};
 
 type Pending = { kind: "unchanged" } | { kind: "changed"; markdown: string } | { kind: "refused"; message: string };
 
@@ -107,7 +130,7 @@ function App() {
 
       <main>
         <section className="pane">
-          <h2>Editor <span className="hint">Select text for the toolbar · type / on an empty line for blocks · hover a block for its handle</span></h2>
+          <h2>Editor <span className="hint">Select text for the toolbar (its AI is a pretend one) · type / on an empty line for blocks · hover a block for its handle</span></h2>
           <PageEditorView
             key={openCount}
             markdown={onDisk}
@@ -118,6 +141,7 @@ function App() {
               refresh();
             }}
             onChange={refresh}
+            writer={pretendAi}
           />
         </section>
         <section className="pane">

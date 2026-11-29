@@ -496,6 +496,48 @@
   padding: 4px 8px;
 }
 .page-toolbar-link button { padding: 0 10px; height: 30px; }
+.page-toolbar-link button:disabled { color: var(--page-muted); cursor: default; }
+.page-toolbar-ai { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.page-toolbar-ai svg { color: var(--page-link); }
+.page-toolbar-ai span { font-size: 10px; font-weight: 400; color: var(--page-muted); }
+
+/* --- A suggestion from a writing command (writing.ts) ---------------------- */
+
+/* The text it would replace, and what would take its place. */
+.page-editor .ProseMirror .page-suggestion-old {
+  color: var(--page-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--page-hl-deleted);
+  background: var(--page-hl-deleted-bg);
+  border-radius: 3px;
+}
+/* A code block has a background of its own. */
+.page-editor .ProseMirror .page-suggestion-old pre { background: var(--page-hl-deleted-bg); }
+.page-editor .ProseMirror .page-suggestion-new {
+  background: var(--page-hl-added-bg);
+  border-radius: 3px;
+}
+.page-editor .ProseMirror span.page-suggestion-new { margin-left: 0.25em; padding: 1px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.page-editor .ProseMirror div.page-suggestion-new { margin: 0.5em 0; padding: 1px 6px; }
+/* Asked for, with nothing written yet. */
+.page-editor .ProseMirror .page-suggestion-waiting {
+  border-radius: 3px;
+  background: var(--page-menu-hover);
+  animation: page-suggestion-waiting 1.2s ease-in-out infinite alternate;
+}
+@keyframes page-suggestion-waiting { to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .page-editor .ProseMirror .page-suggestion-waiting { animation: none; opacity: 0.6; }
+}
+
+/* The bar over it, where the toolbar was. */
+.page-suggestion-label,
+.page-suggestion-problem { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; }
+.page-suggestion-label { color: var(--page-muted); }
+.page-suggestion-label svg { color: var(--page-link); }
+.page-suggestion-label.writing svg { animation: page-suggestion-waiting 0.8s ease-in-out infinite alternate; }
+.page-suggestion-problem { max-width: 420px; white-space: normal; color: var(--page-callout-caution); }
+.page-toolbar .page-suggestion-accept { font-weight: 600; color: var(--page-link); }
 
 /* Link box: below a link the pointer rests on. */
 .page-link-popover {
@@ -588,6 +630,19 @@
   font: 12px var(--page-font-code);
   color: var(--page-muted);
 }
+
+/* The toolbar's menus (Turn into, AI): rows with room to breathe. */
+.page-menu.page-toolbar-menu,
+.page-menu.page-ai-submenu { padding: 6px; }
+.page-menu.page-toolbar-menu { min-width: 240px; }
+.page-menu.page-ai-submenu { min-width: 200px; --page-menu-from: translateX(-4px); }
+:is(.page-toolbar-menu, .page-ai-submenu) button { gap: 12px; padding: 7px 10px; }
+/* The AI menu is short; its tones open beside it, which a scrolling menu would cut off. */
+.page-menu.page-ai-menu { overflow: visible; max-height: none; }
+.page-ai-menu-row { position: relative; display: flex; flex-direction: column; }
+.page-toolbar .page-ai-menu button.active { color: var(--page-text); background: var(--page-menu-hover); }
+.page-ai-menu-icon { display: inline-grid; place-items: center; width: 18px; flex: none; color: var(--page-muted); }
+.page-ai-menu-row > button > svg { color: var(--page-muted); }
 
 /* --- Blocks: the handle, its menu, dragging and selected blocks ------------ */
 

@@ -78,9 +78,22 @@ Follow these whenever you work in this repo.
   `\n` in the text (see `groupCallouts` in callouts.ts).
 - To write a marker remark would escape (`[!NOTE]`), add it as an `html`
   node in `toMarkdown`, and use a `join` rule for what follows it.
-- State that isn't part of the page (whether a toggle is open) lives in a
-  plugin state shown through decorations, never in node attributes: those
-  would make the page dirty and end up compared on save.
+- State that isn't part of the page (whether a toggle is open, an AI
+  suggestion) lives in a plugin state shown through decorations, never in
+  node attributes: those would make the page dirty and end up compared on
+  save. `editor.load()` makes a new editor state, so such state is gone
+  after it: whatever waits on it (a rewrite in the making) must check it's
+  still there.
+- Not every selection is a `TextSelection`: a triple click in a table cell
+  gives prosemirror-tables' `CellSelection` (its `$from`/`$to` are the
+  first cell's only: go over `selection.ranges`), ⌘A an `AllSelection`,
+  and Esc or the grip a `NodeSelection`. What works on "the selection"
+  has to say what each means (`writingTarget` in writing.ts).
+- Content made for a place in the page may not fit there: blocks for a
+  piece of a table cell, say. ProseMirror's `replaceRange` then drops it
+  without saying so (the old text went and nothing came in its place).
+  Check with `canReplace` first and shape the content to fit (`contentFor`
+  in writing.ts).
 
 - The app's program is also the MCP server (`sawmill mcp [folder]`,
   mcp.rs), where stdout is the protocol: nothing in the Rust backend may
@@ -148,6 +161,11 @@ Follow these whenever you work in this repo.
   its `onmessage`. The dialog plugin's `ask` arrives as
   `plugin:dialog|message` and is a yes when the answer is its `okLabel`. `setUpTheme` needs a real window: set
   `document.documentElement.dataset.theme` instead.
+- A provider asked without the workspace's tools (`Request::tools` false,
+  as the writing commands do) starts no MCP server, so the real `claude`
+  can be tried from a throwaway cargo test as it is: call
+  `ai::writing::write` with `claude_code::CLAUDE`, with the session
+  variables removed (`env -u CLAUDECODE ... cargo test`).
 - `textarea` doesn't take the app's font by itself (app.css sets it for
   `button` and `input` only): give it `font: inherit`.
 
@@ -166,6 +184,9 @@ Follow these whenever you work in this repo.
 - jsdom has no layout, so menu placement is checked in a real browser:
   run the editor demo (`npx vite demo --port 5191` in `packages/editor`)
   and drive it with `playwright-core@1.49.1` installed in the scratchpad.
+  The demo's AI is a pretend one (capitals, a word at a time; "Ask AI…"
+  with "fail" fails), which is enough to look at the writing commands.
+  Menus open with a 120 ms animation: wait for it before a screenshot.
   That version matches the WebKit already in `~/Library/Caches/ms-playwright`
   (`webkit-2104`), so nothing needs downloading. Keep placement logic in
   pure functions (`placement.ts`) so it can be unit-tested.
@@ -178,6 +199,18 @@ Follow these whenever you work in this repo.
   `server.fs.strict: false`. The first load reloads once while Vite
   optimizes dependencies: load again if `evaluate` says the context was
   destroyed.
+- The editor's menu rules (`.page-menu`, `.page-menu button`) come late in
+  style.css, so a rule for one menu with the same specificity placed above
+  them loses: give it more (`.page-menu.page-ai-menu`) or put it after.
+  A menu with a submenu beside it needs `overflow: visible`, or its
+  `overflow-y: auto` cuts the submenu off. In a browser check, test that
+  `elementFromPoint` at a menu's middle is the menu, not just its box.
+- In the app the page scrolls in `.main-scroll`, under the title bar, so
+  a menu kept inside the window can still be cut off: place against
+  `visibleArea` (placement.ts), which `useMenuPlacement` does. The editor
+  demo has no such layout; to see the app's, mount the editor in a
+  `.titlebar` + `.main-scroll` frame with app.css (and `mockIPC` for the
+  AI), as under "Testing the editor".
 - Menus scroll their active row with `showRow` (placement.ts), never
   `scrollIntoView`: that also scrolls the page, which moves the menu away
   from where it was just placed. And a `DOMRect`'s fields are getters, so

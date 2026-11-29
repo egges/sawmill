@@ -8,6 +8,8 @@ export { findText, formatState, linkAt, slashState } from "./commands.ts";
 export type { BlockFormat, Commands, FormatState, InlineFormat, LinkRange, SlashState } from "./commands.ts";
 export { LANGUAGES, detectLanguage, findLanguage } from "./code/index.ts";
 export type { Language } from "./code/index.ts";
+export { TONES, WRITING_COMMANDS, toneInstruction, writingSuggestion, writingTarget } from "./writing.ts";
+export type { Suggestion, Writer, WritingCommand, WritingTarget } from "./writing.ts";
 export { BLOCK_KEYS, blockAt, isContainer, blockStartingAt, dropTargets, selectedBlock, setDragging } from "./blocks.ts";
 export { indent, outdent } from "./lists.ts";
 export { CALLOUT_TYPES, setCalloutType } from "./callouts.ts";

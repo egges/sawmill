@@ -26,6 +26,7 @@ import { SaveRefusedError, findLostContent } from "./check.ts";
 import { codeBlocks } from "./code/index.ts";
 import { tableWidthsPlugins } from "./tableView.ts";
 import { type Commands, createCommands } from "./commands.ts";
+import { writingPlugin } from "./writing.ts";
 import { type ConflictBlock, type Reader, conflictBlocks, conflictsPlugin, refreshConflicts } from "./conflicts.ts";
 import { configureHouseStyle, joinPage, prepareForSave, splitFrontMatter } from "./markdown.ts";
 
@@ -135,7 +136,9 @@ async function createMilkdown(
     .use($prose(() => imagesPlugin(images)))
     .use(clipboard)
     .use(updates)
-    // After `updates`, so open menus get keys such as Escape first.
+    // After `updates`, so open menus get keys such as Escape first; then a
+    // suggestion that's showing (writing.ts), which Escape discards.
+    .use($prose(() => writingPlugin(images.imageSrc)))
     .use($prose(() => keymap(BLOCK_KEYS)))
     .use($prose(() => blockStatePlugin()))
     .use($prose(() => placeholderPlugin()))

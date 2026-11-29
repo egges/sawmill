@@ -195,6 +195,7 @@ pub fn run() {
             ai::ai_sign_in_cancel,
             ai::ai_ask,
             ai::ai_stop,
+            ai::writing::ai_write,
             chat::chat_list,
             chat::chat_read,
             chat::chat_ask,

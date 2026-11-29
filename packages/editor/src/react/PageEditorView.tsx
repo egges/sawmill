@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { type PageEditor, createPageEditor } from "../editor.ts";
 import type { ImageOptions } from "../images.ts";
 import type { Reader } from "../conflicts.ts";
+import type { Writer } from "../writing.ts";
 import { BlockHandle } from "./BlockHandle.tsx";
 import { ConflictFrames } from "./ConflictFrames.tsx";
 import { FileDrop } from "./FileDrop.tsx";
 import { LinkPopover } from "./LinkPopover.tsx";
 import { SelectionToolbar } from "./SelectionToolbar.tsx";
 import { SlashMenu } from "./SlashMenu.tsx";
+import { SuggestionBar } from "./SuggestionBar.tsx";
 import { TableHandles } from "./TableHandles.tsx";
 
 export interface PageEditorViewProps extends ImageOptions {
@@ -32,6 +34,12 @@ export interface PageEditorViewProps extends ImageOptions {
   openToggles?: string[];
   /** Called when toggles open or close, with the keys of the open ones. */
   onTogglesChange?: (open: string[]) => void;
+  /**
+   * The app's AI. With it, the toolbar offers the writing commands
+   * ("Improve writing", "Shorten", "Ask AI…"), and what the AI writes shows
+   * in place as a suggestion to accept or discard.
+   */
+  writer?: Writer;
   className?: string;
 }
 
@@ -39,7 +47,8 @@ export interface PageEditorViewProps extends ImageOptions {
 export type KeyHandler = (event: KeyboardEvent) => boolean;
 
 /**
- * The page editor with its toolbar (on selection), slash menu, block
+ * The page editor with its toolbar (on selection, with the writing commands
+ * and the bar over what they suggest), slash menu, block
  * handle (drag to move, click for the block menu), table handles (insert
  * and delete rows and columns) and the frames around conflict blocks. Styles:
  * import "@sawmill/editor/style.css".
@@ -53,6 +62,7 @@ export function PageEditorView({
   reader,
   openToggles,
   onTogglesChange,
+  writer,
   className,
   imageSrc,
   addImage,
@@ -159,7 +169,8 @@ export function PageEditorView({
   return (
     <div ref={container} className={["page-editor", className].filter(Boolean).join(" ")}>
       <div ref={root} onMouseDown={onMouseDown} onClick={onClick} />
-      {editor && <SelectionToolbar editor={editor} container={container} />}
+      {editor && <SelectionToolbar editor={editor} container={container} writer={writer} />}
+      {editor && <SuggestionBar editor={editor} container={container} />}
       {editor && <LinkPopover editor={editor} container={container} onOpen={openLink} />}
       {editor && <SlashMenu editor={editor} container={container} keyHandler={keyHandler} />}
       {editor && <BlockHandle editor={editor} container={container} />}

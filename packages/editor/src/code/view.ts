@@ -7,7 +7,7 @@ import { $view } from "@milkdown/kit/utils";
 import { chooseLanguage } from "./auto.ts";
 import { detected } from "./highlight.ts";
 import { LANGUAGES, findLanguage } from "./languages.ts";
-import { placeMenu, showRow, windowSize } from "../placement.ts";
+import { placeInArea, placeMenu, showRow, visibleArea } from "../placement.ts";
 
 const svg = (body: string, size = 14) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -279,13 +279,13 @@ export class CodeBlockView implements NodeView {
 export const codeBlockView = $view(codeBlockSchema.node, () => (node, view, getPos) => new CodeBlockView(node, view, getPos));
 
 /**
- * Keeps the language menu inside the window: below the header when it
+ * Keeps the language menu where it can be seen (`visibleArea`): below the header when it
  * fits, else above it (growing upwards as the search narrows the list),
  * else shorter. Decided once, with every language listed.
  */
 function placeLanguageMenu(menu: HTMLElement, list: HTMLElement, header: HTMLElement) {
   const line = header.getBoundingClientRect();
-  const place = placeMenu(line, { width: menu.offsetWidth, height: menu.offsetHeight }, windowSize(header.ownerDocument));
+  const place = placeInArea(visibleArea(header), placeMenu, line, { width: menu.offsetWidth, height: menu.offsetHeight });
   menu.classList.toggle("above", place.top < line.top);
   if (place.maxHeight !== null) {
     // The search field stays; the list gets what's left.

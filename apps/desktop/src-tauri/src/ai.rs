@@ -15,6 +15,7 @@
 
 mod claude_code;
 mod process;
+pub mod writing;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -79,7 +80,12 @@ pub enum Status {
 /// Something to ask a provider.
 pub struct Request {
     pub prompt: String,
-    /// The workspace it works in, through the app's MCP server (`mcp.rs`).
+    /// Who it is and how it answers: [`INSTRUCTIONS`] for the assistant.
+    pub instructions: &'static str,
+    /// Whether it gets the workspace's tools (the app's MCP server,
+    /// `mcp.rs`). Without them it can only answer.
+    pub tools: bool,
+    /// The workspace it works in.
     pub workspace: PathBuf,
     pub conversation: Conversation,
     /// A file to keep everything the provider says in, as it says it, for
@@ -396,6 +402,8 @@ pub async fn ai_ask(
     let answering = ai.begin()?;
     let request = Request {
         prompt,
+        instructions: INSTRUCTIONS,
+        tools: true,
         workspace,
         conversation: Conversation::Once,
         record: None,

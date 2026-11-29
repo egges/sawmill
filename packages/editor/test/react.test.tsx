@@ -1,8 +1,9 @@
 import { StrictMode, act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, test } from "vitest";
-import { NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
-import type { PageEditor } from "../src/index.ts";
+import { AllSelection, NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
+import { CellSelection } from "@milkdown/kit/prose/tables";
+import type { PageEditor, Writer } from "../src/index.ts";
 import { PageEditorView } from "../src/react/index.ts";
 
 // Tell React this is a test environment, so act() works.
@@ -15,6 +16,7 @@ async function mount(
   markdown: string,
   onOpenLink?: (href: string) => void,
   addImage?: (file: File) => Promise<string>,
+  writer?: Writer,
 ): Promise<PageEditor> {
   container = document.createElement("div");
   document.body.append(container);
@@ -23,7 +25,7 @@ async function mount(
   await act(async () => {
     createRoot(container).render(
       <StrictMode>
-        <PageEditorView markdown={markdown} onReady={ready} onOpenLink={onOpenLink} addImage={addImage} />
+        <PageEditorView markdown={markdown} onReady={ready} onOpenLink={onOpenLink} addImage={addImage} writer={writer} />
       </StrictMode>,
     );
   });
@@ -55,6 +57,178 @@ test("the toolbar appears on a selection and formats it", async () => {
   await act(() => bold!.click());
   expect(editor.save()).toBe("Some **words** here.\n");
   expect(bold!.getAttribute("aria-pressed")).toBe("true");
+});
+
+describe("writing commands", () => {
+  /** An AI that answers when the test says so. */
+  function ai() {
+    const asked: string[] = [];
+    let answer!: (text: string) => void;
+    let fail!: (problem: Error) => void;
+    const writer: Writer = {
+      rewrite(instruction, markdown) {
+        asked.push(`${instruction} | ${markdown}`);
+        return new Promise((resolve, reject) => {
+          answer = resolve;
+          fail = reject;
+        });
+      },
+      stop: () => {},
+    };
+    return { writer, asked, answers: (text: string) => act(async () => answer(text)), fails: (problem: string) => act(async () => fail(new Error(problem))) };
+  }
+
+  const select = (editor: PageEditor, from: number, to: number) =>
+    act(() => {
+      editor.view.focus();
+      editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, from, to)));
+    });
+  const button = (name: string, within = ".page-toolbar") =>
+    [...container.querySelectorAll<HTMLButtonElement>(`${within} button`)].find((b) => b.textContent?.trim() === name);
+  const click = (name: string) => act(() => button(name)!.click());
+
+  test("without an AI the toolbar has none", async () => {
+    const editor = await mount("Some words here.\n");
+    await select(editor, 6, 11);
+    expect(container.querySelector(".page-toolbar")).not.toBeNull();
+    expect(container.querySelector(".page-toolbar-ai")).toBeNull();
+  });
+
+  test("in code there's no toolbar, and on a selected table cell it has only the AI", async () => {
+    const { writer } = ai();
+    const editor = await mount("```js\nconst a = 1;\nconst b = 2;\n```\n\n| Name |\n| - |\n| Milk |\n", undefined, undefined, writer);
+    await select(editor, 7, 8);
+    expect(container.querySelector(".page-toolbar")).toBeNull();
+
+    const { doc } = editor.view.state;
+    let cell = 0;
+    doc.descendants((node, pos) => void (node.type.name === "table_cell" && (cell = pos)));
+    await act(() => {
+      editor.view.focus();
+      editor.view.dispatch(editor.view.state.tr.setSelection(CellSelection.create(editor.view.state.doc, cell)));
+    });
+    expect(container.querySelector(".page-toolbar-ai")).not.toBeNull();
+    expect(container.querySelector('.page-toolbar button[aria-label="Bold"]')).toBeNull();
+  });
+
+  test("⌘A on the page shows no toolbar: the whole page is for the chat", async () => {
+    const { writer } = ai();
+    const editor = await mount("First.\n\nSecond.\n", undefined, undefined, writer);
+    await act(() => {
+      editor.view.focus();
+      editor.view.dispatch(editor.view.state.tr.setSelection(new AllSelection(editor.view.state.doc)));
+    });
+    expect(container.querySelector(".page-toolbar")).toBeNull();
+  });
+
+  test("in code without an AI there's no toolbar, as before", async () => {
+    const editor = await mount("```js\nconst a = 1;\n```\n");
+    await select(editor, 7, 8);
+    expect(container.querySelector(".page-toolbar")).toBeNull();
+  });
+
+  test("a command's suggestion shows under its own bar, and Accept puts it in the page", async () => {
+    const { writer, asked, answers } = ai();
+    const editor = await mount("Some wrods here.\n", undefined, undefined, writer);
+    await select(editor, 6, 11);
+    await act(() => container.querySelector<HTMLButtonElement>(".page-toolbar-ai")!.click());
+    expect([...container.querySelectorAll('[aria-label="Writing commands"] button')].map((b) => b.textContent)).toEqual([
+      "Improve writing",
+      "Fix spelling and grammar",
+      "Shorten",
+      "Make longer",
+      "Change tone",
+      "Ask AI…",
+    ]);
+    await click("Fix spelling and grammar");
+    expect(asked).toEqual(["Fix the spelling, grammar and punctuation mistakes. Change nothing else: keep the wording as it is. | wrods"]);
+
+    // The formatting toolbar gave way to the suggestion's bar.
+    expect(container.querySelector('[aria-label="Formatting"]')).toBeNull();
+    const bar = container.querySelector(".page-suggestion-bar")!;
+    expect(bar.textContent).toContain("Fix spelling and grammar…");
+    expect(button("Stop")).toBeDefined();
+    expect(button("Accept")).toBeUndefined();
+
+    await answers("words");
+    expect(container.querySelector(".page-suggestion-new")?.textContent).toBe("words");
+    await click("Accept");
+    expect(editor.save()).toBe("Some words here.\n");
+    expect(container.querySelector(".page-suggestion-bar")).toBeNull();
+  });
+
+  test("Discard brings the selection and its toolbar back", async () => {
+    const { writer, answers } = ai();
+    const editor = await mount("Some wrods here.\n", undefined, undefined, writer);
+    await select(editor, 6, 11);
+    await act(() => container.querySelector<HTMLButtonElement>(".page-toolbar-ai")!.click());
+    await click("Shorten");
+    await answers("w");
+    await click("Discard");
+    expect(editor.save()).toBeNull();
+    expect(container.querySelector(".page-suggestion-bar")).toBeNull();
+    expect(container.querySelector('[aria-label="Formatting"]')).not.toBeNull();
+    expect(editor.view.state.selection).toMatchObject({ from: 6, to: 11 });
+  });
+
+  test("Change tone offers the tones, and Ask AI takes an instruction of your own", async () => {
+    const { writer, asked, answers } = ai();
+    const editor = await mount("Some words here.\n", undefined, undefined, writer);
+    await select(editor, 1, 17);
+    await act(() => container.querySelector<HTMLButtonElement>(".page-toolbar-ai")!.click());
+    // Pointing at "Change tone" shows the tones beside it; pointing at another row hides them.
+    const hover = (name: string) => act(() => void button(name)!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    expect(container.querySelector('[aria-label="Tones"]')).toBeNull();
+    await hover("Change tone");
+    expect([...container.querySelectorAll('[aria-label="Tones"] button')].map((b) => b.textContent)).toEqual([
+      "Professional",
+      "Casual",
+      "Friendly",
+      "Confident",
+      "Straightforward",
+    ]);
+    // The writing commands stay where they are.
+    expect(button("Shorten")).toBeDefined();
+    await hover("Shorten");
+    expect(container.querySelector('[aria-label="Tones"]')).toBeNull();
+    await hover("Change tone");
+    expect(container.querySelectorAll('[aria-label="Writing commands"] svg').length).toBeGreaterThanOrEqual(11);
+    await click("Friendly");
+    expect(asked[0]).toBe("Rewrite it in a friendly tone. Keep its meaning and about its length. | Some words here.");
+    expect(container.querySelector(".page-suggestion-bar")!.textContent).toContain("Change tone…");
+    await answers("A few words here!");
+    await click("Discard");
+
+    await act(() => container.querySelector<HTMLButtonElement>(".page-toolbar-ai")!.click());
+    await click("Ask AI…");
+    const input = container.querySelector<HTMLInputElement>(".page-toolbar input")!;
+    expect(document.activeElement).toBe(input);
+    // Nothing to ask yet.
+    expect(button("Ask")!.disabled).toBe(true);
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Translate to Dutch");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => input.form!.requestSubmit());
+    expect(asked[1]).toBe("Translate to Dutch | Some words here.");
+    await answers("Een paar woorden hier.");
+    await click("Accept");
+    expect(editor.save()).toBe("Een paar woorden hier.\n");
+  });
+
+  test("a failure says why, and Close takes it away", async () => {
+    const { writer, fails } = ai();
+    const editor = await mount("Some words here.\n", undefined, undefined, writer);
+    await select(editor, 6, 11);
+    await act(() => container.querySelector<HTMLButtonElement>(".page-toolbar-ai")!.click());
+    await click("Shorten");
+    await fails("No AI is connected yet. Connect one in Settings › AI.");
+    expect(container.querySelector(".page-suggestion-problem")?.textContent).toBe("No AI is connected yet. Connect one in Settings › AI.");
+    expect(button("Accept")).toBeUndefined();
+    await click("Close");
+    expect(container.querySelector(".page-suggestion-bar")).toBeNull();
+    expect(editor.save()).toBeNull();
+  });
 });
 
 test("the slash menu filters, navigates and inserts", async () => {

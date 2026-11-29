@@ -329,7 +329,8 @@ state offers. While it answers it reports the text as it's written, each
 call of a workspace tool with what it was given and what came back, and what
 it calls the conversation, which the next question hands back to continue
 it (`Event` and `Conversation`). The chat below is built on those alone, so
-it works with any provider. One that connects another way, with a key or an address,
+it works with any provider; the writing commands ask without the tools and
+with instructions of their own (`Request::tools` and `instructions`). One that connects another way, with a key or an address,
 needs a new `Status` for "needs a key" and its field in the card; keys go in
 the keychain, as the GitHub sign-in does. One for something other than text
 gets a new `Use` and its own method beside `ask`.
@@ -368,6 +369,34 @@ The Rust side is `src-tauri/src/chat.rs`, with the wording of the steps in
 `chat/steps.rs`; the window's logic is in `src/chat.ts`. Answers are drawn
 with micromark, which the editor's tests use too: HTML in an answer shows as
 text.
+
+## Writing commands
+
+Select text in a page and the toolbar starts with **AI**: "Improve writing",
+"Fix spelling and grammar", "Shorten", "Make longer", "Change tone" (five
+tones, beside it when you point at it) and "Ask AI…", which takes an instruction of your own ("translate to
+Dutch", "make it a table").
+
+What the AI writes shows in place as a suggestion, as it's written: the old
+text struck through and the new text after it, under a bar with "Accept"
+(⌘↩) and "Discard" (Esc; "Stop" while it's written). The page isn't changed
+until you accept, so a suggestion is never saved or synced, and accepting
+is one edit that undo takes back. Text selected inside one block is
+rewritten as text, in every kind of block: a heading stays a heading, a
+to-do a to-do, a table cell a cell. A selection over several blocks
+rewrites those blocks whole. As in Notion, the whole page selected with ⌘A
+gets no writing commands: changes to a whole page are for the chat.
+Code inside a code block gets none either, as in Notion; a code block is
+only rewritten along with the blocks around it. The editor does all
+of that (`packages/editor/src/writing.ts`); the app only gives it the AI.
+
+It goes through the same provider as the chat (`ai_write`,
+`src-tauri/src/ai/writing.rs`), but with none of the workspace's tools: the
+AI gets the instruction and the selected text as Markdown, and can only
+answer with other text. Nothing is kept of it on this device: no chat, no
+run file, and Claude Code keeps no session. There's one answer at a time,
+so while the chat is answering, a writing command says so instead of
+starting. Without a connected AI it says where to connect one.
 
 Not yet: the block handle, table
 controls, search, signing and updates. See the [roadmap](../../docs/roadmap.md).
