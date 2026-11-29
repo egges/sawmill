@@ -358,6 +358,14 @@ Moved out of step 3 on 2026-11-28 so the agents can start sooner
 ([decisions.md](decisions.md#2026-11-28-agents-before-more-editor-polish)).
 Picked up after the agents (steps 4 and 5), roughly in this order.
 
+- [ ] **Selecting, copying and pasting, as in Notion.** Dragging a
+      selection past the end of a block selects whole blocks, which can then
+      be copied, cut, deleted, dragged or turned into another type
+      together. Copying puts Markdown on the clipboard as well as rich
+      text, so it pastes well in other apps. Pasting from web pages, Google
+      Docs, Word and Notion keeps headings, lists, tables, links and
+      images as blocks; pasted Markdown becomes blocks too, and ⌘⇧V pastes
+      plain text. Pasting a link over selected text makes it a link.
 - [ ] **Side peek.** Nice to have: open a row beside the table or board
       instead of in full.
 - [ ] **Trash.** Deleting a page (or a database page with its rows) puts
