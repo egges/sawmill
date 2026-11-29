@@ -175,6 +175,7 @@ export async function createPageEditor(options: PageEditorOptions): Promise<Page
   const editor = await createMilkdown(options.root, body, updateDirty, options.handleKeyDown, () => reader, {
     imageSrc: options.imageSrc,
     addImage: options.addImage,
+    downloadImage: options.downloadImage,
   });
   const view = editor.action((ctx) => ctx.get(editorViewCtx));
   const parse = editor.action((ctx) => ctx.get(parserCtx));

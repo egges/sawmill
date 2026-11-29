@@ -104,6 +104,8 @@
   --page-font-ui: var(--font);
   --page-font-code: var(--font-code);
   --page-accent: var(--accent);
+  --page-accent-text: var(--accent-text);
+  --page-accent-hover: var(--accent-hover);
   --page-link: var(--link);
   --page-muted: var(--muted);
   --page-border: var(--border);

@@ -6,6 +6,7 @@ import type { Writer } from "../writing.ts";
 import { BlockHandle } from "./BlockHandle.tsx";
 import { ConflictFrames } from "./ConflictFrames.tsx";
 import { FileDrop } from "./FileDrop.tsx";
+import { ImageDialogs } from "./ImageDialogs.tsx";
 import { LinkPopover } from "./LinkPopover.tsx";
 import { SelectionToolbar } from "./SelectionToolbar.tsx";
 import { SlashMenu } from "./SlashMenu.tsx";
@@ -50,7 +51,8 @@ export type KeyHandler = (event: KeyboardEvent) => boolean;
  * The page editor with its toolbar (on selection, with the writing commands
  * and the bar over what they suggest), slash menu, block
  * handle (drag to move, click for the block menu), table handles (insert
- * and delete rows and columns) and the frames around conflict blocks. Styles:
+ * and delete rows and columns), the frames around conflict blocks and the
+ * dialogs to crop or expand an image. Styles:
  * import "@sawmill/editor/style.css".
  */
 export function PageEditorView({
@@ -66,6 +68,7 @@ export function PageEditorView({
   className,
   imageSrc,
   addImage,
+  downloadImage,
 }: PageEditorViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -74,9 +77,9 @@ export function PageEditorView({
   const [, rerender] = useReducer((n: number) => n + 1, 0);
 
   // Latest callbacks, so the editor is created once but always calls the current ones.
-  const callbacks = useRef({ onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage });
+  const callbacks = useRef({ onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage });
   useLayoutEffect(() => {
-    callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage };
+    callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage };
   });
   const [dropImage] = useState(() => (file: File) => (callbacks.current.addImage ?? addImage!)(file));
   // The slash menu takes over arrow keys, Enter and Escape while it's open.
@@ -100,6 +103,7 @@ export function PageEditorView({
       imageSrc: (src) => (callbacks.current.imageSrc ?? ((s: string) => s))(src),
       // Whether images can be added at all is fixed when the editor is made.
       addImage: addImage && ((file) => (callbacks.current.addImage ?? addImage)(file)),
+      downloadImage: downloadImage && ((src) => (callbacks.current.downloadImage ?? downloadImage)(src)),
     }).then((ed) => {
       if (cancelled) {
         void ed.destroy();
@@ -176,6 +180,15 @@ export function PageEditorView({
       {editor && <BlockHandle editor={editor} container={container} />}
       {editor && <TableHandles editor={editor} container={container} />}
       {editor && <ConflictFrames editor={editor} container={container} />}
+      {editor && (
+        <ImageDialogs
+          editor={editor}
+          options={{
+            imageSrc: (src) => (callbacks.current.imageSrc ?? ((s: string) => s))(src),
+            downloadImage: callbacks.current.downloadImage,
+          }}
+        />
+      )}
       {editor && addImage && <FileDrop view={editor.view} container={container} addImage={dropImage} />}
     </div>
   );

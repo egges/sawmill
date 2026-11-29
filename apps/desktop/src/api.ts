@@ -343,6 +343,8 @@ export const api = {
     invoke<string>("add_page_asset", new Uint8Array(await file.arrayBuffer()), {
       headers: { page, name: encodeURIComponent(file.name || "image") },
     }),
+  /** Copy the file at `path` under the workspace's `pages/` (see `assetPath`) to `dest`. */
+  savePageAsset: (path: string, dest: string) => invoke<void>("save_page_asset", { path, dest }),
   createPage: (title: string, parent: string | null) => invoke<string>("create_page", { title, parent }),
   /** Put a page under `parent` (null: the top level) with these positions; null removes one. */
   movePage: (id: string, parent: string | null, positions: Record<string, number | null>) =>

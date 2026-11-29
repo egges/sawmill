@@ -136,6 +136,8 @@ function App() {
             markdown={onDisk}
             // For the conflict blocks in 11-conflict.md: Anna's versions say "You".
             reader={{ person: "Anna Smith", device: "Anna's MacBook" }}
+            // Pasted and dropped images live in memory while the demo runs.
+            addImage={async (file) => URL.createObjectURL(file)}
             onReady={(ed) => {
               editor.current = ed;
               refresh();
