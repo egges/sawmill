@@ -13,7 +13,7 @@ export interface Line {
 type Size = { width: number; height: number };
 
 /** Where a menu goes in the window, and how tall it may be (null: as tall as it likes). */
-export interface Placement {
+interface Placement {
   left: number;
   top: number;
   maxHeight: number | null;
@@ -87,12 +87,12 @@ const TOOLBAR_GAP = 8;
 export type Place = (line: Line, size: Size, window: Size) => Placement;
 
 /** The window's size, without scroll bars. */
-export function windowSize(doc: Document = document): Size {
+function windowSize(doc: Document = document): Size {
   return { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight };
 }
 
 /** A box in window coordinates. */
-export interface Area {
+interface Area {
   left: number;
   top: number;
   width: number;

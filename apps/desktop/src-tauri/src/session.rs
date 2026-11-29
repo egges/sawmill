@@ -45,9 +45,7 @@ pub fn init_install_id(config_dir: &Path) {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| {
-            let mut bytes = [0u8; 8];
-            getrandom::fill(&mut bytes).expect("random bytes");
-            let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            let id = crate::util::random_hex(8);
             let _ = fs::create_dir_all(config_dir).and_then(|()| fs::write(&file, &id));
             id
         });
@@ -578,10 +576,7 @@ fn remote_layout(settings: &mut DeviceSettings, root: &Path) -> RemoteLayout {
 
 /// Readable in the folder remote, unique per copy: "arjans-macbook-pro-3f9a1c".
 fn new_device_id() -> String {
-    let mut bytes = [0u8; 3];
-    getrandom::fill(&mut bytes).expect("random bytes");
-    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    format!("{}-{hex}", layout::slug(&device_name()))
+    format!("{}-{}", layout::slug(&device_name()), crate::util::random_hex(3))
 }
 
 /// Where the workspace is kept, for "Kept in …": the folder a folder

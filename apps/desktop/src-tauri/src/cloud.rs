@@ -393,9 +393,7 @@ pub fn ensure_place_id(remote: &Path) -> Result<String, String> {
     if let Some(id) = place_id(remote) {
         return Ok(id);
     }
-    let mut bytes = [0u8; 8];
-    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
-    let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let id = crate::util::random_hex(8);
     let file = remote.join(PLACE_ID_FILE);
     let temp = remote.join(format!("{PLACE_ID_FILE}{}", docsync::layout::TEMP_SUFFIX));
     std::fs::write(&temp, format!("{id}\n"))

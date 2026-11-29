@@ -23,7 +23,7 @@ export interface PropertyActions {
 }
 
 /** A name no other property has: "Property", "Property 2", ... */
-export function newPropertyName(columns: Column[]): string {
+function newPropertyName(columns: Column[]): string {
   const taken = new Set(columns.map((c) => c.name));
   if (!taken.has("Property")) return "Property";
   for (let n = 2; ; n++) if (!taken.has(`Property ${n}`)) return `Property ${n}`;

@@ -35,7 +35,7 @@ export function ChatButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export interface ChatPanelProps {
+interface ChatPanelProps {
   /** Closed: kept as it is, out of sight, so an answer in the making isn't lost. */
   hidden: boolean;
   /** Goes up each time the person opens the chat: the question field takes the keyboard then. */

@@ -623,10 +623,6 @@ label.kept-in-row {
   margin-bottom: 28px;
 }
 
-.logo {
-  flex: none;
-}
-
 /* The logo files' two versions (Graphics.tsx): one for each theme. */
 :root:not([data-theme="dark"]) .logo-on-dark,
 :root[data-theme="dark"] .logo-on-light {
@@ -1111,10 +1107,6 @@ button.workspace-name[aria-expanded="true"] {
   padding: 0;
 }
 
-.tree-empty {
-  padding: 4px 10px;
-}
-
 .tree-row {
   display: flex;
   align-items: center;
@@ -1354,12 +1346,6 @@ body.dragging-page .tree-row .add-child {
   color: var(--muted);
 }
 
-.field-label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1377,16 +1363,6 @@ body.dragging-page .tree-row .add-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.facts .folder-path {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  font-size: inherit;
 }
 
 /* ---- confirmations ------------------------------------------------------ */
@@ -3607,26 +3583,6 @@ body.dragging-page .tree-row .add-child {
 
 .row.wrap {
   flex-wrap: wrap;
-}
-
-/* "Kept in Dropbox › Work  [Change…]" in the sync panel. */
-.sync-target {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sync-target-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.sync-target-text > :last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sync-warning {

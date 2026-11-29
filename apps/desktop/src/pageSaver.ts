@@ -30,7 +30,7 @@ export type SaverEvent =
    */
   | { kind: "problem"; message: string };
 
-export interface PageSaverOptions {
+interface PageSaverOptions {
   /** The body as it was read from disk. */
   base: string;
   write: (base: string, body: string) => Promise<WriteResult>;

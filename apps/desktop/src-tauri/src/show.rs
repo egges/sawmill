@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::workspaces::now_ms;
+use crate::util::now_ms;
 
 const DEVICE_DIR: &str = ".docsync";
 const NOTE: &str = "show.json";

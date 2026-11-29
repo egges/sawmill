@@ -58,9 +58,9 @@ export const CALLOUT_TYPES = [
 ] as const;
 
 /** One of the five GitHub types (any case, as GitHub reads them), or undefined. */
-export const knownType = (type: string) => CALLOUT_TYPES.find((t) => t.type === type.toUpperCase());
+const knownType = (type: string) => CALLOUT_TYPES.find((t) => t.type === type.toUpperCase());
 
-export const calloutSchema = $nodeSchema("callout", () => ({
+const calloutSchema = $nodeSchema("callout", () => ({
   group: "block",
   content: "block+",
   defining: true,
@@ -129,14 +129,14 @@ interface MarkdownNode extends Partial<CalloutNotes> {
 const MARKER = /^\[!([^\]\s]+)\]([-+]?)(?:[ \t]+|$)/;
 
 /** Whether an HTML node is the marker the house style writes (see `joinMarker`). */
-export const isMarker = (node: { type: string; value?: unknown }) =>
+const isMarker = (node: { type: string; value?: unknown }) =>
   node.type === "html" && typeof node.value === "string" && /^\[![^\]\s]+\][-+]?$/.test(node.value);
 
 /**
  * Turns each quote whose first line starts with `[!TYPE]` into a callout of
  * that type, holding the rest of the quote, at every level.
  */
-export function groupCallouts(node: MarkdownNode): void {
+function groupCallouts(node: MarkdownNode): void {
   node.children?.forEach(groupCallouts);
   if (node.type !== "blockquote") return;
   const first = node.children?.[0];
@@ -154,7 +154,7 @@ export function groupCallouts(node: MarkdownNode): void {
   if (!line.length) node.children!.shift();
 }
 
-export const remarkCallouts = $remark("pageCallouts", () => () => (tree) => groupCallouts(tree as MarkdownNode));
+const remarkCallouts = $remark("pageCallouts", () => () => (tree) => groupCallouts(tree as MarkdownNode));
 
 /**
  * The house style's `join` rule: a paragraph goes right under a callout's
@@ -166,15 +166,6 @@ export function joinMarker(left: { type: string; value?: unknown }, right: { typ
 }
 
 // --- Commands -----------------------------------------------------------------
-
-/** The innermost callout around the selection. */
-export function calloutAtCursor(state: EditorState): { pos: number; node: Node } | null {
-  const { $from } = state.selection;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    if ($from.node(depth).type.name === "callout") return { pos: $from.before(depth), node: $from.node(depth) };
-  }
-  return null;
-}
 
 /** Wraps the block the cursor is in in a new callout. Null where one can't go (a table cell). */
 export function wrapInCallout(state: EditorState, type = "NOTE"): Transaction | null {
@@ -319,6 +310,6 @@ class CalloutView implements NodeView {
   }
 }
 
-export const calloutView = $view(calloutSchema.node, () => (node, view, getPos) => new CalloutView(node, view, getPos));
+const calloutView = $view(calloutSchema.node, () => (node, view, getPos) => new CalloutView(node, view, getPos));
 
 export const callouts: MilkdownPlugin[] = [calloutSchema, remarkCallouts, calloutView].flat();

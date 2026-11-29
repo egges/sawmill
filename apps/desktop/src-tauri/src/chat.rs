@@ -27,7 +27,7 @@ use tauri::{AppHandle, State};
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
 use crate::tree;
-use crate::workspaces::now_ms;
+use crate::util::now_ms;
 
 pub use steps::Step;
 

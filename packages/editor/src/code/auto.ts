@@ -15,7 +15,7 @@ type Watched = Map<number, string | null>;
 
 type Meta = { watch: number } | { unwatch: number } | { detectedFrom: [pos: number, text: string][] };
 
-export const autoLanguageKey = new PluginKey<Watched>("codeAutoLanguage");
+const autoLanguageKey = new PluginKey<Watched>("codeAutoLanguage");
 
 const isCode = (node: Node | null | undefined): node is Node => node?.type.name === "code_block";
 

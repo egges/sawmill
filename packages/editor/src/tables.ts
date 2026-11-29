@@ -162,7 +162,7 @@ export function moveTableLine(state: EditorState, cell: TableCell, line: TableLi
 }
 
 /** Position of the cell at `row`, `col` in the table node at `tablePos`. */
-export function cellPos(tablePos: number, table: Node, row: number, col: number): number {
+function cellPos(tablePos: number, table: Node, row: number, col: number): number {
   const map = TableMap.get(table);
   return tablePos + 1 + map.map[row * map.width + col];
 }

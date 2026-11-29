@@ -2,7 +2,7 @@
 // and the page switcher.
 import type { PageSummary } from "./api.ts";
 
-export type Children = Map<string | null, PageSummary[]>;
+type Children = Map<string | null, PageSummary[]>;
 
 /** Pages by parent, in list order (the Rust side sorts by position, then title). */
 export function childrenOf(pages: PageSummary[]): Children {

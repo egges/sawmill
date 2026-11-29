@@ -23,7 +23,7 @@ export interface WorkspaceInfo {
 }
 
 /** Where another device moved the workspace. */
-export interface MovedTo {
+interface MovedTo {
   /** "Dropbox › Work", "GitHub", ... */
   label: string;
   /** A folder (offer "Locate…") rather than a Git repository. */
@@ -183,7 +183,7 @@ export type WriteResult =
   | { status: "merged"; page: Page }
   | { status: "gone" };
 
-export type SyncState = "localOnly" | "syncing" | "synced" | "offline" | "noAccess" | "error";
+type SyncState = "localOnly" | "syncing" | "synced" | "offline" | "noAccess" | "error";
 
 export interface SyncStatus {
   state: SyncState;
@@ -226,7 +226,7 @@ export interface RemoteWorkspace {
   cloneUrl: string;
 }
 
-export interface NewGitHubWorkspace {
+interface NewGitHubWorkspace {
   workspace: WorkspaceInfo;
   fullName: string | null;
   /** Why the repo wasn't created; the workspace is then only on this device. */
@@ -246,7 +246,7 @@ export interface DeletionInfo {
   unsynced: boolean;
 }
 
-export interface CreatedRepo {
+interface CreatedRepo {
   workspace: WorkspaceInfo;
   /** "ada/My-Notes". */
   fullName: string;
@@ -526,7 +526,7 @@ export interface AiProvider {
 }
 
 /** What happens while the AI answers: the next piece of text, or a workspace tool it started using. */
-export type AiEvent = { type: "text"; text: string } | { type: "tool"; name: string };
+type AiEvent = { type: "text"; text: string } | { type: "tool"; name: string };
 
 export const aiApi = {
   providers: () => invoke<AiProvider[]>("ai_providers"),

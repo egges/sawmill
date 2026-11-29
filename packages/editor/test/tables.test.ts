@@ -8,7 +8,6 @@ import {
   type TableEdit,
   type TableLayout,
   canEditTable,
-  tableCellAt,
   tableWidths,
 } from "../src/tables.ts";
 

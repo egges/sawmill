@@ -8,7 +8,6 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use docsync::{Workspace, layout};
 use serde::{Deserialize, Serialize};
@@ -61,13 +60,6 @@ pub struct WorkspaceEntry {
     /// The workspace open in the window.
     pub current: bool,
     pub last_opened: u64,
-}
-
-pub fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 /// Whether `root` has work that isn't on its remote: uncommitted changes,

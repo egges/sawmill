@@ -33,7 +33,7 @@ export function isGitHubRemote(url: string | null): boolean {
 }
 
 /** What to tell someone whose remote refused this device, and what they can do about it. */
-export interface AccessAdvice {
+interface AccessAdvice {
   /** For the sync bar. */
   label: string;
   text: string;

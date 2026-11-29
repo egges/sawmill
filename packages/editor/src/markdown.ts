@@ -143,3 +143,21 @@ function trimEnd(block: Node): Node {
 export function prepareForSave(doc: Node): Node {
   return withoutEmptyParagraphs(withoutTrailingWhitespace(doc));
 }
+
+/** A Markdown (mdast) node, as far as `htmlOf` needs one. */
+interface HtmlNode {
+  type: string;
+  value?: string;
+  children?: HtmlNode[];
+}
+
+/**
+ * The HTML a block is, if it's one: an HTML block, or the paragraph
+ * Milkdown wraps one in (its `remarkHtmlTransformer` runs before our remark
+ * plugins).
+ */
+export function htmlOf(node: HtmlNode): string | null {
+  if (node.type === "html") return node.value ?? "";
+  const only = node.type === "paragraph" && node.children?.length === 1 ? node.children[0] : null;
+  return only?.type === "html" ? (only.value ?? "") : null;
+}

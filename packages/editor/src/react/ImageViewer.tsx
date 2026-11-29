@@ -8,7 +8,7 @@ import { ArrowLeftIcon, ArrowRightIcon, CollapseIcon, DownloadIcon, MinusIcon, P
 import { useDialogFocus } from "./ImageDialogs.tsx";
 
 /** Zoom steps, as a part of the size that fits the window. */
-export const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 
 type Size = { width: number; height: number };
 

@@ -12,11 +12,11 @@ import { log } from "./devlog.ts";
 import { isMac } from "./shortcuts.ts";
 
 /** The steps browsers use. */
-export const ZOOM_LEVELS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
+const ZOOM_LEVELS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
 
 const KEY = "zoom";
 
-export type ZoomKey = "in" | "out" | "reset";
+type ZoomKey = "in" | "out" | "reset";
 
 /**
  * Which zoom key `event` is, if any. By character and by physical key, so it
