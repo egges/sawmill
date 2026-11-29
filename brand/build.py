@@ -115,7 +115,7 @@ def spinner_body(id):
 def icon(background, macos_grid):
     """The mark on a rounded square, 512 × 512."""
     body = f'<rect width="{SIZE}" height="{SIZE}" rx="{SIZE * 116 / 512:.1f}" fill="{background}"/>\n  '
-    body += f'<g transform="translate({C:g} {C:g}) scale(0.75) translate({-C:g} {-C:g})">\n  {on_light()}</g>'
+    body += f'<g transform="translate({C:g} {C:g}) scale(0.88) translate({-C:g} {-C:g})">\n  {on_light()}</g>'
     # The square fills 512 × 512, or Apple's grid: an 824/1024 body with a margin.
     scale, offset = (412 / SIZE, 50) if macos_grid else (512 / SIZE, 0)
     return f'<g transform="translate({offset} {offset}) scale({scale:.4f})">\n  {body}\n  </g>'
