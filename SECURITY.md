@@ -8,8 +8,8 @@ privately instead: on the repository's
 **Report a vulnerability**. Only the maintainer sees the report.
 
 Say what the problem is, how to reproduce it and what an attacker could do
-with it. You'll get an answer within a week. Once it's fixed, the release
-notes mention it, and you're credited unless you'd rather not be.
+with it. Once it's fixed, the release notes mention it, and you're
+credited unless you'd rather not be.
 
 ## What's in scope
 
