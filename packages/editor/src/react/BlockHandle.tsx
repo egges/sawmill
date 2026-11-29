@@ -88,8 +88,11 @@ function scrollParent(element: HTMLElement): HTMLElement {
     const { overflowY } = getComputedStyle(el);
     if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight) return el;
   }
-  return document.scrollingElement as HTMLElement;
+  return pageScroller();
 }
+
+/** The element that scrolls the page (jsdom has no `scrollingElement`). */
+const pageScroller = () => (document.scrollingElement ?? document.documentElement) as HTMLElement;
 
 /**
  * The "+" and grip shown left of the block under the pointer, as in Notion.
@@ -162,7 +165,7 @@ export function BlockHandle({ editor, container }: {
     const scroller = scrollParent(view.dom);
     let frame = requestAnimationFrame(function step() {
       const { y } = pointer.current;
-      const box = scroller === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+      const box = scroller === pageScroller() ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
       const edge = 48;
       const speed = y < box.top + edge ? -(box.top + edge - y) / 3 : y > box.bottom - edge ? (y - (box.bottom - edge)) / 3 : 0;
       if (speed) {

@@ -529,6 +529,18 @@ describe("block handle", () => {
     expect(container.querySelector(".page-block-drop")).toBeNull();
   });
 
+  test("a drag held near the top of the page still drops", async () => {
+    const editor = await mount("![](a.png)\n\nA.\n");
+    const img = editor.view.dom.querySelector("img[src]")!;
+    await act(() => pointer("pointerdown", img, 0, 0));
+    pointAt(editor, "A.");
+    await act(() => pointer("pointermove", document.body, 0, 10));
+    // A frame of the drag's auto-scroll, with the pointer by the edge.
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await act(() => pointer("pointerup", document.body, 0, 10));
+    expect(editor.save()).toBe("A.\n\n![](a.png)\n");
+  });
+
   test("clicking an image selects it", async () => {
     const editor = await mount("Intro.\n\n![](a.png)\n");
     const img = editor.view.dom.querySelector("img[src]")!;
