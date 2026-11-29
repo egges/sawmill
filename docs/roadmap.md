@@ -1,294 +1,51 @@
 # Roadmap
 
-Sync was the riskiest part, and it now has a tested foundation
-([sync-design.md](sync-design.md)). This is the order for the rest.
+The order of the work. Why it is in this order, and when that changed, is
+in [decisions.md](decisions.md). Concrete work is tracked in GitHub issues;
+an item that has one shows its number.
 
-The two unknowns that could have changed the design of the note-taking app
-are settled: Windows behaviour is covered by CI, and the editor test in
-step 3 found an editor that round-trips Markdown well enough.
+Where we are (2026-11-29): steps 1 to 3 are done and an installed release is
+in daily use. Next is the AI chat in step 4, then the **First** items of
+step 5, for the email agent and the video pipeline.
 
-On 2026-11-25 the direction widened, from a note-taking app to the place a
-company's team works, with agents doing much of the work
-([product-design.md](product-design.md)). Steps 4 to 10 follow from that.
-Steps 4 to 7 need no server. The first server, a small relay, comes with
-chat in step 8. The app is for our own team until step 10.
-
-On 2026-11-26 we decided to start using the app for real work as soon as
-possible: an installed version for daily use, with agents handling email
-and the video pipeline, while the rest is built. Step 4 therefore starts
-with a release for one person, and step 5 starts with the parts of agents
-that those two jobs need (marked **First**).
-
-On 2026-11-28 we moved the remaining editor and database polish (side peek,
-Trash, page history, filters, more column types, page icons, favorites) out
-of step 3, to "Editor and databases" under "Alongside", to pick up after the
-agents. Step 3 finishes with what is left, and then the agents start.
-The same day step 4 became a simple AI integration: a chat window that
-reads and changes the workspace, and writing commands on selected text.
-Drafts, review and apply, undoing a draft and the sync changes agents need
-moved to step 5.
-
-On 2026-11-29 we added what a company needs from a shared knowledge base
-that wasn't on the roadmap yet: a test at company size and answers with
-sources (step 6), protected pages (step 7), and embeds and admin basics
-under "Later".
+Finished items are kept to one line, with the PRs where the details are.
+How things work is in the design notes: [sync-design.md](sync-design.md),
+[product-design.md](product-design.md), [agents-design.md](agents-design.md)
+and [markdown.md](markdown.md).
 
 ## 1. Harden what we have — done
 
-- [x] **Continuous integration.** Lint and tests on Linux for every PR and
-      push to `main` (`.github/workflows/ci.yml`).
-- [x] **Windows.** The full test suite runs on Windows in the nightly
-      workflow, alongside a long randomized sync simulation on Linux
-      (`.github/workflows/nightly.yml`). macOS runs on demand.
-- [x] **Merge the sync engine** (PR #1).
+- [x] **Continuous integration** on Linux for every PR, and **Windows** and
+      a long sync simulation nightly (#2).
+- [x] **Merge the sync engine** (#1).
 
-## 2. Finish the sync layer for real-world use
+## 2. Finish the sync layer for real-world use — done
 
-- [x] **When to sync.** The app commits 2 seconds after the last edit, syncs
-      every 45 seconds and when the window gains focus, and watches the folder
-      for files changed outside the app (`apps/desktop/src-tauri/src/worker.rs`).
-      Saving an open page merges with changes made meanwhile instead of
-      overwriting them (`SyncEngine::write_page_body`).
-- [x] **Resolving conflict blocks.** `docsync::conflicts` finds conflict
-      blocks and keeps one version, so the editor and AI agents resolve them
-      the same way.
-- [x] **Signing in.** GitHub sign-in with the device flow through a GitHub
-      App limited to the repositories the user picks, the tokens in the
-      system keychain and renewed in the background, passed to Git per
-      command (`CliGit::with_config_source`). "Create a private repo on
-      GitHub" in the sync panel, and commits by the user's GitHub no-reply
-      address ([sync-design.md](sync-design.md#signing-in-with-github)).
-      GitLab later, the same way (`read_user`).
-- [x] **Orphaned pages.** The app shows pages whose parent was deleted at the
-      top level.
-- [x] **Default location.** New and joined workspaces go in the app's local
-      data folder unless the user picks one, and "Show in Finder" reveals it
-      ([sync-design.md](sync-design.md#the-local-copy)).
-- [x] **Renaming workspaces.** The name lives in `workspace.json` and syncs;
-      folders and remotes keep theirs. Click the name in the sidebar to
-      rename ([sync-design.md](sync-design.md#renaming)).
-- [x] **Workspace list and moving.** Known workspaces in `settings.json`;
-      clicking the workspace name opens a switcher (with Rename and "Add
-      workspace…"), a missing folder shows "Locate…", the welcome screen
-      lists recent workspaces, and "Move…" in the sync panel moves the
-      folder ([sync-design.md](sync-design.md#the-workspace-list)).
-- [x] **Folder remotes.** A bare repo, `<name>.docsync`, in any folder the
-      user picks: usually somewhere in iCloud Drive, Dropbox or OneDrive, but a
-      network drive or USB stick works the same. One ref per device,
-      published without `git push`, and tested with a simulated cloud that
-      copies files one at a time in random order
-      ([sync-design.md](sync-design.md#cloud-folder-remotes)).
-- [x] **Sync setup.** A workspace is kept in a folder or in a Git
-      repository, shown as two blocks. New workspaces take one screen: a
-      name, then "In a folder" ("Kept in On this computer [Change…]", where
-      any folder gets a `.docsync` folder; one in Dropbox, OneDrive or
-      iCloud Drive puts it on every device) or "In a Git repository"
-      (GitHub or a URL). Joining lists the
-      workspaces found on GitHub and in the installed cloud folders. The
-      pages always live in the app's data folder, and "Change…" in the sync
-      panel moves the workspace elsewhere, taking the whole history along
-      ([sync-design.md](sync-design.md#setting-it-up)).
-- [x] **Following a switch.** A device that moves sync somewhere else
-      leaves a note in `workspace.json` and syncs it to the old place, and
-      the other devices follow on their next sync once the new place holds
-      the workspace. A device that can't reach it yet keeps syncing where
-      it was and says where the workspace went
-      ([sync-design.md](sync-design.md#following-a-move)).
+- [x] **When to sync**, saving merged with changes made meanwhile, and
+      **resolving conflict blocks** (#7).
+- [x] **Signing in** with GitHub, private repo in one click (#18, #19).
+- [x] **Default location**, **renaming** workspaces (#12), and the
+      **workspace list** with moving (#17).
+- [x] **Folder remotes** and **sync setup**: a workspace in a folder or in a
+      Git repository (#22).
+- [x] **Following a switch** to a new sync place (#24).
+- [x] **Orphaned pages** show at the top level.
 
-## 3. Desktop app (the bulk of the work)
+## 3. Desktop app — done
 
-- [x] **Editor round-trip test.** Compared Tiptap, BlockNote and Milkdown on
-      12 example pages ([spikes/editor-roundtrip](../spikes/editor-roundtrip)).
-      Result: **Milkdown**, with remark set to `-` bullets and unpadded
-      tables. It keeps raw HTML and footnotes, and after a page's first save
-      a one-word edit changes one line.
-- [x] **Editor package** (`packages/editor`). Milkdown with our house style,
-      the example pages as regression tests, and a demo page. The editor
-      only writes a page when the user changed it, and refuses to save if
-      the result would lose visible text. Menus are our own, in React: a
-      toolbar on selection and a `/` menu. (Crepe, Milkdown's ready-made
-      editor, was ruled out because it brings in Vue.)
-- [x] **Editor: code blocks** (PR #8). ```` ``` ```` starts one, the code is
-      highlighted (lowlight, about 35 languages), and the language is
-      detected on paste or when you leave the block, then written into the
-      fence. A searchable language menu and a copy button. Code-editor keys:
-      paired brackets, auto-indent, moving and copying lines, ⌘/ to comment.
-- [x] **Editor: blocks.** As in Notion: a handle left of each block (and
-      each list item) with "+" to add a block and a grip to drag it, a
-      block menu (turn into, duplicate, copy, move, delete), and keys (Esc
-      selects a block, ⌘D duplicates, ⌘⇧↑ / ⌘⇧↓ move). Turning a list item
-      or quote into text now takes it out of the list or quote.
-- [x] **Editor: tables.** As in Notion: on the table under the pointer, a
-      grip on the row and one on the column. Drag one to move the row or
-      column, or click it for a menu to insert above, below, left or right,
-      or delete; "+" bars add a row or column at the end. The header row
-      stays first and keeps at least one row under it, so the Markdown is
-      always a valid table.
-      Column edges drag to resize (the right edge widens the table), and
-      two buttons on the table's top right, "Fit to content" and "Full
-      width", are highlighted while on and can be combined. In a full-width
-      table, dragging an inner edge moves width between two columns. Widths
-      are kept in an
-      HTML comment above the table (`<!-- table-widths: 120px 200px -->`,
-      or percentages for full width), so the table stays plain GFM.
-- [x] **Links and search.** Clicking a link opens it (in the browser, or the
-      page it points to); hovering shows it with copy and edit (text, address, remove).
-      ⌘K searches page titles and text. The sidebar can
-      be resized and hidden (⌘\\).
-- [x] **Importer.** Front matter moves into `meta.json` before a page
-      reaches the editor (on open, for pages written by other tools and
-      agents). "Import…" under the page tree brings in Markdown files or a
-      folder (an Obsidian vault, a Notion export): folders become pages, a
-      `# Heading` on the first line becomes the title, links between the
-      files (including `[[wikilinks]]`) point at the new pages, and linked
-      images and files are copied into each page's `assets/`
-      (`docsync::import`). Showing those images in the editor is its own
-      item ("Images in the editor" below).
-- [x] **App shell** (`apps/desktop`). Tauri 2 + React, calling `docsync`
-      directly from the Rust side. Opens, creates or joins a workspace and sets
-      the remote this device syncs with.
-- [x] **Pages.** A page tree, a page view with the editor, and conflict blocks
-      shown above the page with "keep this version" (now in the page itself:
-      see "Conflict markers in the editor" below).
-- [x] **Databases.** Typed columns (text, number, select, checkbox, date,
-      URL) that merge column by column (`docsync::database`), a table view
-      (`apps/desktop/src/TableView.tsx`, also in the developer panel's
-      Databases tab), database pages (next item), and rows as pages (the
-      item after). What's left is in the items below.
-- [x] **Database pages.** "New database" in the sidebar makes a page that
-      shows a database, like a full-page database in Notion. In a workspace
-      without databases it gets a new one at once; otherwise the page asks
-      for a new one or an existing one. The page has views as tabs, each a
-      **table** (`TableView`) or a **board** (`BoardView`: a lane per choice
-      of a select or checkbox column, a card per row; drag a card to
-      another lane or another place in its lane, click it to edit every
-      field). Views, with their sort
-      and grouping, are kept in the page's `meta.json`
-      (`docsync::database_page`), so they sync and everyone sees the same;
-      which tab is open is per device. Decided: the sort belongs to the
-      view, for everyone, as in Notion. A page whose database was deleted
-      elsewhere says so and offers to show a new or existing one. Deleting
-      a database page deletes its database too, unless another page shows
-      it. Still to come: more view types (list, calendar). Card order is
-      its own item below; filters and more column types are under "Editor
-      and databases" in "Alongside".
-- [x] **Rows as pages, and properties on every page.** Every row of a
-      database is a page, as in Notion: open it from the table (the button
-      by its row number) or by clicking its card on a board. Its title is
-      the title column, its other columns show as properties under the
-      title, and it has text like any page (`rows/<row>.md` next to its row
-      file). Any page can have typed properties too ("Add a property" under
-      the title; `property_schema` in its `meta.json`). On a row, a property
-      is the database's column, so adding or deleting one does it for every
-      row (deleting asks first). Rows don't show in the sidebar; they're
-      found by search and sit under their database page in the breadcrumb.
-      Rows are now pages like any other (next item), with a fixed title
-      column (the item after); images follow below.
-- [x] **Rows are pages like any other.** A row is stored as a page,
-      `pages/<row>/` with `meta.json`, `page.md` and `assets/`, whose `row`
-      field names its database; its cells are its properties. So text,
-      attachments, links, search and (later) history and agent tools work
-      the same for rows as for pages. A database and its rows are restored
-      together when the database is deleted on one device while a row is
-      edited or added on another. Workspace format 2: workspaces are moved
-      over when opened or synced ([sync-design.md](sync-design.md#on-disk-format)).
-- [x] **A fixed title.** Every database has one title column, called
-      "Name" when it's made, that can be renamed and moved but not deleted
-      or retyped, as in Notion. It's the row page's `name`, like any
-      page's, not a cell: meta.json's `title` field is now `name` for
-      every page. Existing databases got their first text column
-      promoted, or a new "Name" column first (workspace format 3).
-- [x] **Images in the editor.** Images in a page's text are shown, and
-      pasting or dropping image files saves them in the page's `assets/`
-      (`-2`, `-3`, … when a name is taken) and adds each in its own
-      paragraph as `![](assets/<file>)`; while dragging files over the
-      page, the block drop line shows where they'll go. An image on its own
-      line moves like a block by dragging the image itself. For dropping
-      next to lists to be clean, lists now work as in Notion: each item is
-      a block of its own with no list around it, and how far right the
-      pointer is picks how deep a drop is nested
-      (`packages/editor/src/lists.ts`). The window
-      loads them through a `page-asset:` protocol that only serves files
-      under `pages/` (`apps/desktop/src-tauri/src/page_assets.rs`,
-      `packages/editor/src/images.ts`). Rows are pages, so this covers
-      them too. Not yet: resizing, captions, an "Image" slash command, and
-      removing files no page links to any more.
-- [x] **Card order, as in Notion.** On a board without a sort, drag cards
-      up and down within a lane as well as between lanes: a line shows
-      where the card will land, the board and the page scroll when the
-      pointer nears an edge, and Esc puts the card back. The order is the
-      view's, kept as a position per view in each row's `row` field
-      (`positions`, by view id), so moving a card changes one value in one
-      file, and two devices moving different cards merge. A card nobody
-      dragged sits where its row is in the database, and a new one comes
-      last. In a sorted view a card dropped in another lane goes where the
-      sort puts it, and dragging within a lane asks whether to remove the
-      sort (`apps/desktop/src/boards.ts`).
-- [x] **Drag pages in the sidebar.** (#61) Drag a page in the left panel
-      to move it: onto another page to put it inside, between two pages to
-      put it there, or below the tree to move it out to the top level. A
-      line or a highlight shows where it will land, the tree scrolls near
-      its edges, and Esc puts it back; a page can't go inside itself. The
-      order is a `position` in each page's `meta.json`, as for columns and
-      cards, so a move usually changes one file (a level nobody arranged
-      yet is numbered once). Pages nobody dragged come after, by name, and
-      a page dropped onto another goes there (`apps/desktop/src/PageTree.tsx`,
-      `pageMoves.ts`, `tree::move_page`).
-- [x] **Callouts.** (#65) A framed block with an icon and a colour, as in
-      Notion, written as a blockquote alert so GitHub and Obsidian show it
-      too:
-      ```markdown
-      > [!NOTE]
-      > Footage for this episode lives on the external drive.
-      ```
-      The five GitHub types (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`,
-      `CAUTION`) each have a fixed icon and colour, picked from a menu on
-      the icon; any other type (`> [!💡]`) is shown with that emoji and
-      kept as written. "Callout" is in the slash menu and "Turn into"
-      (`packages/editor/src/callouts.ts`). The importer turns Notion's
-      exported callouts (`<aside>` blocks, icon first) into callouts
-      (`docsync::import::callouts`; checked against the documented format,
-      not yet a real export). Not yet: Obsidian's titles after the marker
-      (`> [!faq] Title` stays a quote, #66), and choosing an emoji, which
-      waits for the emoji picker.
-- [x] **Toggles.** Toggle lists and toggle heading 1–3, as in Notion: a
-      line of text or a heading with an arrow, and blocks folded under it,
-      from the slash menu or "Turn into"; ⌘Enter opens and closes one.
-      Written as `<details>` so it folds on GitHub too:
-      ```markdown
-      <details>
-      <summary><h2>Agent steps</h2></summary>
-
-      Read 14 emails, drafted 3 replies.
-
-      </details>
-      ```
-      A toggle list's summary is just its text. The blank lines keep the
-      content Markdown. Being open is per device and isn't saved in the
-      page: a page opens with the toggles open that were open when it was
-      last left on this device, the others closed (#56). `>` stays the quote
-      shortcut, as in Markdown (Notion uses it for toggles).
-- [x] **Conflict markers in the editor.** A place two devices edited at once
-      shows as one framed block: a bar over each version says who wrote it
-      ("You" for the reader, otherwise the person's name) and on which
-      device, with "Keep this version" on each and "Keep both" on the block.
-      "You" is matched by id, never by name: a person id of our own,
-      recorded in each commit, which links a person's devices: by their
-      account when signed in (in any workspace), otherwise by their Git
-      email in a Git repository; signed out in a cloud folder, each device
-      is its own person. The device has the app install's id. "Your name" is in Settings
-      › Account, filled in from GitHub or Git.
-      Keeping is an ordinary edit, so undo brings the block back. Every
-      commit now records the device as well as the person, which is where
-      the labels come from, and the device's name can be changed in
-      Settings ([sync-design.md](sync-design.md#conflict-rules)). A line
-      above the page says how many such places there are and jumps to the
-      first. A conflict the editor can't draw as a block (inside a code
-      block) is still listed above the page, as before.
-- [x] **Bundled Git.** The app ships with Git for macOS, Windows and Linux
-      (GitHub Desktop's portable builds, fetched and checked at build time
-      by `apps/desktop/scripts/fetch-git.mjs`), and uses an installed Git
-      only when a build has none.
+- [x] **Editor round-trip test**, which chose Milkdown (#5), and the
+      **editor package** (#6).
+- [x] **Editor:** code blocks (#8), blocks with handles and a block menu
+      (#11), tables (#25, #28), images (#51), callouts (#67, #68), toggles
+      (#54, #58).
+- [x] **Links and search** (#10), and the **importer** (#27).
+- [x] **App shell**, **pages** and conflict blocks (#7), shown in the editor
+      by person and device (#33).
+- [x] **Databases** with table and board views, rows as pages, page
+      properties (#31, #32, #44), a fixed "Name" column (#46) and card
+      order (#48).
+- [x] **Drag pages in the sidebar** (#62).
+- [x] **Bundled Git** (#29).
 
 ## 4. Release for daily use, and an AI chat
 
@@ -297,47 +54,12 @@ The smallest thing that tests the core claim of
 asks an AI about their pages and has it do real work in them. One person,
 one space, Claude Code on this computer, no server.
 
-The workspace is plain files in git, so the way to bring in AI is to be the
-place the agents people already use (Claude Code, Codex) can work in, rather
-than shipping our own agent.
+### Release for one person — done
 
-### Release for one person
-
-Done first, so an installed version can hold real work while development
-goes on. It protects that work from development builds.
-
-- [x] **Separate development and release builds.** The release uses the
-      identifier `dev.sawmill.app` (renamed 2026-11-27 with the product).
-      It sets the data folder and the keychain service, so changing it
-      means joining workspaces and signing in again.
-      Development builds get their own identifier (`dev.sawmill.app.dev`),
-      name and icon, so they never open or change the workspaces of the
-      installed app.
-- [x] **Workspace format version.** A format version in `workspace.json`.
-      An app that finds a newer version than it knows says "Update Sawmill
-      to open this workspace" instead of reading or syncing it, and every
-      format change comes with a migration. Needed because the installed
-      app and development builds sync the same workspaces.
-- [x] **Releases.** Pushing a tag (`v0.2.0`) makes GitHub Actions build the
-      app and publish it as a GitHub Release (`release.yml`), for Apple
-      Silicon Macs for now. The repository becomes public for this, so the
-      installed app can read the releases
-      ([apps/desktop/README.md](../apps/desktop/README.md#releases)).
-- [x] **Automatic updates.** Tauri's updater plugin, reading GitHub
-      Releases, with its own signing key. macOS code signing and
-      notarization wait for the internal release in step 7 (there is no
-      Apple Developer account yet, as of 2026-11-26).
-- [x] **A stable signature without Apple.** Until then, macOS builds are
-      signed with a self-made code-signing certificate, kept as a CI
-      secret. macOS ties keychain access to the app's signature, and the
-      throwaway signature an unsigned build gets changes with every build,
-      so without this each update would ask again for the GitHub tokens in
-      the keychain. The first install needs "Open Anyway" in System
-      Settings › Privacy & Security once; updates installed by the app
-      don't.
-- [x] **Logs.** A log file, shown from Settings › About, so problems found
-      in daily use can be traced. Still to come with the Claude Code
-      adapter: the full output of each agent run, kept in `.docsync/`.
+- [x] **Separate development and release builds**, a **workspace format
+      version**, **releases** with **automatic updates**, a **stable
+      signature without Apple**, and **logs** (#35, #37, #38;
+      [apps/desktop/README.md](../apps/desktop/README.md#releases)).
 
 ### AI chat and writing commands
 
@@ -355,6 +77,7 @@ check. Drafts with review and apply come in step 5.
 - [ ] **Harness adapter: Claude Code.** Over stdio in the Rust backend,
       streaming messages, tool calls and permission requests
       ([agents-design.md](agents-design.md#harnesses-claude-code-and-codex)).
+      The full output of each run is kept in `.docsync/`, next to the log.
 - [ ] **Chat window.** A panel beside the page to talk with the AI about
       the workspace: ask about what's in it, or have it create a page, a
       database or rows, or change a page. The page that's open is passed
@@ -631,8 +354,9 @@ Not on the path above. Picked up when something needs them or there is room.
 
 ### Editor and databases
 
-Moved out of step 3 on 2026-11-28 so the agents can start sooner. Picked up
-after the agents (steps 4 and 5), roughly in this order.
+Moved out of step 3 on 2026-11-28 so the agents can start sooner
+([decisions.md](decisions.md#2026-11-28-agents-before-more-editor-polish)).
+Picked up after the agents (steps 4 and 5), roughly in this order.
 
 - [ ] **Side peek.** Nice to have: open a row beside the table or board
       instead of in full.
@@ -666,6 +390,9 @@ after the agents (steps 4 and 5), roughly in this order.
       Favorites section at the top of the sidebar. Favorites are a
       person's, not the workspace's: kept in this device's settings until
       People arrive in step 7, then with the person.
+- [ ] **More view types.** List and calendar, next to table and board.
+- [ ] **Images, the rest.** Resizing, captions, an "Image" slash command,
+      and removing files in `assets/` that no page links to any more.
 - [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
       Notion and Slack, and inserts the emoji itself, so the Markdown stays
       plain. The same picker serves page icons and callout icons.
@@ -714,6 +441,8 @@ Ideas we want, in roughly this order, once the steps above are done.
 - **AI-built blocks.** Now part of agents: an agent's optional `ui/`, which
   runs in a sandboxed iframe and reaches data only through a narrow API
   ([agents-design.md](agents-design.md)).
+- **GitLab sign-in.** The same as GitHub's (`read_user`), for workspaces
+  kept on GitLab.
 - **Signed commits.** Signing with each person's key, so names in the
   history can be verified.
 - **Sharing cloud folders from the app.** The Share button for a cloud

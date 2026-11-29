@@ -1,0 +1,76 @@
+# Decisions
+
+Decisions that shaped the [roadmap](roadmap.md) or the product, newest
+first, with the reason for each. Decisions about how something works go in
+the design notes ([sync-design.md](sync-design.md),
+[product-design.md](product-design.md), [agents-design.md](agents-design.md),
+[markdown.md](markdown.md)); this file is for the order of the work and the
+choices behind it.
+
+Add an entry when the plan changes: what was decided, why, and what moved.
+
+## 2026-11-29: What a shared knowledge base needs
+
+Added what a company needs from a shared knowledge base that wasn't on the
+roadmap yet: a test at company size and answers with sources (step 6),
+protected pages (step 7), and embeds and admin basics under "Later".
+
+The same day the roadmap was split: the plan stays in
+[roadmap.md](roadmap.md), these decisions moved here, and the finished items
+shrank to one line each, since the details are in their PRs and the design
+notes.
+
+## 2026-11-28: Agents before more editor polish
+
+Moved the remaining editor and database polish (side peek, Trash, page
+history, filters, more column types, page icons, favorites) out of step 3,
+to "Editor and databases" under "Alongside", to pick up after the agents.
+Step 3 finished with what was left, and then the agents start.
+
+Step 4 became a simple AI integration: a chat window that reads and changes
+the workspace, and writing commands on selected text. Drafts, review and
+apply, undoing a draft and the sync changes agents need moved to step 5.
+
+## 2026-11-27: Renamed to Sawmill
+
+The product was renamed from Pagemesh to Sawmill (#41), including the
+release identifier, `dev.sawmill.app`.
+
+## 2026-11-26: Daily use as soon as possible
+
+Start using the app for real work right away: an installed version for daily
+use, with agents handling email and the video pipeline, while the rest is
+built. Step 4 therefore starts with a release for one person, and step 5
+starts with the parts of agents that those two jobs need (marked **First**).
+
+The repository became public so the installed app can read GitHub Releases.
+Without an Apple Developer account, macOS builds are signed with a self-made
+certificate, so updates keep their keychain access; proper signing and
+notarization wait for the internal release in step 7.
+
+## 2026-11-25: From notes to the place a team works
+
+The direction widened, from a note-taking app to the place a company's team
+works, with agents doing much of the work
+([product-design.md](product-design.md)). Steps 4 to 10 follow from that:
+
+- Steps 4 to 7 need no server. The first server, a small relay, comes with
+  chat in step 8.
+- The app is for our own team until step 10.
+- Bring AI in by being the place the agents people already use (Claude
+  Code, Codex) can work in, rather than shipping our own agent.
+
+## Earlier: the unknowns that could have changed the design
+
+- **Sync first.** Sync was the riskiest part, so it came first and has a
+  tested foundation ([sync-design.md](sync-design.md)).
+- **Windows** behaviour is covered by CI (nightly).
+- **Milkdown as the editor.** Tiptap, BlockNote and Milkdown were compared
+  on 12 example pages ([spikes/editor-roundtrip](../spikes/editor-roundtrip)).
+  Milkdown, with remark set to `-` bullets and unpadded tables, keeps raw
+  HTML and footnotes, and after a page's first save a one-word edit changes
+  one line. Crepe, Milkdown's ready-made editor, was ruled out because it
+  brings in Vue; the menus are our own, in React.
+- **A database view's sort is for everyone**, as in Notion: it is kept in
+  the view, in the page's `meta.json`, and syncs. Which tab is open is per
+  device.
