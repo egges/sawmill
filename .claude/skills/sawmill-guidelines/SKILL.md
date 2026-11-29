@@ -227,6 +227,9 @@ Follow these whenever you work in this repo.
   `server.fs.strict: false`. The first load reloads once while Vite
   optimizes dependencies: load again if `evaluate` says the context was
   destroyed.
+- The window's columns (`.layout`) slide for 220 ms when a panel's width
+  changes: in a browser check, wait for that before measuring a panel, or
+  it reads the old width.
 - The editor's menu rules (`.page-menu`, `.page-menu button`) come late in
   style.css, so a rule for one menu with the same specificity placed above
   them loses: give it more (`.page-menu.page-ai-menu`) or put it after.

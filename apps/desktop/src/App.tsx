@@ -31,11 +31,14 @@ import type { SearchAction } from "./search.ts";
 import { inCodeBlock, useShortcuts } from "./shortcuts.ts";
 import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
-import { useSidebarLayout } from "./sidebarLayout.ts";
+import { CHAT_WIDTH, useChatWidth, useSidebarLayout } from "./sidebarLayout.ts";
 import { notesSeen, unseenRelease } from "./releaseNotes.ts";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
+
+/** The least room the page keeps when the chat beside it is widened. */
+const PAGE_ROOM = 420;
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
@@ -109,6 +112,7 @@ function WorkspaceView({
   // the window, hidden when closed, so an answer in the making isn't lost.
   const chatShown = chatOpen.use() === "on";
   const chatBeside = chatLayout.use() === "sidebar";
+  const chatWidth = useChatWidth();
   const [chatUsed, setChatUsed] = useState(chatShown);
   useEffect(() => {
     if (chatShown) setChatUsed(true);
@@ -385,11 +389,16 @@ function WorkspaceView({
     toggleDevPanelSize: dev.enabled ? dev.toggleSize : undefined,
   });
 
+  // The chat beside the page gets the width asked for, as long as the page
+  // keeps room to read (but never less than the chat's minimum).
+  const sidebarWidth = sidebar.hidden ? 0 : sidebar.width;
+  const chatColumn = `clamp(${CHAT_WIDTH.min}px, calc(100vw - ${sidebarWidth + PAGE_ROOM}px), ${chatWidth.width}px)`;
+
   return (
     <div
       inert={covered}
       className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "")}
-      style={{ gridTemplateColumns: `${sidebar.hidden ? 0 : sidebar.width}px 1fr${chatShown && chatBeside ? " var(--chat-width)" : ""}` }}
+      style={{ gridTemplateColumns: `${sidebarWidth}px 1fr${chatShown && chatBeside ? ` ${chatColumn}` : ""}` }}
     >
       <Sidebar
         workspace={workspace}
@@ -474,6 +483,8 @@ function WorkspaceView({
           hidden={!chatShown}
           opened={chatOpened}
           layout={chatBeside ? "sidebar" : "overlay"}
+          width={chatWidth.width}
+          onResize={chatWidth.setWidth}
           onLayout={chatLayout.set}
           pages={pages}
           page={selected}

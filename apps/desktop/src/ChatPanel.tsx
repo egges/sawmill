@@ -23,7 +23,9 @@ import { type ChatSummary, type ChatTurn, type PageSummary, aiApi, chatApi, erro
 import { answerHtml, asked, changedPages, chatWhen, stepLabel, stepsLabel, withProgress } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import type { ChatLayout } from "./preferences.ts";
+import { Resizer } from "./Resizer.tsx";
 import { tip } from "./shortcuts.ts";
+import { CHAT_WIDTH } from "./sidebarLayout.ts";
 import { ChatTitleBar } from "./TitleBar.tsx";
 
 /** The round button in the window's bottom right corner that opens the chat. */
@@ -42,6 +44,9 @@ interface ChatPanelProps {
   opened: number;
   layout: ChatLayout;
   onLayout: (layout: ChatLayout) => void;
+  /** Its width when it's beside the page; a floating one keeps its own size. */
+  width: number;
+  onResize: (width: number) => void;
   pages: PageSummary[];
   /** The open page, which goes along with each question. */
   page: string | null;
@@ -306,6 +311,15 @@ export function ChatPanel(props: ChatPanelProps) {
           </button>
         )}
       </form>
+      {!floating && (
+        <Resizer
+          edge="left"
+          label="Resize the AI chat"
+          width={props.width}
+          limits={CHAT_WIDTH}
+          onResize={props.onResize}
+        />
+      )}
     </aside>
   );
 }
