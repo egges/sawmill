@@ -19,7 +19,8 @@ hand at [TMview](https://www.tmdn.org/tmview/).
 | `logo/sawmill-wordmark-light.svg`, `-dark.svg` | The word alone |
 | `logo/sawmill-app-icon.svg` | The mark on an Ink rounded square |
 | `logo/png/` | PNG copies with a transparent background, at twice the SVG size |
-| `spinner/` | The spinning saw: two blades, the CSS and a demo page |
+| `spinner/` | The spinning saw: the SVG, the CSS and a demo page |
+| `build.py` | Draws the mark and writes the SVGs above, the app's icon sources, the favicon and `logoShapes.ts` |
 | `tokens.css` | Every colour and both fonts as CSS variables |
 | `images/` | The pictures in this document |
 
@@ -31,19 +32,20 @@ background.
 
 A sawmill takes raw material in and sends finished work out, with machinery
 doing the heavy part. The logo is a circular saw blade, for the work getting
-done, with two sparkles beside it, for the agents doing it.
+done, with two sparkles at its hub, for the agents doing it.
 
 ## Logo
 
 ### The parts
 
-- **The mark** is an amber saw blade with fourteen teeth that all lean
-  clockwise, a ring, a hub and three curved slots, and two four-pointed
-  sparkles at its top right.
+- **The mark** is an amber saw blade with ten teeth that all lean
+  clockwise and a ring. Inside the ring, a large four-pointed sparkle sits at
+  the hub and a small one at its top right, so the mark is round and
+  centred, which suits an app icon.
 - **The wordmark** is "sawmill" in lower case, set in Fraunces SemiBold and
   converted to outlines, so the logo files do not need the font installed.
 - **The logo** is the two together. The middle of the lower-case letters
-  lines up with the hub of the blade.
+  lines up with the centre of the blade.
 
 ### Which one to use
 
@@ -58,13 +60,12 @@ The app icon is the only place the mark sits in a box.
 
 ### On light and dark backgrounds
 
-- **Light:** the blade is Amber; the ring, hub, slots, sparkles and wordmark
-  are Ink.
-- **Dark:** the blade is Amber; the ring, hub and slots are cut out, so the
-  background shows through; the sparkles and wordmark are Paper.
+- **Light:** the blade is Amber; the ring, sparkles and wordmark are Ink.
+- **Dark:** the blade is Amber; the ring and sparkles are cut out, so the
+  background shows through; the wordmark is Paper.
 
-The ring and slots are what make the blade read as a saw and not as a sun.
-Do not remove them from the logo.
+The ring is what makes the blade read as a saw and not as a sun. Do not
+remove it from the logo.
 
 ### Clear space and smallest sizes
 
@@ -72,9 +73,8 @@ Do not remove them from the logo.
 
 - Keep a quarter of the logo's height free on every side.
 - The full logo is at least 24px high and the mark at least 20px.
-- Below 20px, use the simple blade from `spinner/saw-spinner-small.svg`
-  without sparkles. It has ten teeth and thicker slots, because fourteen
-  teeth blur at that size.
+- Below 20px, use the spinner's drawing, `spinner/saw-spinner.svg`, standing
+  still. Its ring is twice as thick, so it does not fade away at that size.
 
 ### Do not
 
@@ -83,7 +83,7 @@ Do not remove them from the logo.
 - Set the word in another font, in capitals or with a capital S. In running
   text the name is written "Sawmill".
 - Stretch, tilt, outline or add a shadow to any part.
-- Move the sparkles, or use them without the blade.
+- Move the sparkles out of the ring, or use them without the blade.
 - Rotate the logo. Only the progress indicator turns.
 
 ## Colour
@@ -211,35 +211,39 @@ spinner and makes waiting look like work getting done.
 
 Open `spinner/demo.html` in a browser to see it move.
 
-- **Two blades.** Use `saw-spinner.svg` at 32px and larger, and
-  `saw-spinner-small.svg` below that.
-- **Direction and speed.** Clockwise, the way the teeth lean, at a steady
-  1.4 seconds per turn.
+- **One drawing.** `saw-spinner.svg` is the mark with a thicker ring, at
+  every size. As in the logo, the ring and sparkles are Ink on a light
+  background and cut out of the blade on a dark one (`spinner.css`).
+- **The whole mark turns.** Clockwise, the way the teeth lean, at a steady
+  3 seconds per turn: calm, like work going on in the background.
 - **Colour.** Amber by default. Inside a button or muted text the blade
-  takes the colour of the text.
-- **Sparkles are for agents.** When an agent is working, show the two
-  sparkles beside the blade; they stay in place and twinkle. Ordinary
-  loading and saving use the blade alone.
+  takes the colour of the text, with the ring and sparkles cut out.
 - **Less motion.** For people who have asked their system for reduced
-  motion, the blade turns once in 8 seconds and the sparkles are still.
+  motion, it turns once in 8 seconds.
 
-The three slots are what make the turning visible. A plain toothed circle
-looks almost still when it rotates, so do not simplify them away.
+The small sparkle is what makes the turning visible: it circles the big one,
+which spins in place at the hub. A plain toothed circle looks almost still
+when it rotates, so keep the small sparkle off the centre.
 
 ## In the app
 
 | What | Where |
 |---|---|
-| App icon | `assets/icon.svg`, a copy of `logo/sawmill-app-icon.svg`, rendered to `apps/desktop/src-tauri/icons` |
+| App icon | `assets/icon.svg`: `logo/sawmill-app-icon.svg` scaled into macOS's icon grid (an 824/1024 body with a clear margin, as the Dock expects), rendered to `apps/desktop/src-tauri/icons` |
 | Development build's icon | `assets/icon-dev.svg`: the same icon on Paper instead of Ink, rendered to `src-tauri/icons-dev`, so the two apps are easy to tell apart in the Dock |
-| Favicon | `apps/desktop/public/favicon.svg`: the light mark, with Paper sparkles when the system is dark |
+| Favicon | `apps/desktop/public/favicon.svg`: the light mark |
 | Empty-state drawing | `PagesArt` in `Graphics.tsx` |
 | Mark and logo | `Logo` and `Wordmark` in `apps/desktop/src/Graphics.tsx`, drawn from the shapes in `src/logoShapes.ts`. Both draw the light and the dark version and `app.css` shows the one for the theme |
-| Spinning saw | `SawSpinner` in `Graphics.tsx`: the small blade, turned by `app.css` |
+| Spinning saw | `SawSpinner` in `Graphics.tsx`: the spinner's drawing, turned by `app.css` |
 | Colours | The variables at the top of `apps/desktop/src/app.css` |
 | Fonts | Inter, which the app already ships. The wordmark is outlined, so Fraunces is not shipped |
 
-To render the icons again after changing an SVG, from `apps/desktop`:
+To change the mark, change the measures at the top of `build.py` and run
+`python3 brand/build.py` from the repository root. It writes every SVG that
+shows the mark and `logoShapes.ts`. Then render the PNGs again: the files in
+`logo/png` at twice their size with a transparent background, and the
+pictures in `images/` (the WebKit of `playwright-core` does both). To render
+the icons, from `apps/desktop`:
 
 ```sh
 npx tauri icon ../../assets/icon.svg -o /tmp/icons      # or icon-dev.svg
