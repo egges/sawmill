@@ -230,7 +230,7 @@ looks almost still when it rotates, so do not simplify them away.
 
 | What | Where |
 |---|---|
-| App icon | `assets/icon.svg`, a copy of `logo/sawmill-app-icon.svg`, rendered to `apps/desktop/src-tauri/icons` |
+| App icon | `assets/icon.svg`: `logo/sawmill-app-icon.svg` scaled into macOS's icon grid (an 824/1024 body with a clear margin, as the Dock expects), rendered to `apps/desktop/src-tauri/icons` |
 | Development build's icon | `assets/icon-dev.svg`: the same icon on Paper instead of Ink, rendered to `src-tauri/icons-dev`, so the two apps are easy to tell apart in the Dock |
 | Favicon | `apps/desktop/public/favicon.svg`: the light mark, with Paper sparkles when the system is dark |
 | Empty-state drawing | `PagesArt` in `Graphics.tsx` |
