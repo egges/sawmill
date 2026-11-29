@@ -70,10 +70,14 @@ check. Drafts with review and apply come in step 5.
 
 - [x] **MCP server** (#79). Still to do: changing a database's columns
       and a page's properties (#78).
-- [ ] **Harness adapter: Claude Code.** Over stdio in the Rust backend,
-      streaming messages, tool calls and permission requests
+- [x] **Connecting an AI** (#81): Claude, through Claude Code, in
+      Settings › AI ([apps/desktop/README.md](../apps/desktop/README.md#ai)).
+- [ ] **Harness adapter: Claude Code.** Over stdio in the Rust backend
       ([agents-design.md](agents-design.md#harnesses-claude-code-and-codex)).
-      The full output of each run is kept in `.docsync/`, next to the log.
+      Asking a question, with the answer streamed, works (#81). Still to
+      do, with the chat: continuing a conversation, each tool call with what
+      it read or changed, permission requests, and the full output of each
+      run kept in `.docsync/`, next to the log.
 - [ ] **Chat window.** A panel beside the page to talk with the AI about
       the workspace: ask about what's in it, or have it create a page, a
       database or rows, or change a page. The page that's open is passed
@@ -113,8 +117,9 @@ the video pipeline can be used daily; the rest follows.
       with the scopes the agent may use.
 - [ ] **Agent profile.** A page per agent that says in plain words what it
       may do, with its recent activity, and "Agents" in the sidebar.
-- [ ] **Harness adapter: Codex.** The second adapter, so the harness is a
-      setting on the agent.
+- [ ] **Harness adapter: Codex.** The second adapter, for ChatGPT, as one
+      more provider in Settings › AI, so the harness is a setting on the
+      agent.
 - [ ] **Drafts.** Each run works on a hidden branch in its own working
       copy, so nothing changes until it is applied, and applying merges with
       the rules a sync uses ([agents-design.md](agents-design.md#drafts)).
@@ -445,6 +450,10 @@ Ideas we want, in roughly this order, once the steps above are done.
 - **AI-built blocks.** Now part of agents: an agent's optional `ui/`, which
   runs in a sandboxed iframe and reaches data only through a narrow API
   ([agents-design.md](agents-design.md)).
+- **More AI providers.** Open-weight models that run on the device or on
+  a server of your own, and image generation models, each as one more
+  provider in Settings › AI
+  ([apps/desktop/README.md](../apps/desktop/README.md#ai)).
 - **GitLab sign-in.** The same as GitHub's (`read_user`), for workspaces
   kept on GitLab.
 - **Signed commits.** Signing with each person's key, so names in the

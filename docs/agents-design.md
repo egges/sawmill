@@ -177,7 +177,16 @@ and subscription, and shows the session in the thread it was started from.
   --output-format stream-json`, which the Agent SDK is built on, so no Node
   runtime is needed. Both stream messages, tool calls and permission
   requests, which the thread shows as a conversation with the steps folded
-  away. The exact protocols need checking against current versions.
+  away. Claude Code's was checked against version 2.1 and is in use for
+  single questions (`--print --output-format stream-json`, in
+  `apps/desktop/src-tauri/src/ai/claude_code.rs`); Codex's still needs
+  checking.
+- **An adapter is a provider** (since 2026-11-29): one entry in the list
+  that Settings › AI shows, which says whether it's on this computer and
+  signed in, and which the person connects before the app uses it
+  ([apps/desktop/README.md](../apps/desktop/README.md#ai)). The same list
+  will hold what isn't a harness: open-weight models and image generation
+  models. An agent's `harness` names a provider.
 - **The working directory is a draft of the agent's space** (below), with
   the agent's own folder in it. The harness writes skills, scripts and
   assets there. Access to pages and databases goes through the app's own

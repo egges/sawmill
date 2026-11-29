@@ -281,5 +281,45 @@ committed in the agent's name
 window shows it right away, like an edit from another device, and the app's
 next sync publishes it; the server itself never syncs.
 
+## AI
+
+Settings › AI connects the app to the AI you already have
+(`src/AiSettings.tsx`). Sawmill ships none of its own: it runs yours, from
+this device, with your own account. For now that is **Claude**, through
+[Claude Code](https://claude.com/claude-code).
+
+The card shows where it stands and the next step: "Get Claude" when Claude
+Code isn't on this computer, "Sign in" when it isn't signed in (Claude Code
+opens its own sign-in page in the browser), then "Connect". "Try it" asks
+Claude how many pages the workspace has, which shows the whole chain works.
+Connecting is per device, kept in the app's `settings.json`; "Disconnect"
+only stops Sawmill using it. The sign-in stays Claude Code's own: Sawmill
+never sees or stores it.
+
+A question (`ai_ask`) starts `claude --print` with the answer streamed back
+as JSON lines (`src-tauri/src/ai/claude_code.rs`). Claude reaches the
+workspace only through the [MCP server](#mcp-server) above: its own tools
+for files, the shell and the web are off, and so are your Claude Code
+settings, plugins and other MCP servers, so it answers the same way whatever
+you set up for coding. Nothing is asked for along the way, since those tools
+can't delete. The developer log records that a question was asked, the tools
+it used and how long it took, never the question or the answer.
+
+Claude Code is looked for on the `PATH` and where its installers put it
+(`~/.local/bin`, `~/.claude/local`, Homebrew, `/usr/local/bin`). One
+installed elsewhere, such as through npm under a Node version manager, isn't
+found when the app is started from the Finder.
+
+**Adding a provider** (Codex for ChatGPT, a local open-weight model, an
+image model): implement `Provider` in a file of its own in
+`src-tauri/src/ai/` and add it to `PROVIDERS` in `src-tauri/src/ai.rs`.
+A provider says what it is (`about`), whether it can work on this computer
+right now (`status`: missing, signed out, ready or broken), and answers
+(`ask`); Settings lists whatever is there, and `src/ai.ts` decides what each
+state offers. One that connects another way, with a key or an address,
+needs a new `Status` for "needs a key" and its field in the card; keys go in
+the keychain, as the GitHub sign-in does. One for something other than text
+gets a new `Use` and its own method beside `ask`.
+
 Not yet: the block handle, table
 controls, search, signing and updates. See the [roadmap](../../docs/roadmap.md).

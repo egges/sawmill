@@ -1,5 +1,5 @@
 // Typed wrappers for the Rust commands in src-tauri/src/commands.rs.
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export interface WorkspaceInfo {
@@ -495,6 +495,55 @@ export const devApi = {
   add: (level: LogLevel, source: string, message: string) => invoke<void>("dev_log_add", { level, source, message }),
   /** Show the log file, which every build writes, in Finder. */
   showLogFile: () => invoke<void>("show_log_file"),
+};
+
+/** Whether an AI provider can work on this computer right now. */
+export type AiStatus =
+  /** It isn't on this computer. */
+  | { state: "missing" }
+  /** It's here, but not signed in. */
+  | { state: "signedOut"; version: string }
+  /** `account` is whose account it uses; `plan` is "Claude Pro", when there is one. */
+  | { state: "ready"; version: string; account: string | null; plan: string | null }
+  /** It's here, but something is wrong with it. */
+  | { state: "broken"; problem: string };
+
+/** An AI the app can work with (src-tauri/src/ai.rs): Claude, for now. */
+export interface AiProvider {
+  id: string;
+  name: string;
+  /** One sentence: what it is and whose account it uses. */
+  description: string;
+  /** Where to get it when it isn't on this computer. */
+  getUrl: string;
+  status: AiStatus;
+  /** The person said the app may use it, on this device. */
+  connected: boolean;
+}
+
+/** What happens while the AI answers: the next piece of text, or a workspace tool it started using. */
+export type AiEvent = { type: "text"; text: string } | { type: "tool"; name: string };
+
+export const aiApi = {
+  providers: () => invoke<AiProvider[]>("ai_providers"),
+  /** Let the app use a provider that's ready. */
+  connect: (id: string) => invoke<AiProvider>("ai_connect", { id }),
+  /** Stop the app from using it. The provider's own sign-in stays. */
+  disconnect: (id: string) => invoke<AiProvider>("ai_disconnect", { id }),
+  /** Opens the provider's sign-in in the browser; resolves when that's done or cancelled. */
+  signIn: (id: string) => invoke<AiProvider>("ai_sign_in", { id }),
+  signInCancel: () => invoke<void>("ai_sign_in_cancel"),
+  /**
+   * Ask the connected AI about the open workspace. `onEvent` gets the answer
+   * as it's written; the whole answer (Markdown) comes back at the end.
+   */
+  ask: (prompt: string, onEvent: (event: AiEvent) => void) => {
+    const channel = new Channel<AiEvent>();
+    channel.onmessage = onEvent;
+    return invoke<{ text: string }>("ai_ask", { prompt, onEvent: channel }).then((answer) => answer.text);
+  },
+  /** Stop the answer being written. */
+  stop: () => invoke<void>("ai_stop"),
 };
 
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */

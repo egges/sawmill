@@ -9,6 +9,16 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-11-29: AI providers, starting with Claude
+
+The AI the app works with is connected in Settings, one provider at a time.
+Claude came first, through Claude Code, as planned. Others are to follow:
+ChatGPT, open-weight models and image generation models. So what was "one
+adapter per harness" became a list of providers, each of which says whether
+it can work on this computer and what it can be used for, and the first step
+of the harness adapter (step 4) was done as "Connecting an AI" (#80).
+"More AI providers" was added under "Later".
+
 ## 2026-11-29: What a shared knowledge base needs
 
 Added what a company needs from a shared knowledge base that wasn't on the

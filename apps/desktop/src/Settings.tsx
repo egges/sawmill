@@ -1,9 +1,10 @@
 // Settings (⌘, or the gear in the sidebar): how the app looks on this
-// device and what the device is called, the open workspace, the GitHub
-// account, and what this build is.
+// device and what the device is called, the open workspace, the AI it works
+// with (AiSettings.tsx), the GitHub account, and what this build is.
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
+import { CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { AiSettings } from "./AiSettings.tsx";
 import { type DevInfo, type WorkspaceInfo, api, devApi, errorText } from "./api.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { showInFolderLabel } from "./fileManager.ts";
@@ -20,7 +21,7 @@ import { Welcome } from "./Welcome.tsx";
 import { renameTo } from "./WorkspaceName.tsx";
 import { useZoom, zoom } from "./zoom.ts";
 
-export type SettingsSection = "preferences" | "workspace" | "account" | "about";
+export type SettingsSection = "preferences" | "workspace" | "ai" | "account" | "about";
 
 interface SettingsProps {
   /** The section to open on. */
@@ -52,6 +53,7 @@ export function Settings(props: SettingsProps) {
   const nav: { id: SettingsSection; label: string; icon: ReactNode }[] = [
     { id: "preferences", label: "Preferences", icon: <SlidersHorizontal size={16} /> },
     { id: "workspace", label: "Workspace", icon: <WorkspaceAvatar name={props.workspace.name} size={16} /> },
+    { id: "ai", label: "AI", icon: <Sparkles size={16} /> },
     { id: "account", label: "Account", icon: <CircleUser size={16} /> },
     { id: "about", label: "About", icon: <Info size={16} /> },
   ];
@@ -88,6 +90,7 @@ export function Settings(props: SettingsProps) {
           </button>
           {section === "preferences" && <Preferences {...props} />}
           {section === "workspace" && <WorkspaceSettings {...props} setCovered={setCovered} />}
+          {section === "ai" && <AiSettings />}
           {section === "account" && <Account {...props} setCovered={setCovered} />}
           {section === "about" && <About onShowShortcuts={props.onShowShortcuts} />}
         </div>

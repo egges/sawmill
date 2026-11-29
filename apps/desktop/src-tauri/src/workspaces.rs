@@ -34,6 +34,10 @@ pub struct AppSettings {
     /// linked (see `person.rs`). Made on first start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub person_id: Option<String>,
+    /// The AI providers the user connected on this device, by id, the one
+    /// to prefer first (see `ai.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ai: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

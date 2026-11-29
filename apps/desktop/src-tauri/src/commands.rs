@@ -109,7 +109,7 @@ fn settings_path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
 }
 
-fn load_settings(app: &AppHandle) -> AppSettings {
+pub(crate) fn load_settings(app: &AppHandle) -> AppSettings {
     let _guard = SETTINGS.lock().unwrap();
     settings_path(app)
         .map(|p| AppSettings::load(&p))
@@ -117,7 +117,7 @@ fn load_settings(app: &AppHandle) -> AppSettings {
 }
 
 /// Change the settings and save them.
-fn update_settings(app: &AppHandle, change: impl FnOnce(&mut AppSettings)) {
+pub(crate) fn update_settings(app: &AppHandle, change: impl FnOnce(&mut AppSettings)) {
     let _guard = SETTINGS.lock().unwrap();
     let Some(path) = settings_path(app) else { return };
     let mut settings = AppSettings::load(&path);
