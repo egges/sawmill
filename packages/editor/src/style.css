@@ -950,7 +950,14 @@
   border-radius: 4px;
   outline: none;
 }
+/* A code block's own background would hide the tint: tint that instead. */
+.page-editor .ProseMirror .page-code-block.ProseMirror-selectednode pre {
+  background: color-mix(in srgb, var(--page-accent) 14%, var(--page-code-bg));
+}
 .page-editor .ProseMirror hr.ProseMirror-selectednode { background: none; border-top-color: var(--page-accent); }
+/* WebKit paints the gaps between blocks in the editor's own selection colour,
+   so a selected block would show a bar above it: hide that too. */
+.page-editor .ProseMirror-hideselection::selection,
 .page-editor .ProseMirror-hideselection *::selection { background: transparent; }
 .page-editor .ProseMirror-hideselection { caret-color: transparent; }
 

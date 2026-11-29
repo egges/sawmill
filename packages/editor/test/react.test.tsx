@@ -541,6 +541,100 @@ describe("block handle", () => {
     expect((selection as NodeSelection).node.type.name).toBe("image");
   });
 
+  /** Starts dragging the block holding `from` by its grip, over the block holding `over`. */
+  async function dragGrip(editor: PageEditor, from: string, over: string) {
+    const grip = (await hover(editor, from)).querySelector(".page-block-grip")!;
+    await act(() => pointer("pointerdown", grip, 0, 0));
+    pointAt(editor, over);
+    await act(() => pointer("pointermove", grip, 0, 40));
+    return grip;
+  }
+
+  test("after a drop the handle hides until the pointer moves, instead of staying on the block now in the old spot", async () => {
+    const editor = await mount("A.\n\nB.\n\nC.\n");
+    const grip = await dragGrip(editor, "A.", "C.");
+    expect(container.querySelector(".page-block-handle.active")).not.toBeNull();
+    await act(() => pointer("pointerup", grip, 0, 40));
+    expect(editor.save()).toBe("B.\n\nC.\n\nA.\n");
+    expect(container.querySelector(".page-block-handle")).toBeNull();
+    // The pointer moves on: the handle is back, for the block under it, and not pressed.
+    expect((await hover(editor, "A.")).classList.contains("active")).toBe(false);
+  });
+
+  test("after a drop the cursor is in the moved block, not the block selected", async () => {
+    const editor = await mount("A.\n\nB.\n\nC.\n");
+    const grip = await dragGrip(editor, "A.", "C.");
+    await act(() => pointer("pointerup", grip, 0, 40));
+    const { selection } = editor.view.state;
+    expect(selection).toBeInstanceOf(TextSelection);
+    expect(selection.empty && selection.$from.parent.textContent).toBe("A.");
+    expect(editor.view.dom.classList.contains("ProseMirror-hideselection")).toBe(false);
+    expect(editor.view.dom.querySelector(".ProseMirror-selectednode")).toBeNull();
+  });
+
+  for (const [how, cancel] of [
+    ["Escape", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))],
+    ["a cancelled pointer", () => window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1 }))],
+  ] as const) {
+    test(`${how} cancels a drag: nothing moves and nothing is left behind`, async () => {
+      const editor = await mount("A.\n\nB.\n\nC.\n");
+      const before = editor.view.state.selection;
+      const grip = await dragGrip(editor, "A.", "C.");
+      await act(cancel);
+      expect(container.querySelector(".page-block-ghost")).toBeNull();
+      expect(container.querySelector(".page-block-drop")).toBeNull();
+      expect(editor.view.dom.querySelector(".page-block-dragging")).toBeNull();
+      // Letting go afterwards drops nothing either.
+      await act(() => pointer("pointerup", grip, 0, 40));
+      expect(editor.save()).toBeNull();
+      expect(editor.view.state.selection.eq(before)).toBe(true);
+    });
+  }
+
+  test("over the block's own place there's no line, and letting go changes nothing", async () => {
+    const editor = await mount("A.\n\nB.\n\nC.\n");
+    const grip = await dragGrip(editor, "B.", "B.");
+    expect(container.querySelector(".page-block-drop")).toBeNull();
+    await act(() => pointer("pointerup", grip, 0, 40));
+    expect(editor.save()).toBeNull();
+  });
+
+  test("a block that changed during the drag (an agent's edit) isn't moved", async () => {
+    const editor = await mount("A.\n\nB.\n\nC.\n");
+    const grip = await dragGrip(editor, "A.", "C.");
+    await act(() => editor.view.dispatch(editor.view.state.tr.insertText("x", 1)));
+    await act(() => pointer("pointerup", grip, 0, 40));
+    expect(editor.save()).toBe("xA.\n\nB.\n\nC.\n");
+    expect(container.querySelector(".page-block-ghost")).toBeNull();
+  });
+
+  test("an image grabbed in its middle keeps its level unless moved sideways", async () => {
+    // jsdom has no layout: text inside an item starts 24px in, everything else at 0.
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return new DOMRect(this.closest("li") ? 24 : 0, 0, 0, 0);
+    };
+    try {
+      const dropOver = async (dx: number) => {
+        const editor = await mount("- one\n\nMiddle.\n\n![](a.png)\n");
+        const img = editor.view.dom.querySelector("img[src]")!;
+        await act(() => pointer("pointerdown", img, 300, 0));
+        pointAt(editor, "one");
+        await act(() => pointer("pointermove", document.body, 300 + dx, 40));
+        await act(() => pointer("pointerup", document.body, 300 + dx, 40));
+        const saved = editor.save();
+        container.remove();
+        return saved;
+      };
+      // Straight up, from 300px into the image: the top level, where it was.
+      expect(await dropOver(0)).toBe("- one\n\n![](a.png)\n\nMiddle.\n");
+      // Far enough right to go into the item's text and nest.
+      expect(await dropOver(24 + 40 + 1)).toBe("- one\n\n  ![](a.png)\n\nMiddle.\n");
+    } finally {
+      Element.prototype.getBoundingClientRect = rect;
+    }
+  });
+
   test("an image amid text isn't dragged as a block", async () => {
     const editor = await mount("Text ![](a.png) more.\n");
     const img = editor.view.dom.querySelector("img[src]")!;
