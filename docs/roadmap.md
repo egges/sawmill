@@ -28,6 +28,11 @@ reads and changes the workspace, and writing commands on selected text.
 Drafts, review and apply, undoing a draft and the sync changes agents need
 moved to step 5.
 
+On 2026-11-29 we added what a company needs from a shared knowledge base
+that wasn't on the roadmap yet: a test at company size and answers with
+sources (step 6), protected pages (step 7), and embeds and admin basics
+under "Later".
+
 ## 1. Harden what we have — done
 
 - [x] **Continuous integration.** Lint and tests on Linux for every PR and
@@ -421,9 +426,24 @@ the video pipeline can be used daily; the rest follows.
 
 ## 6. Search and links
 
+- [ ] **A workspace at company size.** Done first, before the search
+      index is designed. A generated workspace with about 5,000 pages,
+      three years of history and the images that build up in it, to
+      measure what a team will hit: joining (how long the first download
+      takes, and whether a clone without the full history is needed),
+      opening, the page tree, search, sync and the AI chat. What it finds
+      shapes the index below and any change to the workspace format.
 - [ ] **Local search.** A SQLite full-text index stored in `.docsync/`, which
       is never synced, to replace the plain scan ⌘K uses now. It covers
       every space on the device once there are several (step 7).
+- [ ] **Answers with sources.** "What's our policy on X?" answered from
+      the pages, with links to the pages the answer came from, across every
+      space the person can open. Running the AI over the whole workspace
+      for each question is too slow and costly once a workspace is large,
+      so the local index gains a search by meaning, next to the full-text
+      one in `.docsync/`. ⌘K, the AI chat and agents (through an MCP tool)
+      all use it. Which model makes the index, and whether it runs on the
+      device, is still to decide.
 - [ ] **Links between pages.** Typing `[[` opens a menu of pages, filtered as
       you type, and inserts a normal Markdown link to the page's id
       (`[Title](../<id>/page.md)`, the format `links.ts` already reads), so
@@ -512,6 +532,14 @@ trusted rather than verified, as in a shared folder.
       pages belong in the private space. Read-only members come from the
       sync target (read access on GitHub, a view-only folder share), and
       can't comment, since a comment is a write.
+- [ ] **Protected pages.** Everyone reads the HR handbook, but only HR
+      changes it. A page or section can have owners, and an edit by
+      anyone else becomes a suggestion for an owner to apply, the same as
+      an agent's draft in step 5 (so it needs drafts that reach another
+      person's device). Git hosts can't hide part of a repository, so this
+      limits who changes a page, not who sees it; what only some people may
+      see still belongs in its own space. The app enforces it, and a branch
+      rule on the host can back it up.
 - [ ] **Internal release.** Code signing and notarization for macOS, so
       teammates can install it. Releases and automatic updates already
       exist from step 4 (and Git ships with the app).
@@ -696,3 +724,13 @@ Ideas we want, in roughly this order, once the steps above are done.
 - **Docs in code repos.** Edit a code repo's `docs/` folder or README in the
   app, working on a branch and opening a pull request instead of syncing to
   `main`.
+- **Embeds.** Pasting a link to a video, design or document (YouTube,
+  Loom, Figma, Google Docs) shows it in the page. Stored as the plain link
+  on its own line, so the Markdown stays readable elsewhere.
+- **Admin basics.** For whoever runs a company's spaces:
+  - **Activity log export.** Who changed what and when, across a space,
+    read from the history and saved as a CSV file.
+  - **Backup.** The whole space, with its history, saved as one file (a
+    Git bundle), and a new workspace joined from that file to restore it.
+  - **Offboarding.** Removing a person from every space in one step, with
+    a reminder that the copy on their devices stays with them.
