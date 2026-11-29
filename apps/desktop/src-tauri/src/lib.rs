@@ -1,6 +1,7 @@
 //! The desktop app's Rust side: opens a workspace with docsync, decides
 //! when to commit and sync, and answers the window's commands.
 
+mod ai;
 mod cloud;
 mod commands;
 mod database_pages;
@@ -51,6 +52,7 @@ pub fn run() {
         .menu(menu::build)
         .on_menu_event(menu::handle)
         .manage(commands::AppState::default())
+        .manage(ai::AiState::default())
         .manage(updater::UpdateState::default())
         .setup(move |app| {
             if let Ok(dir) = app.path().app_log_dir()
@@ -184,6 +186,13 @@ pub fn run() {
             databases::set_cell,
             databases::set_row_positions,
             databases::delete_row,
+            ai::ai_providers,
+            ai::ai_connect,
+            ai::ai_disconnect,
+            ai::ai_sign_in,
+            ai::ai_sign_in_cancel,
+            ai::ai_ask,
+            ai::ai_stop,
             commands::dev_info,
             commands::dev_log_entries,
             commands::dev_log_clear,

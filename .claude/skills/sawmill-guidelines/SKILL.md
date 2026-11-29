@@ -109,6 +109,28 @@ Follow these whenever you work in this repo.
 - `mcp/tests.rs` drives the server with the messages a client sends
   (`Agent::ask`); add a tool's cases there.
 
+## Trying Claude Code from the app
+
+- `apps/desktop/src-tauri/src/ai/claude_code.rs` starts the user's own
+  `claude`. To see what it prints for a change in its options, run the same
+  command in a shell, with `--model haiku` added to spend little.
+- `CLAUDE_CONFIG_DIR=<scratch folder>` gives a signed-out Claude Code
+  without touching the real sign-in: `claude auth status` then says
+  `"loggedIn": false` (and exits 1), and a question answers "Not logged in".
+- `claude auth login` opens the browser. To watch it without that, put a
+  fake `open` first on its `PATH`.
+- A shell started by Claude Code (this one, usually) has `CLAUDECODE` and
+  `CLAUDE_CODE_*` set. The app removes them for the `claude` it starts
+  (`SESSION_VARIABLES`); do the same by hand with `env -u`.
+- In a cargo test `current_exe()` is the test program, not the app, so the
+  MCP server the app passes to Claude can't start there. The tests use a
+  stand-in `claude` script and check what it was started with.
+- To look at a part of the window that calls the Rust side (Settings › AI),
+  mount it alone as under "Testing the editor" with `mockIPC` from
+  `@tauri-apps/api/mocks`. A `Channel` argument arrives as the object: call
+  its `onmessage`. `setUpTheme` needs a real window: set
+  `document.documentElement.dataset.theme` instead.
+
 ## Testing the editor
 
 - `test/dragging.test.ts` drops every block at every offered place on

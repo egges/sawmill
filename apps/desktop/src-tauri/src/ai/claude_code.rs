@@ -1,0 +1,540 @@
+//! Claude, through the user's own Claude Code: the `claude` program on this
+//! computer, with their sign-in and their plan. The app starts it for each
+//! question and reads its answer from stdout as JSON lines, the way the
+//! Agent SDK does, so no Node runtime is needed.
+//!
+//! Claude reaches the workspace only through the app's own MCP server
+//! (`mcp.rs`): its built-in tools (files, shell, web) are off, and so are
+//! the user's own Claude Code settings, plugins and MCP servers, so an
+//! answer here doesn't depend on how they set Claude Code up for coding.
+//! Checked against Claude Code 2.1.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::process::{self, Finished};
+use super::{About, Answer, Event, INSTRUCTIONS, Provider, Request, Status, Stop, Use};
+
+pub struct ClaudeCode {
+    /// The program to use, instead of looking for it (tests).
+    program: Option<PathBuf>,
+}
+
+pub static CLAUDE: ClaudeCode = ClaudeCode { program: None };
+
+const NAME: &str = if cfg!(windows) { "claude.exe" } else { "claude" };
+
+/// What the app's MCP server is called in a session, and so the start of
+/// its tools' names: `mcp__sawmill__list_pages`.
+const SERVER: &str = "sawmill";
+
+const NOT_FOUND: &str = "Claude Code isn't on this computer any more.";
+const SIGNED_OUT: &str = "Claude Code isn't signed in any more. Sign in again in Settings › AI.";
+
+/// Where Claude Code may be. An app started from the Finder or the Start
+/// menu doesn't get the shell's `PATH`, so the usual places are listed too:
+/// Anthropic's installer, older installs, Homebrew and npm's defaults.
+fn places() -> Vec<PathBuf> {
+    let mut places = vec![PathBuf::from(NAME)];
+    if let Some(home) = dirs::home_dir() {
+        places.push(home.join(".local").join("bin").join(NAME));
+        places.push(home.join(".claude").join("local").join(NAME));
+    }
+    if cfg!(target_os = "macos") {
+        places.extend(["/opt/homebrew/bin/claude", "/usr/local/bin/claude"].map(PathBuf::from));
+    } else if !cfg!(windows) {
+        places.extend(["/usr/local/bin/claude", "/usr/bin/claude"].map(PathBuf::from));
+    }
+    places
+}
+
+/// Set by a Claude Code session for the programs it starts. In development
+/// the app is often started from one, and a Claude Code started by the app
+/// must not take itself for a part of that session.
+const SESSION_VARIABLES: &[&str] = &[
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_PID",
+    "CLAUDE_EFFORT",
+];
+
+fn command(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    for name in SESSION_VARIABLES {
+        command.env_remove(name);
+    }
+    command
+}
+
+struct Found {
+    program: PathBuf,
+    version: String,
+}
+
+/// What `claude auth status --json` says, as far as the app shows it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Auth {
+    logged_in: bool,
+    email: Option<String>,
+    /// "pro", "max", "team", ...; none for an API key.
+    subscription_type: Option<String>,
+}
+
+fn status_from(version: String, auth_status: &str) -> Status {
+    match serde_json::from_str::<Auth>(auth_status) {
+        Ok(auth) if auth.logged_in => Status::Ready {
+            version,
+            account: auth.email.filter(|email| !email.is_empty()),
+            plan: auth
+                .subscription_type
+                .as_deref()
+                .and_then(capitalized)
+                .map(|plan| format!("Claude {plan}")),
+        },
+        Ok(_) => Status::SignedOut { version },
+        Err(_) => Status::Broken {
+            problem: format!(
+                "Claude Code {version} doesn't say whether it's signed in. Update Claude Code, then check again."
+            ),
+        },
+    }
+}
+
+fn capitalized(word: &str) -> Option<String> {
+    let mut letters = word.chars();
+    let first = letters.next()?;
+    Some(first.to_uppercase().chain(letters).collect())
+}
+
+impl ClaudeCode {
+    fn find(&self) -> Option<Found> {
+        let places = match &self.program {
+            Some(program) => vec![program.clone()],
+            None => places(),
+        };
+        places.into_iter().find_map(|program| {
+            // "2.1.332 (Claude Code)"
+            let output = command(&program).arg("--version").output().ok()?;
+            let text = String::from_utf8_lossy(&output.stdout);
+            (output.status.success() && text.contains("Claude Code")).then(|| Found {
+                version: text.split_whitespace().next().unwrap_or_default().to_string(),
+                program,
+            })
+        })
+    }
+}
+
+impl Provider for ClaudeCode {
+    fn about(&self) -> About {
+        About {
+            id: "claude",
+            name: "Claude",
+            description: "Anthropic's Claude, through Claude Code on this computer, with your own Claude account.",
+            uses: &[Use::Text],
+            get_url: "https://claude.com/claude-code",
+        }
+    }
+
+    fn status(&self) -> Status {
+        let Some(found) = self.find() else {
+            return Status::Missing;
+        };
+        // Signed out, it says so and fails: the answer is in what it prints.
+        match command(&found.program)
+            .args(["auth", "status", "--json"])
+            .output()
+        {
+            Ok(output) => status_from(found.version, &String::from_utf8_lossy(&output.stdout)),
+            Err(e) => Status::Broken {
+                problem: format!("Couldn't start Claude Code: {e}"),
+            },
+        }
+    }
+
+    /// Claude Code opens the browser on its sign-in page and waits there
+    /// for it to come back.
+    fn sign_in(&self, stop: &Stop) -> Result<(), String> {
+        let found = self.find().ok_or(NOT_FOUND)?;
+        let mut command = command(&found.program);
+        command.args(["auth", "login"]);
+        let finished = process::run(command, None, stop, |_| {})?;
+        if finished.success || stop.asked() {
+            return Ok(());
+        }
+        Err(match last_line(&finished.stderr) {
+            Some(reason) => format!("Signing in to Claude didn't work: {reason}"),
+            None => "Signing in to Claude didn't work. Try again.".to_string(),
+        })
+    }
+
+    fn ask(&self, request: &Request, stop: &Stop, on_event: &mut dyn FnMut(Event)) -> Result<Answer, String> {
+        let found = self.find().ok_or(NOT_FOUND)?;
+        let server = std::env::current_exe().map_err(|e| e.to_string())?;
+        let servers = json!({ "mcpServers": { SERVER: {
+            "command": server,
+            "args": ["mcp", request.workspace],
+        } } });
+        let mut command = command(&found.program);
+        command.current_dir(request.workspace).args([
+            // The question comes on stdin; the answer leaves as JSON lines,
+            // with the text in pieces as it's written.
+            "--print",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--include-partial-messages",
+            // Only the workspace's tools, and those without asking.
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--mcp-config",
+            &servers.to_string(),
+            "--allowedTools",
+            &format!("mcp__{SERVER}"),
+            "--permission-mode",
+            "dontAsk",
+            // Nothing of the user's own Claude Code setup.
+            "--setting-sources",
+            "",
+            "--disable-slash-commands",
+            "--no-session-persistence",
+            "--system-prompt",
+            INSTRUCTIONS,
+        ]);
+        let mut stream = Stream::default();
+        let finished = process::run(command, Some(request.prompt), stop, |line| {
+            stream.line(line, on_event)
+        })?;
+        if stop.asked() {
+            return Err("Stopped.".to_string());
+        }
+        stream.finish(&finished)
+    }
+}
+
+fn last_line(text: &str) -> Option<&str> {
+    text.lines().map(str::trim).rfind(|line| !line.is_empty())
+}
+
+/// Claude Code's output for one question, read line by line.
+#[derive(Default)]
+struct Stream {
+    /// Some of the answer went out already.
+    wrote: bool,
+    signed_out: bool,
+    /// The last line: the whole answer, or why there is none.
+    result: Option<Result<String, String>>,
+}
+
+impl Stream {
+    fn line(&mut self, line: &str, on_event: &mut dyn FnMut(Event)) {
+        // Anything that isn't a message (a warning, say) is skipped.
+        let Ok(message) = serde_json::from_str::<Value>(line) else {
+            return;
+        };
+        match message["type"].as_str() {
+            Some("stream_event") => self.piece(&message["event"], on_event),
+            Some("assistant") if message["error"] == "authentication_failed" => self.signed_out = true,
+            Some("result") => {
+                let text = message["result"].as_str().unwrap_or_default().to_string();
+                self.result = Some(if message["is_error"] == true {
+                    Err(text)
+                } else {
+                    Ok(text)
+                });
+            }
+            _ => {}
+        }
+    }
+
+    /// A piece of a message while Claude writes it.
+    fn piece(&mut self, event: &Value, on_event: &mut dyn FnMut(Event)) {
+        match event["type"].as_str() {
+            // What it says before using a tool and what it says after are
+            // messages of their own: keep them apart as paragraphs.
+            Some("message_start") if self.wrote => on_event(Event::Text { text: "\n\n".into() }),
+            Some("content_block_start") if event["content_block"]["type"] == "tool_use" => {
+                let name = event["content_block"]["name"].as_str().unwrap_or_default();
+                let name = name.strip_prefix(&format!("mcp__{SERVER}__")).unwrap_or(name);
+                on_event(Event::Tool {
+                    name: name.to_string(),
+                });
+            }
+            Some("content_block_delta") if event["delta"]["type"] == "text_delta" => {
+                if let Some(text) = event["delta"]["text"].as_str().filter(|text| !text.is_empty()) {
+                    self.wrote = true;
+                    on_event(Event::Text {
+                        text: text.to_string(),
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn finish(self, finished: &Finished) -> Result<Answer, String> {
+        if self.signed_out {
+            return Err(SIGNED_OUT.to_string());
+        }
+        match self.result {
+            Some(Ok(text)) => Ok(Answer { text }),
+            Some(Err(problem)) if !problem.is_empty() => Err(problem),
+            _ => Err(match last_line(&finished.stderr) {
+                Some(reason) => format!("Claude Code stopped without an answer: {reason}"),
+                None => "Claude Code stopped without an answer.".to_string(),
+            }),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(lines: &[&str]) -> (Vec<Event>, Stream) {
+        let mut events = Vec::new();
+        let mut stream = Stream::default();
+        for line in lines {
+            stream.line(line, &mut |event| events.push(event));
+        }
+        (events, stream)
+    }
+
+    fn text(text: &str) -> Event {
+        Event::Text { text: text.into() }
+    }
+
+    const DONE: Finished = Finished {
+        success: true,
+        stderr: String::new(),
+    };
+
+    #[test]
+    fn a_signed_in_account_is_ready() {
+        let status = status_from(
+            "2.1.332".into(),
+            r#"{"loggedIn": true, "authMethod": "claude.ai", "email": "ada@example.com", "subscriptionType": "pro"}"#,
+        );
+        assert_eq!(
+            status,
+            Status::Ready {
+                version: "2.1.332".into(),
+                account: Some("ada@example.com".into()),
+                plan: Some("Claude Pro".into()),
+            }
+        );
+        // An API key has no plan and no name.
+        let status = status_from("2.1.332".into(), r#"{"loggedIn": true, "authMethod": "apiKey"}"#);
+        assert_eq!(
+            status,
+            Status::Ready {
+                version: "2.1.332".into(),
+                account: None,
+                plan: None,
+            }
+        );
+    }
+
+    #[test]
+    fn signed_out_or_too_old_to_say() {
+        assert_eq!(
+            status_from("2.1.332".into(), r#"{"loggedIn": false, "authMethod": "none"}"#),
+            Status::SignedOut {
+                version: "2.1.332".into()
+            }
+        );
+        let status = status_from("1.0.0".into(), "error: unknown command 'auth'");
+        assert!(matches!(status, Status::Broken { problem } if problem.contains("1.0.0")));
+    }
+
+    /// The lines Claude Code 2.1 printed for a question that took a tool,
+    /// shortened.
+    #[test]
+    fn an_answer_arrives_in_pieces_with_its_tools() {
+        let (events, stream) = read(&[
+            r#"{"type":"system","subtype":"init","tools":["mcp__sawmill__list_pages"],"mcp_servers":[{"name":"sawmill","status":"connected"}]}"#,
+            r#"{"type":"stream_event","event":{"type":"message_start","message":{"role":"assistant","content":[]}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me look."}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"mcp__sawmill__list_pages","input":{}}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__sawmill__list_pages","input":{}}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":[{"type":"text","text":"[]"}]}]}}"#,
+            r#"{"type":"stream_event","event":{"type":"message_start","message":{"role":"assistant","content":[]}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"It has "}}}"#,
+            r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"3 pages."}}}"#,
+            r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"#,
+            r#"{"type":"result","subtype":"success","is_error":false,"result":"It has 3 pages.","num_turns":2}"#,
+        ]);
+        assert_eq!(
+            events,
+            [
+                text("Let me look."),
+                Event::Tool {
+                    name: "list_pages".into()
+                },
+                text("\n\n"),
+                text("It has "),
+                text("3 pages."),
+            ]
+        );
+        assert_eq!(stream.finish(&DONE).unwrap().text, "It has 3 pages.");
+    }
+
+    #[test]
+    fn a_signed_out_claude_says_where_to_sign_in() {
+        let (events, stream) = read(&[
+            r#"{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Not logged in · Please run /login"}]},"error":"authentication_failed"}"#,
+            r#"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}"#,
+        ]);
+        assert!(events.is_empty());
+        assert_eq!(stream.finish(&DONE).unwrap_err(), SIGNED_OUT);
+    }
+
+    #[test]
+    fn a_failure_gives_claudes_own_reason() {
+        let (_, stream) = read(&[
+            r#"{"type":"result","subtype":"success","is_error":true,"result":"Usage limit reached"}"#,
+        ]);
+        assert_eq!(stream.finish(&DONE).unwrap_err(), "Usage limit reached");
+    }
+
+    #[test]
+    fn ending_without_a_result_gives_what_it_printed_last() {
+        let (_, stream) = read(&["Warning: something", "not json at all"]);
+        let ended = Finished {
+            success: false,
+            stderr: "first\nerror: unknown option '--tools'\n\n".into(),
+        };
+        assert_eq!(
+            stream.finish(&ended).unwrap_err(),
+            "Claude Code stopped without an answer: error: unknown option '--tools'"
+        );
+    }
+
+    /// A stand-in for `claude` that answers like the real one, to check
+    /// what the app starts it with.
+    #[cfg(unix)]
+    mod with_a_program {
+        use super::*;
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        const SCRIPT: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+case "$1 $2" in
+  "--version ") echo "9.9.9 (Claude Code)" ;;
+  "auth status") cat "$here/auth.json"; [ -f "$here/signed-in" ] ;;
+  "auth login") touch "$here/signed-in"; echo '{"loggedIn": true, "email": "ada@example.com", "subscriptionType": "max"}' > "$here/auth.json" ;;
+  *)
+    printf '%s\n' "$@" > "$here/arguments"
+    pwd > "$here/folder"
+    cat > "$here/question"
+    echo '{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello!"}}}'
+    echo '{"type":"result","subtype":"success","is_error":false,"result":"Hello!"}'
+    ;;
+esac
+"#;
+
+        struct Installed {
+            dir: tempfile::TempDir,
+            claude: ClaudeCode,
+        }
+
+        fn install() -> Installed {
+            let dir = tempfile::tempdir().unwrap();
+            let program = dir.path().join("claude");
+            fs::write(&program, SCRIPT).unwrap();
+            fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+            fs::write(dir.path().join("auth.json"), r#"{"loggedIn": false}"#).unwrap();
+            Installed {
+                claude: ClaudeCode {
+                    program: Some(program),
+                },
+                dir,
+            }
+        }
+
+        #[test]
+        fn missing_when_the_program_is_not_there() {
+            let claude = ClaudeCode {
+                program: Some("/no/such/claude".into()),
+            };
+            assert_eq!(claude.status(), Status::Missing);
+            assert_eq!(claude.sign_in(&Stop::default()).unwrap_err(), NOT_FOUND);
+        }
+
+        #[test]
+        fn signing_in_makes_it_ready() {
+            let installed = install();
+            assert_eq!(
+                installed.claude.status(),
+                Status::SignedOut {
+                    version: "9.9.9".into()
+                }
+            );
+            installed.claude.sign_in(&Stop::default()).unwrap();
+            assert_eq!(
+                installed.claude.status(),
+                Status::Ready {
+                    version: "9.9.9".into(),
+                    account: Some("ada@example.com".into()),
+                    plan: Some("Claude Max".into()),
+                }
+            );
+        }
+
+        #[test]
+        fn a_question_goes_in_with_only_the_workspaces_tools() {
+            let installed = install();
+            let workspace = tempfile::tempdir().unwrap();
+            let request = Request {
+                prompt: "How many pages are there?",
+                workspace: workspace.path(),
+            };
+            let mut events = Vec::new();
+            let answer = installed
+                .claude
+                .ask(&request, &Stop::default(), &mut |event| events.push(event))
+                .unwrap();
+            assert_eq!(answer.text, "Hello!");
+            assert_eq!(events, [text("Hello!")]);
+
+            let saved = |name: &str| fs::read_to_string(installed.dir.path().join(name)).unwrap();
+            assert_eq!(saved("question"), "How many pages are there?");
+            assert_eq!(
+                fs::canonicalize(saved("folder").trim()).unwrap(),
+                fs::canonicalize(workspace.path()).unwrap()
+            );
+
+            let arguments = saved("arguments");
+            let arguments: Vec<&str> = arguments.lines().collect();
+            let after = |flag: &str| arguments[arguments.iter().position(|a| *a == flag).unwrap() + 1];
+            // No built-in tools, and no servers but the app's own.
+            assert_eq!(after("--tools"), "");
+            assert!(arguments.contains(&"--strict-mcp-config"));
+            assert_eq!(after("--allowedTools"), "mcp__sawmill");
+            let servers: Value = serde_json::from_str(after("--mcp-config")).unwrap();
+            let server = &servers["mcpServers"]["sawmill"];
+            assert_eq!(
+                server["command"],
+                std::env::current_exe().unwrap().to_str().unwrap()
+            );
+            assert_eq!(server["args"], json!(["mcp", workspace.path()]));
+            assert_eq!(after("--system-prompt"), INSTRUCTIONS);
+        }
+    }
+}

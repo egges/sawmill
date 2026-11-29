@@ -3629,6 +3629,37 @@ body.dragging-page .tree-row .add-child {
   font-weight: 600;
 }
 
+/* Settings › AI: a card per provider, with the answer to "Try it" under it. */
+.ai-provider + .ai-provider {
+  margin-top: 12px;
+}
+
+.ai-provider .account-card {
+  align-items: flex-start;
+}
+
+.ai-status.good {
+  color: var(--green);
+}
+
+.ai-status.problem {
+  color: var(--error);
+}
+
+.ai-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.ai-trial {
+  margin-top: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  white-space: pre-wrap;
+}
+
 .about-head {
   margin-bottom: 16px;
 }
