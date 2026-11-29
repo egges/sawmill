@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Sawmill is broken.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please search the [open issues](https://github.com/egges/sawmill/issues) first: if it's already there, add what you know to that one.
+
+        This repository is public. Leave out anything private from your pages, emails or log.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What you did, one step per line, so someone else can make it happen too.
+      placeholder: |
+        1. Open a page
+        2. Type "- [ ] " at the start of a line
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Screenshots or a short screen recording help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sawmill version
+      description: Settings › About.
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.1"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The part of the log around the problem (Settings › About › Log file). It holds no page text, but check it for anything private before pasting.
+      render: text
