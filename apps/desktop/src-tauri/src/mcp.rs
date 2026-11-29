@@ -13,7 +13,9 @@
 //! every change takes the sync lock, is committed in the agent's name
 //! (`docsync::SyncEngine::edit`) and shows up in the window through the
 //! file watcher, like an edit from another device. It never syncs; the app
-//! does. The tools are in `tools.rs`.
+//! does. The tools are in `tools.rs`. One of them reaches the app itself:
+//! showing a page in its window, which goes by a note the app picks up
+//! (`show.rs`).
 
 mod tools;
 

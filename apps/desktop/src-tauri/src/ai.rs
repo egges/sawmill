@@ -16,11 +16,12 @@
 mod claude_code;
 mod process;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde::Serialize;
+use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
@@ -76,20 +77,47 @@ pub enum Status {
 }
 
 /// Something to ask a provider.
-pub struct Request<'a> {
-    pub prompt: &'a str,
+pub struct Request {
+    pub prompt: String,
     /// The workspace it works in, through the app's MCP server (`mcp.rs`).
-    pub workspace: &'a Path,
+    pub workspace: PathBuf,
+    pub conversation: Conversation,
+    /// A file to keep everything the provider says in, as it says it, for
+    /// whoever looks into a run that went wrong. It holds page text, so it
+    /// belongs on this device only.
+    pub record: Option<PathBuf>,
+}
+
+/// Whether the question stands alone or belongs to a conversation, which
+/// the provider keeps, under a name of its own.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Conversation {
+    /// One question, forgotten afterwards.
+    Once,
+    /// The first question of a conversation: [`Event::Conversation`] says
+    /// what the provider calls it.
+    New,
+    /// The next question of the conversation with this name. One the
+    /// provider no longer has starts again as a new one.
+    Continue(String),
 }
 
 /// What happens while a provider answers, as it happens.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// What the provider calls the conversation, to continue it later.
+    Conversation { id: String },
     /// The next piece of the answer.
     Text { text: String },
-    /// It started using one of the workspace's tools, such as `list_pages`.
-    Tool { name: String },
+    /// It called one of the workspace's tools, such as `list_pages`, with
+    /// `input`.
+    Tool { id: String, name: String, input: Value },
+    /// The tool call `id` gave `result`, or failed with it.
+    ToolDone {
+        id: String,
+        failed: bool,
+        result: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -103,8 +131,9 @@ pub struct Answer {
 pub const INSTRUCTIONS: &str = "You are the AI assistant in Sawmill, an app where a team keeps its \
     pages and databases. You're talking with someone who is using the app and who may not be \
     technical. Read and change the workspace only with the sawmill tools; what you change shows \
-    in the app right away. Answer briefly and in plain words, without mentioning tools, ids or \
-    file names. When you created or changed a page, say which one.";
+    in the app right away. Answer briefly and in plain words, as Markdown, without mentioning \
+    tools, ids or file names. When you name a page, make it a link the person can click: \
+    [Title](../<page id>/page.md). When you created or changed a page, say which one.";
 
 pub trait Provider: Send + Sync {
     fn about(&self) -> About;
@@ -141,7 +170,7 @@ fn provider(id: &str) -> CmdResult<&'static dyn Provider> {
 }
 
 /// The provider to use for `wanted`: the first one connected that can.
-fn connected(settings: &AppSettings, wanted: Use) -> Option<&'static dyn Provider> {
+pub(crate) fn connected(settings: &AppSettings, wanted: Use) -> Option<&'static dyn Provider> {
     settings
         .ai
         .iter()
@@ -178,7 +207,83 @@ fn state(provider: &dyn Provider, settings: &AppSettings) -> ProviderState {
 #[derive(Default)]
 pub struct AiState {
     signing_in: Mutex<Option<Arc<Stop>>>,
-    answering: Mutex<Option<Arc<Stop>>>,
+    answering: Arc<Mutex<Option<Arc<Stop>>>>,
+}
+
+impl AiState {
+    /// Take the app's one place for an answer in the making, until the
+    /// [`Answering`] is dropped.
+    pub(crate) fn begin(&self) -> CmdResult<Answering> {
+        let mut answering = self.answering.lock().unwrap();
+        if answering.is_some() {
+            return Err("The AI is still answering. Wait for it, or stop it first.".into());
+        }
+        let stop = Arc::new(Stop::default());
+        *answering = Some(stop.clone());
+        Ok(Answering {
+            place: self.answering.clone(),
+            stop,
+        })
+    }
+}
+
+/// An answer in the making.
+pub(crate) struct Answering {
+    place: Arc<Mutex<Option<Arc<Stop>>>>,
+    pub stop: Arc<Stop>,
+}
+
+impl Drop for Answering {
+    fn drop(&mut self) {
+        *self.place.lock().unwrap() = None;
+    }
+}
+
+/// How an answer ended.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Ended {
+    Answered(Answer),
+    /// The person stopped it.
+    Stopped,
+    Failed(String),
+}
+
+/// Ask `provider`, with the developer log saying how it went. The log
+/// never holds what was asked or answered.
+pub(crate) fn ask(
+    provider: &dyn Provider,
+    request: &Request,
+    stop: &Stop,
+    on_event: &mut dyn FnMut(Event),
+) -> Ended {
+    let name = provider.about().name;
+    devlog::info(
+        "ai",
+        format!("Asked {name} ({} characters)", request.prompt.chars().count()),
+    );
+    let started = Instant::now();
+    let result = provider.ask(request, stop, &mut |event| {
+        if let Event::Tool { name, .. } = &event {
+            devlog::debug("ai", format!("Tool: {name}"));
+        }
+        on_event(event);
+    });
+    let ms = started.elapsed().as_millis();
+    match result {
+        Ok(answer) => {
+            let length = answer.text.chars().count();
+            devlog::info("ai", format!("{name} answered ({length} characters, {ms} ms)"));
+            Ended::Answered(answer)
+        }
+        Err(_) if stop.asked() => {
+            devlog::info("ai", format!("{name} was stopped ({ms} ms)"));
+            Ended::Stopped
+        }
+        Err(e) => {
+            devlog::error("ai", format!("{name} couldn't answer ({ms} ms): {e}"));
+            Ended::Failed(e)
+        }
+    }
 }
 
 /// Every provider, with whether it can work on this computer right now.
@@ -260,69 +365,62 @@ pub async fn ai_sign_in_cancel(ai: State<'_, AiState>) -> CmdResult<()> {
     Ok(())
 }
 
-/// Ask the connected AI something about the open workspace. `on_event`
-/// gets the answer as it's written; the whole answer comes back at the end.
-/// One at a time.
+/// What Settings shows of an answer while it's written.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Progress {
+    Text {
+        text: String,
+    },
+    /// It's using one of the workspace's tools.
+    Tool {
+        name: String,
+    },
+}
+
+pub(crate) const NOT_CONNECTED: &str = "No AI is connected yet. Connect one in Settings › AI.";
+
+/// One question about the open workspace, outside the chat: "Try it" in
+/// Settings. `on_event` gets the answer as it's written; the whole answer
+/// comes back at the end.
 #[tauri::command]
 pub async fn ai_ask(
     app: AppHandle,
     state: State<'_, AppState>,
     ai: State<'_, AiState>,
     prompt: String,
-    on_event: Channel<Event>,
+    on_event: Channel<Progress>,
 ) -> CmdResult<Answer> {
-    let workspace: PathBuf = state.engine()?.0.root().to_path_buf();
-    let provider = connected(&commands::load_settings(&app), Use::Text)
-        .ok_or("No AI is connected yet. Connect one in Settings › AI.")?;
-    let name = provider.about().name;
-    let stop = Arc::new(Stop::default());
-    {
-        let mut answering = ai.answering.lock().unwrap();
-        if answering.is_some() {
-            return Err("The AI is still answering. Wait for it, or stop it first.".into());
-        }
-        *answering = Some(stop.clone());
-    }
-    // The log never holds what was asked or answered, only how it went.
-    devlog::info(
-        "ai",
-        format!("Asked {name} ({} characters)", prompt.chars().count()),
-    );
-    let started = Instant::now();
-    let stopper = stop.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let request = Request {
-            prompt: &prompt,
-            workspace: &workspace,
-        };
-        provider.ask(&request, &stop, &mut |event| {
-            if let Event::Tool { name } = &event {
-                devlog::debug("ai", format!("Tool: {name}"));
-            }
+    let workspace = state.engine()?.0.root().to_path_buf();
+    let provider = connected(&commands::load_settings(&app), Use::Text).ok_or(NOT_CONNECTED)?;
+    let answering = ai.begin()?;
+    let request = Request {
+        prompt,
+        workspace,
+        conversation: Conversation::Once,
+        record: None,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let ended = ask(provider, &request, &answering.stop, &mut |event| {
+            let progress = match event {
+                Event::Text { text } => Progress::Text { text },
+                Event::Tool { name, .. } => Progress::Tool { name },
+                _ => return,
+            };
             // The window may have gone; the answer still finishes.
-            let _ = on_event.send(event);
-        })
+            let _ = on_event.send(progress);
+        });
+        match ended {
+            Ended::Answered(answer) => Ok(answer),
+            Ended::Stopped => Err("Stopped.".to_string()),
+            Ended::Failed(problem) => Err(problem),
+        }
     })
     .await
-    .map_err(|e| e.to_string())
-    .and_then(|result| result);
-    *ai.answering.lock().unwrap() = None;
-    let ms = started.elapsed().as_millis();
-    match &result {
-        Ok(answer) => devlog::info(
-            "ai",
-            format!(
-                "{name} answered ({} characters, {ms} ms)",
-                answer.text.chars().count()
-            ),
-        ),
-        Err(_) if stopper.asked() => devlog::info("ai", format!("{name} was stopped ({ms} ms)")),
-        Err(e) => devlog::error("ai", format!("{name} couldn't answer ({ms} ms): {e}")),
-    }
-    result
+    .map_err(|e| e.to_string())?
 }
 
-/// Stop the answer being written, if there is one.
+/// Stop the answer being written, if there is one: in Settings or the chat.
 #[tauri::command]
 pub async fn ai_stop(ai: State<'_, AiState>) -> CmdResult<()> {
     if let Some(stop) = ai.answering.lock().unwrap().as_ref() {
@@ -378,7 +476,7 @@ mod tests {
             json!({"state": "ready", "version": "2.1", "account": "ada@example.com", "plan": null})
         );
         assert_eq!(
-            serde_json::to_value(Event::Tool {
+            serde_json::to_value(Progress::Tool {
                 name: "list_pages".into()
             })
             .unwrap(),

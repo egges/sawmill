@@ -542,8 +542,68 @@ export const aiApi = {
     channel.onmessage = onEvent;
     return invoke<{ text: string }>("ai_ask", { prompt, onEvent: channel }).then((answer) => answer.text);
   },
-  /** Stop the answer being written. */
+  /** Stop the answer being written, here or in the chat. */
   stop: () => invoke<void>("ai_stop"),
+};
+
+/** Something the AI did in the workspace for an answer (src-tauri/src/chat/steps.rs). */
+export interface ChatStep {
+  /** What it did, read before `what`: "Read", "Created", "Searched for". */
+  did: string;
+  /** What it did that to, as it was called then: a page's title, the words searched for. */
+  what?: string;
+  /** The page to open for it. */
+  page?: string;
+  /** It made or changed something. */
+  changed: boolean;
+  /** The tool refused: nothing was read or changed. */
+  failed: boolean;
+}
+
+/** A question in the chat and what came of it. */
+export interface ChatTurn {
+  question: string;
+  /** Milliseconds since the Unix epoch. */
+  asked: number;
+  /** Markdown; as far as it got, when it was stopped or failed. */
+  answer: string;
+  steps: ChatStep[];
+  /** Why there's no whole answer. */
+  problem?: string;
+  /** The person stopped it. */
+  stopped: boolean;
+}
+
+/** What happens while an answer is written: the next piece of text, or a step that's done. */
+export type ChatProgress = { type: "text"; text: string } | { type: "step"; step: ChatStep };
+
+/** A chat in the list of earlier ones. */
+export interface ChatSummary {
+  id: string;
+  /** What it's about: its first question, shortened. */
+  title: string;
+  /** When its last question was asked, in milliseconds since the Unix epoch. */
+  asked: number;
+}
+
+/** Chats with the AI about the open workspace, kept on this device (src-tauri/src/chat.rs). */
+export const chatApi = {
+  /** Every chat, the one asked in last first, and the connected AI's name (null: nobody to ask). */
+  list: () => invoke<{ chats: ChatSummary[]; ai: string | null }>("chat_list"),
+  read: (chat: string) => invoke<ChatTurn[]>("chat_read", { chat }),
+  /**
+   * Ask the next question of `chat`, or the first of a new chat (null);
+   * `page` is the one that's open. The turn comes back at the end with its
+   * chat, also when the answer failed or was stopped (`aiApi.stop`): it
+   * says so itself.
+   */
+  ask: (chat: string | null, question: string, page: string | null, onProgress: (progress: ChatProgress) => void) => {
+    const channel = new Channel<ChatProgress>();
+    channel.onmessage = onProgress;
+    return invoke<{ chat: string; turn: ChatTurn }>("chat_ask", { chat, question, page, onProgress: channel });
+  },
+  /** Forget a chat on this device. */
+  delete: (chat: string) => invoke<void>("chat_delete", { chat }),
 };
 
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */
@@ -562,6 +622,9 @@ export const events = {
   /** Where the workspace is kept changed: this device followed a move, or can't yet. */
   onWorkspaceInfo: (handler: (info: WorkspaceInfo) => void): Promise<UnlistenFn> =>
     listen<WorkspaceInfo>("workspace-info", (e) => handler(e.payload)),
+  /** An AI agent asked for a page to be shown (the MCP server's `show_page`). */
+  onShowPage: (handler: (id: string) => void): Promise<UnlistenFn> =>
+    listen<string>("show-page", (e) => handler(e.payload)),
   /** Signed out without asking, e.g. the sign-in was revoked on GitHub. */
   onAccountChanged: (handler: () => void): Promise<UnlistenFn> => listen("account-changed", () => handler()),
   /** The browser sign-in moved on to GitHub's install page. */

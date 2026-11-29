@@ -120,6 +120,7 @@ both. Universal macOS builds aren't supported yet. On Linux, install
 | ⌘⌥↑ / ⌘⌥↓ | Previous / next page |
 | ⌘⇧⌫ | Delete the open page |
 | ⌘S | Save and sync now |
+| ⌘L | Show or hide the AI chat |
 | ⌘J / ⌘⇧J | Developer panel / fill the window with it |
 
 The shortcuts live in `src/shortcuts.ts`, so tooltips and the overview stay
@@ -267,7 +268,7 @@ claude mcp add sawmill -- /Applications/Sawmill.app/Contents/MacOS/sawmill mcp
 of Sawmill Dev, so name the folder unless it's the one that app had open.)
 
 The tools: `list_pages`, `search`, `read_page`, `create_page`,
-`update_page`, `list_databases`, `create_database`, `add_rows`,
+`update_page`, `show_page`, `list_databases`, `create_database`, `add_rows`,
 `update_row`, `query_database` and `list_backlinks`
 (`src-tauri/src/mcp/tools.rs`). Columns go by name and values are checked
 against their column's type, as in the window. Nothing deletes yet: that
@@ -280,6 +281,14 @@ committed in the agent's name
 ([sync-design.md](../../docs/sync-design.md#edits-by-an-ai-agent)). The
 window shows it right away, like an edit from another device, and the app's
 next sync publishes it; the server itself never syncs.
+
+`show_page` is the one tool that reaches the app itself: "open the roadmap"
+takes the window to that page (a database row works too), after saving the
+one that was open. The server is another process, so it leaves a note,
+`.docsync/show.json`, which the app takes as soon as its folder watcher
+sees it (`src-tauri/src/show.rs`). A note nobody takes within three seconds
+means the app isn't open on that workspace: the agent is told, and nothing
+is shown later.
 
 ## AI
 
@@ -296,7 +305,7 @@ Connecting is per device, kept in the app's `settings.json`; "Disconnect"
 only stops Sawmill using it. The sign-in stays Claude Code's own: Sawmill
 never sees or stores it.
 
-A question (`ai_ask`) starts `claude --print` with the answer streamed back
+A question starts `claude --print` with the answer streamed back
 as JSON lines (`src-tauri/src/ai/claude_code.rs`). Claude reaches the
 workspace only through the [MCP server](#mcp-server) above: its own tools
 for files, the shell and the web are off, and so are your Claude Code
@@ -316,10 +325,49 @@ image model): implement `Provider` in a file of its own in
 A provider says what it is (`about`), whether it can work on this computer
 right now (`status`: missing, signed out, ready or broken), and answers
 (`ask`); Settings lists whatever is there, and `src/ai.ts` decides what each
-state offers. One that connects another way, with a key or an address,
+state offers. While it answers it reports the text as it's written, each
+call of a workspace tool with what it was given and what came back, and what
+it calls the conversation, which the next question hands back to continue
+it (`Event` and `Conversation`). The chat below is built on those alone, so
+it works with any provider. One that connects another way, with a key or an address,
 needs a new `Status` for "needs a key" and its field in the card; keys go in
 the keychain, as the GitHub sign-in does. One for something other than text
 gets a new `Use` and its own method beside `ask`.
+
+## AI chat
+
+The round button in the window's bottom right corner, or ⌘L, opens a chat
+with the connected AI (`src/ChatPanel.tsx`). Ask about what's in the
+workspace, or have a page, a database or rows made or changed. The page
+that's open goes along with each question, so "this page" works, and it's
+saved first, so the AI reads what's on screen.
+
+It shows in one of two ways, switched with the button in its top bar and
+remembered per device: a window floating over the page (Escape closes it),
+or a panel beside the page, as high as the window.
+
+The answer is written as it arrives, and the round button stops it. Names of
+pages in it are links, and asked to open a page, the AI takes the window
+there (`show_page`). Under it are the pages it made or changed, to open,
+and, folded away, what it did: "Read “Roadmap”", "Added 3 rows to “Tasks”".
+What it changes goes straight into the pages, through the MCP server and in
+its own name, and shows like an edit from another device. It can't delete
+anything.
+
+Chats are kept on this device, a file each in `.docsync/chats/`, and the
+last one is there again after a restart. The clock button lists the earlier
+ones, named after their first question: open one to read it or carry on
+with it, or delete it. The pencil button starts a new one. The provider
+keeps each conversation itself (Claude Code as a session, which a question
+resumes), so if that's gone the next question simply starts again.
+Everything the provider printed for a question is kept in
+`.docsync/ai-runs/`, the last 20 questions, for looking into an answer that
+went wrong. Both hold page text and never sync.
+
+The Rust side is `src-tauri/src/chat.rs`, with the wording of the steps in
+`chat/steps.rs`; the window's logic is in `src/chat.ts`. Answers are drawn
+with micromark, which the editor's tests use too: HTML in an answer shows as
+text.
 
 Not yet: the block handle, table
 controls, search, signing and updates. See the [roadmap](../../docs/roadmap.md).

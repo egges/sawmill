@@ -35,6 +35,22 @@ export function SidebarToggle({ hidden, onToggle }: { hidden: boolean; onToggle:
 }
 
 /**
+ * Over the AI chat: what it shows, and its buttons on the right. Beside the
+ * page it's part of the window's title bar; `floating` over the page it's
+ * only as high, and dragging it doesn't move the window.
+ */
+export function ChatTitleBar({ title, floating, children }: { title: string; floating: boolean; children?: ReactNode }) {
+  const content = (
+    <>
+      <span className="titlebar-name">{title}</span>
+      <div className="spacer" />
+      {children}
+    </>
+  );
+  return floating ? <div className="titlebar">{content}</div> : <TitleBar className="titlebar-chat">{content}</TitleBar>;
+}
+
+/**
  * Over the page: where it is in the page tree, and what can be done with it.
  * With the sidebar hidden it also has a search button.
  */

@@ -17,7 +17,7 @@ pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "prope
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}}
-.docsync/                           per-device state (search index, caches), git-ignored
+.docsync/                           per-device state (where it syncs, AI chats, caches), git-ignored
 ```
 
 The format is designed so most concurrent edits never conflict:

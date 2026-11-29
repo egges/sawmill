@@ -17,6 +17,17 @@ export const spellcheck = devicePref("spellcheck", onOff("on"), (value) => {
 /** Offer the developer log (⌘J) in any build, not only debug ones. */
 export const devLog = devicePref("devLog", onOff("off"), () => {});
 
+/** Whether the AI chat is open. */
+export const chatOpen = devicePref("chat", onOff("off"), () => {});
+
+/** How the AI chat shows: a window floating over the page, or a panel beside it. */
+export type ChatLayout = "overlay" | "sidebar";
+export const chatLayout = devicePref<ChatLayout>(
+  "chatLayout",
+  (saved) => (saved === "sidebar" ? "sidebar" : "overlay"),
+  () => {},
+);
+
 /** Applies them all; call once at startup. */
 export function setUpPreferences() {
   spellcheck.load();

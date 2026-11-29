@@ -82,6 +82,11 @@ pub trait Events: Send + 'static {
     /// Files in the workspace changed (a sync pulled changes in, or another
     /// program edited them). The UI rereads what it shows.
     fn workspace_changed(&self);
+    /// A way to show a page in the window, for whoever asks from outside
+    /// the worker (see `show.rs`).
+    fn page_shower(&self) -> Box<dyn Fn(&str) + Send> {
+        Box::new(|_| {})
+    }
 }
 
 enum Msg {

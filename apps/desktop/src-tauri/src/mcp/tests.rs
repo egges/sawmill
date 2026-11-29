@@ -145,6 +145,7 @@ fn speaks_the_protocol() {
             "read_page",
             "create_page",
             "update_page",
+            "show_page",
             "list_databases",
             "create_database",
             "add_rows",
@@ -610,4 +611,51 @@ fn its_changes_are_committed_in_its_name() {
         .output()
         .unwrap();
     assert!(status.stdout.is_empty());
+}
+
+#[test]
+fn shows_a_page_in_the_app_when_it_is_open_on_the_workspace() {
+    let mut agent = Agent::new();
+    let page = agent.ask("create_page", json!({"title": "Roadmap"}))["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Nobody has the workspace open: the agent hears so, and nothing is
+    // left for an app that opens it later.
+    let problem = agent.call("show_page", json!({"id": page})).unwrap_err();
+    assert!(problem.contains("isn't open"), "{problem}");
+    assert_eq!(crate::show::take(agent.root()), None);
+
+    // The app, taking the note as its watcher does (see show.rs).
+    let root = agent.root().to_path_buf();
+    let app = std::thread::spawn(move || {
+        for _ in 0..200 {
+            if let Some(page) = crate::show::take(&root) {
+                return Some(page);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        None
+    });
+    assert_eq!(
+        agent.ask("show_page", json!({"id": page})),
+        json!({"shown": page})
+    );
+    assert_eq!(app.join().unwrap(), Some(page));
+
+    // A page that isn't there is refused before anything is asked of the app.
+    let problem = agent
+        .call("show_page", json!({"id": "nosuchpage00"}))
+        .unwrap_err();
+    assert!(problem.contains("No page has the id"), "{problem}");
+    // Showing a page changes nothing in the workspace.
+    assert_eq!(
+        agent
+            .history()
+            .iter()
+            .filter(|line| line.contains("Roadmap"))
+            .count(),
+        1
+    );
 }
