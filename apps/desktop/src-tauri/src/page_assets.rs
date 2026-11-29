@@ -1,8 +1,8 @@
 //! Images and other attachments in a page's `assets/` folder: saving the
-//! ones pasted or dropped into the editor, and the `page-asset:` protocol
-//! the editor loads them through.
+//! ones pasted or dropped into the editor, saving a copy elsewhere
+//! (Download), and the `page-asset:` protocol the editor loads them through.
 
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use percent_encoding::percent_decode_str;
 use tauri::http::{Request, Response, StatusCode, header::CONTENT_TYPE};
@@ -49,6 +49,19 @@ pub async fn add_page_asset(
     .await
 }
 
+/// Copy the file at `path` (under the workspace's `pages/`, as the
+/// protocol takes it, not URI-encoded) to `dest`, chosen by the person.
+#[tauri::command]
+pub async fn save_page_asset(state: State<'_, AppState>, path: String, dest: String) -> CmdResult<()> {
+    let (engine, _) = state.engine()?;
+    blocking("save_page_asset", move || {
+        let file = asset_file(engine.root(), &path).ok_or("The image isn't in this workspace")?;
+        std::fs::copy(&file, &dest).map_err(text)?;
+        Ok(())
+    })
+    .await
+}
+
 /// Answers `page-asset:` requests with the file from the open workspace's
 /// `pages/` folder, and nothing outside it.
 pub fn serve(
@@ -71,22 +84,20 @@ pub fn serve(
 
 fn read(app: &AppHandle, path: &str) -> Option<Vec<u8>> {
     let rel = percent_decode_str(path).decode_utf8().ok()?;
-    let rel = Path::new(rel.as_ref());
+    let (engine, _) = app.state::<AppState>().engine().ok()?;
+    std::fs::read(asset_file(engine.root(), &rel)?).ok()
+}
+
+/// The file at `rel` under the workspace's `pages/` folder, and nothing outside it.
+fn asset_file(root: &Path, rel: &str) -> Option<PathBuf> {
+    let rel = Path::new(rel);
     if !rel.components().all(|c| matches!(c, Component::Normal(_))) {
         return None;
     }
-    let (engine, _) = app.state::<AppState>().engine().ok()?;
-    let pages = engine
-        .root()
-        .join(docsync::layout::PAGES_DIR)
-        .canonicalize()
-        .ok()?;
+    let pages = root.join(docsync::layout::PAGES_DIR).canonicalize().ok()?;
     // Canonical, so a symlink can't lead out of the workspace either.
     let file = pages.join(rel).canonicalize().ok()?;
-    if !file.starts_with(&pages) {
-        return None;
-    }
-    std::fs::read(&file).ok()
+    file.starts_with(&pages).then_some(file)
 }
 
 fn content_type(path: &str) -> &'static str {
@@ -112,5 +123,18 @@ mod tests {
     fn content_types_follow_the_extension() {
         assert_eq!(content_type("a%2Fassets%2Fphoto.JPG"), "image/jpeg");
         assert_eq!(content_type("a%2Fassets%2Fnotes"), "application/octet-stream");
+    }
+
+    #[test]
+    fn asset_files_stay_inside_the_pages_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let assets = dir.path().join(docsync::layout::PAGES_DIR).join("p1/assets");
+        std::fs::create_dir_all(&assets).unwrap();
+        std::fs::write(assets.join("photo.png"), b"x").unwrap();
+        std::fs::write(dir.path().join("secret.txt"), b"x").unwrap();
+        assert!(asset_file(dir.path(), "p1/assets/photo.png").is_some());
+        assert!(asset_file(dir.path(), "p1/assets/missing.png").is_none());
+        assert!(asset_file(dir.path(), "../secret.txt").is_none());
+        assert!(asset_file(dir.path(), "/etc/hosts").is_none());
     }
 }

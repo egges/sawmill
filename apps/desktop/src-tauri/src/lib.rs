@@ -169,6 +169,7 @@ pub fn run() {
             commands::delete_page,
             commands::resolve_conflict,
             page_assets::add_page_asset,
+            page_assets::save_page_asset,
             database_pages::create_database_page,
             database_pages::set_page_database,
             database_pages::set_page_view,

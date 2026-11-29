@@ -1,4 +1,5 @@
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask, save } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { DatabasePageView } from "./DatabasePageView.tsx";
 import { log } from "./devlog.ts";
 import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
-import { imageUrl } from "./pageAssets.ts";
+import { assetPath, imageUrl } from "./pageAssets.ts";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
 
 /**
@@ -247,6 +248,21 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
     }
   };
 
+  // An image in the page is copied where the person chooses; one on the web opens in the browser.
+  const downloadImage = async (src: string) => {
+    const path = assetPath(id, src);
+    try {
+      if (path === null) {
+        if (/^https?:/i.test(src)) await openUrl(src);
+        return;
+      }
+      const dest = await save({ title: "Download image", defaultPath: path.split("/").pop() });
+      if (dest) await api.savePageAsset(path, dest);
+    } catch (e) {
+      onError(`Couldn't download the image: ${errorText(e)}`);
+    }
+  };
+
   const remove = async () => {
     const question = initial.row
       ? `Delete “${title || "Untitled"}” from “${initial.row.name || "Untitled"}”?`
@@ -340,6 +356,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         onTogglesChange={(open) => keepOpenToggles(id, open)}
         imageSrc={(src) => imageUrl(id, src)}
         addImage={addImage}
+        downloadImage={(src) => void downloadImage(src)}
         writer={writer}
       />
     </article>

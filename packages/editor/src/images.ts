@@ -2,11 +2,13 @@
 // pasting image files (dropping them: react/FileDrop.tsx). Each lands in its
 // own paragraph, as `![](assets/<file>)`; where the file goes is up to the
 // app (`addImage`). An image on its own line is moved like a block, by
-// dragging it (react/BlockHandle.tsx).
+// dragging it (react/BlockHandle.tsx). How one is drawn, with its caption,
+// resize bar and buttons: imageView.ts.
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
-import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
-import type { EditorView, NodeView } from "@milkdown/kit/prose/view";
+import { type EditorState, Plugin, PluginKey, TextSelection } from "@milkdown/kit/prose/state";
+import type { EditorView } from "@milkdown/kit/prose/view";
 import { type Block, blockAt, isContainer } from "./blocks.ts";
+import { ImageView } from "./imageView.ts";
 
 export interface ImageOptions {
   /** The address to load an image from, given its `src` as written in the page. Default: as written. */
@@ -17,13 +19,61 @@ export interface ImageOptions {
    * A rejected promise skips that file: report the problem in here.
    */
   addImage?: (file: File) => Promise<string>;
+  /**
+   * Saves an image somewhere the person chooses, given its `src` as written
+   * in the page. Default: the browser downloads it.
+   */
+  downloadImage?: (src: string) => void;
+}
+
+/** A dialog open for the image at `pos`: cropping it, or showing it across the window. */
+export interface ImageDialog {
+  kind: "crop" | "expand";
+  pos: number;
+}
+
+const dialogKey = new PluginKey<ImageDialog | null>("imageDialog");
+
+export function openImageDialog(view: EditorView, kind: ImageDialog["kind"], pos: number) {
+  view.dispatch(view.state.tr.setMeta(dialogKey, { kind, pos }));
+}
+
+export function closeImageDialog(view: EditorView) {
+  view.dispatch(view.state.tr.setMeta(dialogKey, null));
+}
+
+/** Where each image in the page is, in reading order. */
+export function imagePositions(doc: Node): number[] {
+  const found: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === "image") found.push(pos);
+  });
+  return found;
+}
+
+/** The open image dialog, with its image; null when none is open. */
+export function imageDialog(state: EditorState): (ImageDialog & { node: Node }) | null {
+  const dialog = dialogKey.getState(state);
+  const node = dialog && state.doc.nodeAt(dialog.pos);
+  return dialog && node?.type.name === "image" ? { ...dialog, node } : null;
 }
 
 export function imagesPlugin(options: ImageOptions): Plugin {
   return new Plugin({
+    key: dialogKey,
+    state: {
+      init: () => null,
+      apply(tr, dialog: ImageDialog | null): ImageDialog | null {
+        const meta = tr.getMeta(dialogKey) as ImageDialog | null | undefined;
+        if (meta !== undefined) return meta;
+        if (!dialog || !tr.docChanged) return dialog;
+        const { pos, deleted } = tr.mapping.mapResult(dialog.pos, 1);
+        return deleted ? null : { ...dialog, pos };
+      },
+    },
     props: {
       nodeViews: {
-        image: (node) => new ImageView(node, options.imageSrc ?? ((src) => src)),
+        image: (node, view, getPos) => new ImageView(node, view, getPos, options),
       },
       handlePaste(view, event) {
         const files = imageFiles(event.clipboardData);
@@ -41,33 +91,6 @@ export function imagesPlugin(options: ImageOptions): Plugin {
       },
     },
   });
-}
-
-class ImageView implements NodeView {
-  dom: HTMLImageElement;
-  constructor(
-    private node: Node,
-    private resolve: (src: string) => string,
-  ) {
-    this.dom = document.createElement("img");
-    this.dom.draggable = false;
-    this.show(node);
-  }
-  update(node: Node) {
-    if (node.type !== this.node.type) return false;
-    this.node = node;
-    this.show(node);
-    return true;
-  }
-  private show(node: Node) {
-    const { src, alt, title } = node.attrs as { src: string; alt: string; title: string };
-    const url = this.resolve(src);
-    // Setting it again would reload the image.
-    if (this.dom.getAttribute("src") !== url) this.dom.setAttribute("src", url);
-    this.dom.alt = alt ?? "";
-    if (title) this.dom.title = title;
-    else this.dom.removeAttribute("title");
-  }
 }
 
 /**

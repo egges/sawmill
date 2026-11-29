@@ -881,3 +881,91 @@ describe("conflict blocks", () => {
     expect(editor.save()).toBe("intro\n\nmine\n\noutro\n");
   });
 });
+
+test("an image's Expand button shows it across the window until Escape", async () => {
+  const editor = await mount("![The view](assets/a.png)\n", undefined, async () => "assets/b.png");
+  const frame = container.querySelector(".page-image")!;
+  expect(frame.querySelector('button[title="Crop"]')).not.toBeNull();
+  act(() => frame.querySelector<HTMLButtonElement>('button[title="Expand"]')!.click());
+  const viewer = container.querySelector<HTMLElement>(".page-image-viewer")!;
+  // jsdom loads no images, so the image itself isn't there to look at.
+  expect(viewer.querySelector(".page-image-viewer-caption")?.textContent).toBe("The view");
+  expect(viewer.querySelector('[aria-label="Next image"]')).toBeNull(); // only one image
+  expect(document.activeElement).toBe(viewer); // keys don't reach the page
+  act(() => viewer.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(container.querySelector(".page-image-viewer")).toBeNull();
+  expect(editor.save()).toBeNull();
+});
+
+test("the crop dialog opens from an image and cancels without changes", async () => {
+  const editor = await mount("![](assets/a.png)\n", undefined, async () => "assets/b.png");
+  act(() => container.querySelector<HTMLButtonElement>('.page-image button[title="Crop"]')!.click());
+  const cropper = container.querySelector(".page-image-cropper")!;
+  expect(cropper.querySelectorAll(".page-image-crop-handle")).toHaveLength(8);
+  expect(cropper.querySelector("[role=heading]")?.textContent).toBe("Crop image");
+  act(() => [...cropper.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!.click());
+  expect(container.querySelector(".page-image-cropper")).toBeNull();
+  expect(editor.save()).toBeNull();
+});
+
+test("cropping again starts from the crop shown, on the whole image", async () => {
+  const editor = await mount("![|300](assets/a.png#xywh=percent:10,20,50,50)\n");
+  act(() => container.querySelector<HTMLButtonElement>('.page-image button[title="Crop"]')!.click());
+  const cropper = container.querySelector(".page-image-cropper")!;
+  expect(cropper.querySelector("img")?.getAttribute("src")).toBe("assets/a.png");
+  const box = cropper.querySelector<HTMLElement>(".page-image-crop-box")!.style;
+  expect([box.left, box.top, box.width, box.height]).toEqual(["10%", "20%", "50%", "50%"]);
+  // Reset (in the shape menu), then Save: the link goes back to the plain file, and the width keeps the scale.
+  act(() => cropper.querySelector<HTMLButtonElement>(".page-image-crop-shape-button")!.click());
+  const menu = cropper.querySelector(".page-image-crop-menu")!;
+  expect([...menu.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+    "Freeform", "Square", "Circle", "4:3", "16:9", "Reset",
+  ]);
+  act(() => [...menu.querySelectorAll("button")].find((b) => b.textContent === "Reset")!.click());
+  expect(cropper.querySelector(".page-image-crop-menu")).toBeNull();
+  act(() => cropper.querySelector<HTMLButtonElement>(".page-image-crop-save")!.click());
+  expect(container.querySelector(".page-image-cropper")).toBeNull();
+  expect(editor.save()).toBe("![|600](assets/a.png)\n");
+});
+
+test("the image viewer goes to the page's other images and zooms", async () => {
+  const downloaded: string[] = [];
+  container = document.createElement("div");
+  document.body.append(container);
+  let ready!: (editor: PageEditor) => void;
+  const made = new Promise<PageEditor>((resolve) => (ready = resolve));
+  await act(async () => {
+    createRoot(container).render(
+      <PageEditorView
+        markdown={"![First](assets/a.png)\n\nText.\n\n![Second](assets/b.png#xywh=percent:0,0,50,50)\n"}
+        onReady={ready}
+        downloadImage={(src) => downloaded.push(src)}
+      />,
+    );
+  });
+  await made;
+  const press = (label: string) =>
+    act(() => container.querySelector<HTMLButtonElement>(`.page-image-viewer [aria-label="${label}"]`)!.click());
+  act(() => container.querySelector<HTMLButtonElement>('.page-image button[title="Expand"]')!.click());
+  const caption = () => container.querySelector(".page-image-viewer-caption")?.textContent;
+  expect(caption()).toBe("First");
+  expect(container.querySelector<HTMLButtonElement>('[aria-label="Previous image"]')!.disabled).toBe(true);
+  press("Next image");
+  expect(caption()).toBe("Second");
+  expect(container.querySelector<HTMLButtonElement>('[aria-label="Next image"]')!.disabled).toBe(true);
+  const zoom = () => container.querySelector(".page-image-viewer-zoom")!.textContent;
+  press("Zoom in");
+  press("Zoom in");
+  expect(zoom()).toBe("200%");
+  act(() =>
+    container.querySelector(".page-image-viewer")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })),
+  );
+  expect(caption()).toBe("First");
+  expect(zoom()).toBe("100%"); // each image starts fitted to the window
+  press("Zoom out");
+  expect(zoom()).toBe("75%");
+  press("Download");
+  expect(downloaded).toEqual(["assets/a.png"]);
+  press("Close");
+  expect(container.querySelector(".page-image-viewer")).toBeNull();
+});

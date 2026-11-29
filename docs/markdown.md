@@ -233,8 +233,31 @@ or isn't directly above a table, is kept as an ordinary HTML comment.
 
 Standard Markdown images. Images pasted or dropped into a page are saved in
 its `assets/` folder and each goes in a paragraph of its own; an image alone
-on its line is moved like a block. Images can also sit inside text. Alt text
-and titles (`![alt](src "title")`) are kept.
+on its line is moved like a block. Images can also sit inside text. Titles
+(`![alt](src "title")`) are kept.
+
+**Caption and width** live in the alt text, the width (in pixels) after a
+`|`, as Obsidian writes it:
+
+```markdown
+![Storyboard for scene 2|320](assets/storyboard.png)
+```
+
+- The alt text is the caption, shown under the image (as Pandoc shows it);
+  it's also what screen readers read.
+- `|320` is the width, set by dragging the bar at the image's right edge;
+  the height follows. `|320x200` is read as width 320 (the proportions
+  stay the image's own). Without one the image is as large as it is, up to
+  the page's width. Alt text that happens to end in `|` and digits is read
+  as a width.
+- **A crop** is a [media fragment](https://www.w3.org/TR/media-frags/)
+  on the link, the part shown in percent of the image (left, top, width,
+  height): `![](assets/photo.png#xywh=percent:10,0,80,100)`. The file
+  stays whole, so cropping again can show more of it. Other tools ignore
+  the fragment and show the whole image; Download saves the whole file.
+  A round crop adds `&shape=circle` (Sawmill's own; media fragments skip
+  names they don't know), written `\&` as Markdown escapes it:
+  `![](assets/photo.png#xywh=percent:25,0,50,100\&shape=circle)`.
 
 ### Sync conflict
 
@@ -314,6 +337,7 @@ without extensions.
 | Table widths | hidden, table shows | hidden, table shows | hidden |
 | Sync conflict | both versions show | both versions show | both versions show |
 | Page links `../<id>/page.md` | ✓ (links to the file) | ✓ | ✓ |
+| Image caption, width and crop (`![Caption\|320](…#xywh=…)`) | whole image at full size, no caption | ✓ width; whole image, no caption | whole image at full size, no caption |
 
 Coming the other way: pages written by Obsidian keep their callouts,
 highlights, wiki links and math, with the gaps below. Notion's exported

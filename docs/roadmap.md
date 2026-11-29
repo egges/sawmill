@@ -395,8 +395,9 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       person's, not the workspace's: kept in this device's settings until
       People arrive in step 7, then with the person.
 - [ ] **More view types.** List and calendar, next to table and board.
-- [ ] **Images, the rest.** Resizing, captions, an "Image" slash command,
-      and removing files in `assets/` that no page links to any more.
+- [ ] **Images, the rest.** Resizing, captions, crop, expand and download
+      (#90) done; still an "Image" slash command, and removing files in
+      `assets/` that no page links to any more.
 - [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
       Notion and Slack, and inserts the emoji itself, so the Markdown stays
       plain. The same picker serves page icons and callout icons.

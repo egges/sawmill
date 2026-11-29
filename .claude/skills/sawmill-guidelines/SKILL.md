@@ -166,6 +166,15 @@ Follow these whenever you work in this repo.
   can be tried from a throwaway cargo test as it is: call
   `ai::writing::write` with `claude_code::CLAUDE`, with the session
   variables removed (`env -u CLAUDECODE ... cargo test`).
+- Reading an image's pixels in a canvas needs `crossOrigin = "anonymous"`
+  and a CORS header: `page-asset:` is another origin than the window, and
+  sends none. Image crops avoid this by not touching pixels (imageView.ts).
+- Every colour comes from the brand (brand/README.md, brand/tokens.css),
+  also in the editor package and in things copied from another app's look
+  (the Notion-style crop panel): no stock greys or blues. In the editor,
+  use its `--page-*` variables so light and dark mode both work (the app
+  maps them to its theme in app.css); its primary button is
+  `--page-accent` with `--page-accent-text`.
 - `textarea` doesn't take the app's font by itself (app.css sets it for
   `button` and `input` only): give it `font: inherit`.
 
