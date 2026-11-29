@@ -193,6 +193,11 @@ Follow these whenever you work in this repo.
   use its `--page-*` variables so light and dark mode both work (the app
   maps them to its theme in app.css); its primary button is
   `--page-accent` with `--page-accent-text`.
+- The logo, spinner, favicon, icon sources and `logoShapes.ts` all come
+  from `brand/build.py`: change it and run it, never one file by hand. The
+  PNGs (brand/logo/png, brand/images) are WebKit screenshots with
+  `playwright-core@1.49.1` (`omitBackground: true` for transparent ones);
+  give such a page `<meta charset="utf-8">` or "…" comes out garbled.
 - `textarea` doesn't take the app's font by itself (app.css sets it for
   `button` and `input` only): give it `font: inherit`.
 

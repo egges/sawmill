@@ -1965,7 +1965,7 @@ body.dragging-page .tree-row .add-child {
   flex: none;
   vertical-align: -0.15em;
   color: var(--brand);
-  animation: saw-spin 1.4s linear infinite;
+  animation: saw-spin 3s linear infinite;
 }
 
 .saw-spinner-inherit {
