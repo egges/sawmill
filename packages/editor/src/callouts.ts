@@ -123,6 +123,7 @@ interface MarkdownNode extends Partial<CalloutNotes> {
   type: string;
   value?: string;
   children?: MarkdownNode[];
+  position?: { start: { offset?: number } };
 }
 
 /** `[!TYPE]` at the start of a quote, maybe with a fold sign, then the end of the line or a space. */
@@ -134,15 +135,17 @@ const isMarker = (node: { type: string; value?: unknown }) =>
 
 /**
  * Turns each quote whose first line starts with `[!TYPE]` into a callout of
- * that type, holding the rest of the quote, at every level.
+ * that type, holding the rest of the quote, at every level. The text is
+ * already parsed, so a marker written escaped (`\[!NOTE]`) is found in the
+ * source: that one stays a quote.
  */
-function groupCallouts(node: MarkdownNode): void {
-  node.children?.forEach(groupCallouts);
+function groupCallouts(node: MarkdownNode, source: string): void {
+  node.children?.forEach((child) => groupCallouts(child, source));
   if (node.type !== "blockquote") return;
   const first = node.children?.[0];
   const line = first?.type === "paragraph" ? first.children! : [];
   const match = line[0]?.type === "text" ? line[0].value!.match(MARKER) : null;
-  if (!first || !match) return;
+  if (!first || !match || source[first.position?.start.offset ?? -1] === "\\") return;
   node.type = "callout";
   node.calloutType = match[1];
   node.fold = match[2];
@@ -154,7 +157,7 @@ function groupCallouts(node: MarkdownNode): void {
   if (!line.length) node.children!.shift();
 }
 
-const remarkCallouts = $remark("pageCallouts", () => () => (tree) => groupCallouts(tree as MarkdownNode));
+const remarkCallouts = $remark("pageCallouts", () => () => (tree, file) => groupCallouts(tree as MarkdownNode, String(file.value)));
 
 /**
  * The house style's `join` rule: a paragraph goes right under a callout's

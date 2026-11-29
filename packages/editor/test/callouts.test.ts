@@ -48,6 +48,15 @@ describe("callouts in Markdown", () => {
     }
   });
 
+  test("an escaped marker stays a quote, and keeps its escape (#69)", async () => {
+    for (const page of ["> \\[!NOTE]\n> quote\n", "> \\[!faq]- A title\n", "- item\n\n  > \\[!TIP]\n  > In a list.\n"]) {
+      const editor = await open(`Some words here.\n\n${page}`);
+      expect(editor.view.state.doc.child(1).type.name).not.toBe("callout");
+      editOneWord(editor.view);
+      expect(editor.save()).toBe(`Some EDITED here.\n\n${page}`);
+    }
+  });
+
   test("a blank line after the marker is read too, and dropped on save", async () => {
     expect(await formatPage("> [!TIP]\n>\n> Text.\n")).toBe("> [!TIP]\n> Text.\n");
   });
