@@ -9,6 +9,14 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-11-29: Permission requests wait for agents
+
+The harness adapter was finished for the chat (#85) without permission
+requests, which moved to "Running an agent" in step 5. The chat gives the AI
+only the workspace's own tools, which can't delete and never ask, so there
+was nothing to answer yet. Requests start when an agent's scripts need the
+harness's tools for files and commands.
+
 ## 2026-11-29: AI providers, starting with Claude
 
 The AI the app works with is connected in Settings, one provider at a time.

@@ -13,6 +13,7 @@ export const SHORTCUTS = {
   deletePage: { keys: "mod+shift+backspace", label: "Delete page" },
   syncNow: { keys: "mod+s", label: "Save and sync now" },
   showShortcuts: { keys: "mod+/", label: "Keyboard shortcuts" },
+  toggleChat: { keys: "mod+l", label: "Show or hide the AI chat" },
   openSettings: { keys: "mod+,", label: "Settings" },
   // Handled in zoom.ts, which also takes ⌘= and the number pad.
   zoomIn: { keys: "mod+plus", label: "Zoom in" },

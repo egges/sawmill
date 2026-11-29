@@ -90,6 +90,14 @@ Follow these whenever you work in this repo.
 - The sync lock (`SyncEngine::lock`) is a file lock and not re-entrant: an
   engine method that holds it can't call another that takes it. Split off a
   `_locked` part, as `write_page_body` does.
+- The MCP server can't reach the window: it's another process. What the
+  window has to do for an agent goes by a note in `.docsync/` that the
+  app's folder watcher takes (`show.rs`, for `show_page`), handled in the
+  watcher itself, not the sync worker, which may be busy for seconds.
+- On Linux a folder watcher misses files written into a folder that was
+  made a moment before (it only starts watching a new folder once it hears
+  of it), which macOS doesn't show. Make the folder before watching
+  (`show::prepare`), and never from the side that writes the file.
 - A program that writes beside the app (the MCP server) changes files only
   inside `SyncEngine::edit`, which commits exactly that change in its own
   name. Writing through `Workspace` alone leaves the files for the app to
@@ -124,12 +132,24 @@ Follow these whenever you work in this repo.
   (`SESSION_VARIABLES`); do the same by hand with `env -u`.
 - In a cargo test `current_exe()` is the test program, not the app, so the
   MCP server the app passes to Claude can't start there. The tests use a
-  stand-in `claude` script and check what it was started with.
+  stand-in `claude` script and check what it was started with. The chat's
+  tests (`chat.rs`) use a scripted `Provider` instead, and `chat/steps.rs`
+  calls the real tools through `mcp::Server`.
+- To try the chat with the real Claude without the window: for one run,
+  let `claude_code.rs` take the server's path from an environment variable
+  (the built `target/debug/sawmill`) and call `chat::ask` from a throwaway
+  test on a copy of a workspace. Put both files back afterwards.
+- `claude --print --resume <session>` continues a session under the same
+  id. One it doesn't have prints "No conversation found" and fails; the
+  adapter then starts a new one.
 - To look at a part of the window that calls the Rust side (Settings › AI),
   mount it alone as under "Testing the editor" with `mockIPC` from
   `@tauri-apps/api/mocks`. A `Channel` argument arrives as the object: call
-  its `onmessage`. `setUpTheme` needs a real window: set
+  its `onmessage`. The dialog plugin's `ask` arrives as
+  `plugin:dialog|message` and is a yes when the answer is its `okLabel`. `setUpTheme` needs a real window: set
   `document.documentElement.dataset.theme` instead.
+- `textarea` doesn't take the app's font by itself (app.css sets it for
+  `button` and `input` only): give it `font: inherit`.
 
 ## Testing the editor
 

@@ -79,6 +79,12 @@ impl Events for WindowEvents {
     fn workspace_changed(&self) {
         let _ = self.0.emit("workspace-changed", ());
     }
+    fn page_shower(&self) -> Box<dyn Fn(&str) + Send> {
+        let app = self.0.clone();
+        Box::new(move |page| {
+            let _ = app.emit("show-page", page);
+        })
+    }
 }
 
 /// Run `f` on a blocking thread; a failure goes to the developer log too.

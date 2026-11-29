@@ -1,6 +1,7 @@
 //! The tools an agent has: search, read pages, create and update pages,
-//! create databases, add and change rows, query databases and list
-//! backlinks. Nothing deletes: that waits for the Trash.
+//! show a page in the app's window, create databases, add and change rows,
+//! query databases and list backlinks. Nothing deletes: that waits for the
+//! Trash.
 //!
 //! Each change runs in one `SyncEngine::edit`, so it's committed whole, in
 //! the agent's name. Columns are named as the user sees them, never by id,
@@ -101,6 +102,13 @@ pub fn definitions() -> Value {
                 },
                 "required": ["id"],
             },
+        },
+        {
+            "name": "show_page",
+            "description": "Show a page in the Sawmill window, in place of the one that's open \
+                            there: when the user asks to open, go to or see a page. A database \
+                            row can be shown too. Fails when Sawmill isn't open on this workspace.",
+            "inputSchema": { "type": "object", "properties": { "id": page_id }, "required": ["id"] },
         },
         {
             "name": "list_databases",
@@ -209,6 +217,7 @@ impl Tools {
             "read_page" => self.read_page(args),
             "create_page" => self.create_page(args).map(one),
             "update_page" => self.update_page(args).map(one),
+            "show_page" => self.show_page(args).map(one),
             "list_databases" => self.list_databases().map(one),
             "create_database" => self.create_database(args).map(one),
             "add_rows" => self.add_rows(args).map(one),
@@ -397,6 +406,18 @@ impl Tools {
             .into();
         }
         Ok(result)
+    }
+
+    /// Not a change to the workspace: the window goes to the page, which
+    /// only the app itself can do (see `show.rs`).
+    fn show_page(&self, args: &Value) -> CmdResult<Value> {
+        let id = required(args, "id")?;
+        page_kind(&self.ws(), id)?;
+        if crate::show::ask(self.engine.root(), id) {
+            Ok(json!({ "shown": id }))
+        } else {
+            Err("Sawmill isn't open on this workspace, so the page couldn't be shown there.".into())
+        }
     }
 
     fn list_backlinks(&self, args: &Value) -> CmdResult<Value> {

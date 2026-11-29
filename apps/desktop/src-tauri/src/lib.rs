@@ -2,6 +2,7 @@
 //! when to commit and sync, and answers the window's commands.
 
 mod ai;
+mod chat;
 mod cloud;
 mod commands;
 mod database_pages;
@@ -18,6 +19,7 @@ mod page_properties;
 mod person;
 mod search;
 mod session;
+mod show;
 mod tree;
 mod updater;
 mod worker;
@@ -193,6 +195,10 @@ pub fn run() {
             ai::ai_sign_in_cancel,
             ai::ai_ask,
             ai::ai_stop,
+            chat::chat_list,
+            chat::chat_read,
+            chat::chat_ask,
+            chat::chat_delete,
             commands::dev_info,
             commands::dev_log_entries,
             commands::dev_log_clear,

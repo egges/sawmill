@@ -5,8 +5,9 @@ in [decisions.md](decisions.md). Concrete work is tracked in GitHub issues;
 an item that has one shows its number.
 
 Where we are (2026-11-29): steps 1 to 3 are done and an installed release is
-in daily use. Next is the AI chat in step 4, then the **First** items of
-step 5, for the email agent and the video pipeline.
+in daily use, with an AI chat. Next are the writing commands in step 4,
+then the **First** items of step 5, for the email agent and the video
+pipeline.
 
 Finished items are kept to one line, with the PRs where the details are.
 How things work is in the design notes: [sync-design.md](sync-design.md),
@@ -68,23 +69,18 @@ A simple way to use AI on the workspace before agents become files in step
 another device, and the chat lists each page it touched, so they're easy to
 check. Drafts with review and apply come in step 5.
 
-- [x] **MCP server** (#79). Still to do: changing a database's columns
-      and a page's properties (#78).
+- [x] **MCP server** (#79), which can also show a page in the app's
+      window (#85). Still to do: changing a database's columns and a page's
+      properties (#78).
 - [x] **Connecting an AI** (#81): Claude, through Claude Code, in
       Settings › AI ([apps/desktop/README.md](../apps/desktop/README.md#ai)).
-- [ ] **Harness adapter: Claude Code.** Over stdio in the Rust backend
+- [x] **Harness adapter: Claude Code** (#81, #85): questions that
+      continue a conversation, tool calls with what they read or changed,
+      and each run's output kept in `.docsync/`
       ([agents-design.md](agents-design.md#harnesses-claude-code-and-codex)).
-      Asking a question, with the answer streamed, works (#81). Still to
-      do, with the chat: continuing a conversation, each tool call with what
-      it read or changed, permission requests, and the full output of each
-      run kept in `.docsync/`, next to the log.
-- [ ] **Chat window.** A panel beside the page to talk with the AI about
-      the workspace: ask about what's in it, or have it create a page, a
-      database or rows, or change a page. The page that's open is passed
-      along, so "this page" works. Its tool calls stay folded away under
-      each answer, and pages it created or changed are links. One chat at
-      a time for now, kept on this device; it becomes the thread view
-      (threads on pages, messages to an agent) later.
+- [x] **Chat window** (#85): chats with the AI, floating over the page or
+      beside it, with the earlier ones to go back to
+      ([apps/desktop/README.md](../apps/desktop/README.md#ai-chat)).
 - [ ] **Writing commands.** On selected text, next to the formatting
       toolbar: "Improve writing", "Shorten", "Make longer", "Fix spelling
       and grammar", "Change tone" and "Ask AI…" (a prompt of your own),
@@ -107,7 +103,9 @@ the video pipeline can be used daily; the rest follows.
 - [ ] **Running an agent.** **First.** Start an agent from the app (a
       button on the agent, or a message to it in a thread), through the
       harness from step 4. Its changes go straight in, as the chat's do,
-      until drafts arrive below.
+      until drafts arrive below. An agent's scripts need the harness's own
+      tools for files and commands, so its permission requests are answered
+      in the thread.
 - [ ] **Rules.** **First,** in a simple form: an action with side effects,
       such as sending an email, waits for an "Approve" card in the thread.
       Later the full rules: what an agent does alone and what it asks

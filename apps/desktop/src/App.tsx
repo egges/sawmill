@@ -13,6 +13,7 @@ import {
   events,
   updates,
 } from "./api.ts";
+import { ChatButton, ChatPanel } from "./ChatPanel.tsx";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { importNotice } from "./importing.ts";
@@ -21,6 +22,7 @@ import { PageView, type PageViewHandle } from "./PageView.tsx";
 import { linkTarget } from "./links.ts";
 import type { PageMove } from "./pageMoves.ts";
 import { displayOrder, trail } from "./pageTree.ts";
+import { chatLayout, chatOpen } from "./preferences.ts";
 import { Search } from "./Search.tsx";
 import { Settings, type SettingsSection } from "./Settings.tsx";
 import type { SearchAction } from "./search.ts";
@@ -97,6 +99,24 @@ function WorkspaceView({
     setSettingsSection(section);
     setDialog("settings");
   };
+  // The AI chat: floating over the page or beside it. Once shown it stays in
+  // the window, hidden when closed, so an answer in the making isn't lost.
+  const chatShown = chatOpen.use() === "on";
+  const chatBeside = chatLayout.use() === "sidebar";
+  const [chatUsed, setChatUsed] = useState(chatShown);
+  useEffect(() => {
+    if (chatShown) setChatUsed(true);
+  }, [chatShown]);
+  const [chatOpened, setChatOpened] = useState(0);
+  const showChat = () => {
+    chatOpen.set("on");
+    setChatOpened((n) => n + 1);
+  };
+  // Another AI may have been connected in Settings.
+  const [aiVersion, setAiVersion] = useState(0);
+  useEffect(() => {
+    if (dialog === "settings") return () => setAiVersion((n) => n + 1);
+  }, [dialog]);
   const setError = useCallback((message: string | null) => {
     if (message) log("error", "ui", `Shown to the user: ${message}`);
     setErrorState(message);
@@ -175,6 +195,14 @@ function WorkspaceView({
     ];
     return () => unlisten.forEach((u) => void u.then((f) => f()));
     // openSettings and restartToUpdate only set state and use refs.
+  }, []);
+
+  // An AI agent shows a page: it may have just made it, so the list first.
+  const showPage = useRef<(id: string) => void>(() => {});
+  showPage.current = (id) => void reload().then(() => select(id));
+  useEffect(() => {
+    const unlisten = events.onShowPage((id) => showPage.current(id));
+    return () => void unlisten.then((f) => f());
   }, []);
 
   // Save before the window goes away or loses focus (and so before a sync on refocus).
@@ -293,6 +321,7 @@ function WorkspaceView({
     // In a code block, ⌘/ comments lines out, as in a code editor.
     showShortcuts: () => (inCodeBlock() ? false : setDialog((d) => (d === "shortcuts" ? null : "shortcuts"))),
     openSettings: () => (dialog === "settings" ? setDialog(null) : openSettings()),
+    toggleChat: () => (chatShown ? chatOpen.set("off") : showChat()),
     newPage: () => void create(null),
     newSubpage: selected ? () => void create(selected) : undefined,
     previousPage: () => step(-1),
@@ -310,7 +339,7 @@ function WorkspaceView({
     <div
       inert={covered}
       className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "")}
-      style={{ gridTemplateColumns: `${sidebar.hidden ? 0 : sidebar.width}px 1fr` }}
+      style={{ gridTemplateColumns: `${sidebar.hidden ? 0 : sidebar.width}px 1fr${chatShown && chatBeside ? " var(--chat-width)" : ""}` }}
     >
       <Sidebar
         workspace={workspace}
@@ -387,6 +416,23 @@ function WorkspaceView({
           )}
         </div>
       </main>
+      {chatUsed && (
+        <ChatPanel
+          hidden={!chatShown}
+          opened={chatOpened}
+          layout={chatBeside ? "sidebar" : "overlay"}
+          onLayout={chatLayout.set}
+          pages={pages}
+          page={selected}
+          aiVersion={aiVersion}
+          onBeforeAsk={async () => void (await page.current?.flush())}
+          onOpenLink={openLink}
+          onOpenPage={(id) => void select(id)}
+          onConnect={() => openSettings("ai")}
+          onClose={() => chatOpen.set("off")}
+        />
+      )}
+      {!chatShown && <ChatButton onOpen={showChat} />}
       <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />
       {dev.open && (
         <DevPanel

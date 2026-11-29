@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::worker::{Events, SyncWorker, Timing};
 use crate::workspaces::folder_label;
-use crate::{cloud, devlog};
+use crate::{cloud, devlog, show};
 
 /// Per-device settings, in `.docsync/app.json` (never synced).
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -222,6 +222,7 @@ impl Session {
             crate::person::linked(settings.remote.as_deref()),
         ));
         let engine = Arc::new(engine);
+        let show_page = events.page_shower();
         let worker = SyncWorker::start(
             engine.clone(),
             settings.remote.is_some(),
@@ -232,10 +233,19 @@ impl Session {
         // Without a watcher the app still works; it just notices outside
         // edits on the next sync instead of right away.
         let notify = worker.file_change_notifier();
+        show::prepare(&root);
+        let watched = root.clone();
         let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
             if let Ok(event) = event {
                 let paths: Vec<&Path> = event.paths.iter().map(PathBuf::as_path).collect();
                 notify(&paths);
+                // An AI agent asks for a page to be shown (see show.rs).
+                if paths.iter().any(|path| show::is_note(path))
+                    && let Some(page) = show::take(&watched)
+                {
+                    devlog::info("app", format!("An AI agent asked to show page {page}"));
+                    show_page(&page);
+                }
             }
         })
         .and_then(|mut w| w.watch(&root, RecursiveMode::Recursive).map(|()| w))
@@ -729,6 +739,31 @@ mod tests {
         fs::write(root.join(layout::WORKSPACE_FILE), "{\n  \"format\": 1\n}\n").unwrap();
         let session = Session::open_or_create(&root, NoEvents).unwrap();
         assert_eq!(session.info().name, "Old workspace");
+    }
+
+    /// Says which pages it was asked to show.
+    struct Showing(std::sync::mpsc::Sender<String>);
+    impl Events for Showing {
+        fn status(&self, _: &SyncStatus) {}
+        fn workspace_changed(&self) {}
+        fn page_shower(&self) -> Box<dyn Fn(&str) + Send> {
+            let shown = self.0.clone();
+            Box::new(move |page| drop(shown.send(page.to_string())))
+        }
+    }
+
+    #[test]
+    fn an_open_workspace_shows_the_page_an_agent_asks_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Notes");
+        let (shown, was_shown) = std::sync::mpsc::channel();
+        let _session = Session::open_or_create(&root, Showing(shown)).unwrap();
+        // As the MCP server does, from its own process (see show.rs).
+        assert!(show::ask(&root, "roadmap00001"));
+        assert_eq!(was_shown.try_recv().unwrap(), "roadmap00001");
+        // (With nobody watching, the page isn't shown: show.rs tests that.
+        // Not here by closing the workspace: on Linux its watcher goes on
+        // for a moment after it's dropped.)
     }
 
     #[test]

@@ -9,6 +9,8 @@
 //! answer here doesn't depend on how they set Claude Code up for coding.
 //! Checked against Claude Code 2.1.
 
+use std::fs::{File, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -16,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::process::{self, Finished};
-use super::{About, Answer, Event, INSTRUCTIONS, Provider, Request, Status, Stop, Use};
+use super::{About, Answer, Conversation, Event, INSTRUCTIONS, Provider, Request, Status, Stop, Use};
 
 pub struct ClaudeCode {
     /// The program to use, instead of looking for it (tests).
@@ -180,13 +182,42 @@ impl Provider for ClaudeCode {
 
     fn ask(&self, request: &Request, stop: &Stop, on_event: &mut dyn FnMut(Event)) -> Result<Answer, String> {
         let found = self.find().ok_or(NOT_FOUND)?;
+        let mut run = self.run(&found, request, &request.conversation, stop, on_event)?;
+        // A conversation Claude Code no longer has (its own files were
+        // cleared, say) starts again, rather than failing every question
+        // from now on.
+        if run.stream.lost && !stop.asked() {
+            run = self.run(&found, request, &Conversation::New, stop, on_event)?;
+        }
+        if stop.asked() {
+            return Err("Stopped.".to_string());
+        }
+        run.stream.finish(&run.finished)
+    }
+}
+
+struct Run {
+    finished: Finished,
+    stream: Stream,
+}
+
+impl ClaudeCode {
+    /// Start Claude Code for one question and read what it prints.
+    fn run(
+        &self,
+        found: &Found,
+        request: &Request,
+        conversation: &Conversation,
+        stop: &Stop,
+        on_event: &mut dyn FnMut(Event),
+    ) -> Result<Run, String> {
         let server = std::env::current_exe().map_err(|e| e.to_string())?;
         let servers = json!({ "mcpServers": { SERVER: {
             "command": server,
             "args": ["mcp", request.workspace],
         } } });
         let mut command = command(&found.program);
-        command.current_dir(request.workspace).args([
+        command.current_dir(&request.workspace).args([
             // The question comes on stdin; the answer leaves as JSON lines,
             // with the text in pieces as it's written.
             "--print",
@@ -208,19 +239,35 @@ impl Provider for ClaudeCode {
             "--setting-sources",
             "",
             "--disable-slash-commands",
-            "--no-session-persistence",
             "--system-prompt",
             INSTRUCTIONS,
         ]);
+        // Claude Code keeps a conversation itself, as a session.
+        match conversation {
+            Conversation::Once => command.arg("--no-session-persistence"),
+            Conversation::New => &mut command,
+            Conversation::Continue(session) => command.args(["--resume", session]),
+        };
+        let mut record = request.record.as_deref().and_then(open_record);
         let mut stream = Stream::default();
-        let finished = process::run(command, Some(request.prompt), stop, |line| {
+        let finished = process::run(command, Some(&request.prompt), stop, |line| {
+            if let Some(record) = &mut record {
+                let _ = writeln!(record, "{line}");
+            }
             stream.line(line, on_event)
         })?;
-        if stop.asked() {
-            return Err("Stopped.".to_string());
-        }
-        stream.finish(&finished)
+        stream.lost |= finished.stderr.contains(LOST);
+        Ok(Run { finished, stream })
     }
+}
+
+/// What Claude Code says of a session it's asked to resume and doesn't have.
+const LOST: &str = "No conversation found";
+
+/// The file a run is kept in. Not being able to keep it stops nothing.
+fn open_record(path: &Path) -> Option<File> {
+    std::fs::create_dir_all(path.parent()?).ok()?;
+    OpenOptions::new().create(true).append(true).open(path).ok()
 }
 
 fn last_line(text: &str) -> Option<&str> {
@@ -233,6 +280,8 @@ struct Stream {
     /// Some of the answer went out already.
     wrote: bool,
     signed_out: bool,
+    /// The conversation to continue wasn't there.
+    lost: bool,
     /// The last line: the whole answer, or why there is none.
     result: Option<Result<String, String>>,
 }
@@ -241,11 +290,42 @@ impl Stream {
     fn line(&mut self, line: &str, on_event: &mut dyn FnMut(Event)) {
         // Anything that isn't a message (a warning, say) is skipped.
         let Ok(message) = serde_json::from_str::<Value>(line) else {
+            self.lost |= line.contains(LOST);
             return;
         };
+        let blocks = || message["message"]["content"].as_array().into_iter().flatten();
         match message["type"].as_str() {
+            Some("system") if message["subtype"] == "init" => {
+                if let Some(session) = message["session_id"].as_str() {
+                    on_event(Event::Conversation {
+                        id: session.to_string(),
+                    });
+                }
+            }
             Some("stream_event") => self.piece(&message["event"], on_event),
             Some("assistant") if message["error"] == "authentication_failed" => self.signed_out = true,
+            // A whole message: the tool calls in it are complete now.
+            Some("assistant") => {
+                for block in blocks().filter(|block| block["type"] == "tool_use") {
+                    let name = block["name"].as_str().unwrap_or_default();
+                    let name = name.strip_prefix(&format!("mcp__{SERVER}__")).unwrap_or(name);
+                    on_event(Event::Tool {
+                        id: block["id"].as_str().unwrap_or_default().to_string(),
+                        name: name.to_string(),
+                        input: block["input"].clone(),
+                    });
+                }
+            }
+            // What the tools answered.
+            Some("user") => {
+                for block in blocks().filter(|block| block["type"] == "tool_result") {
+                    on_event(Event::ToolDone {
+                        id: block["tool_use_id"].as_str().unwrap_or_default().to_string(),
+                        failed: block["is_error"] == true,
+                        result: result_text(&block["content"]),
+                    });
+                }
+            }
             Some("result") => {
                 let text = message["result"].as_str().unwrap_or_default().to_string();
                 self.result = Some(if message["is_error"] == true {
@@ -264,13 +344,6 @@ impl Stream {
             // What it says before using a tool and what it says after are
             // messages of their own: keep them apart as paragraphs.
             Some("message_start") if self.wrote => on_event(Event::Text { text: "\n\n".into() }),
-            Some("content_block_start") if event["content_block"]["type"] == "tool_use" => {
-                let name = event["content_block"]["name"].as_str().unwrap_or_default();
-                let name = name.strip_prefix(&format!("mcp__{SERVER}__")).unwrap_or(name);
-                on_event(Event::Tool {
-                    name: name.to_string(),
-                });
-            }
             Some("content_block_delta") if event["delta"]["type"] == "text_delta" => {
                 if let Some(text) = event["delta"]["text"].as_str().filter(|text| !text.is_empty()) {
                     self.wrote = true;
@@ -295,6 +368,19 @@ impl Stream {
                 None => "Claude Code stopped without an answer.".to_string(),
             }),
         }
+    }
+}
+
+/// A tool's result as text: it's given as text, or as blocks of it.
+fn result_text(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        Value::Array(blocks) => blocks
+            .iter()
+            .filter_map(|block| block["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
     }
 }
 
@@ -363,14 +449,15 @@ mod tests {
     #[test]
     fn an_answer_arrives_in_pieces_with_its_tools() {
         let (events, stream) = read(&[
-            r#"{"type":"system","subtype":"init","tools":["mcp__sawmill__list_pages"],"mcp_servers":[{"name":"sawmill","status":"connected"}]}"#,
+            r#"{"type":"system","subtype":"init","session_id":"session-1","tools":["mcp__sawmill__list_pages"],"mcp_servers":[{"name":"sawmill","status":"connected"}]}"#,
             r#"{"type":"stream_event","event":{"type":"message_start","message":{"role":"assistant","content":[]}}}"#,
             r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}"#,
             r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me look."}}}"#,
             r#"{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"mcp__sawmill__list_pages","input":{}}}}"#,
             r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}}}"#,
-            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__sawmill__list_pages","input":{}}]}}"#,
-            r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":[{"type":"text","text":"[]"}]}]}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Let me look."}]}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__sawmill__read_page","input":{"id":"abc"}}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":[{"type":"text","text":"{\"id\":\"abc\"}"},{"type":"text","text":"Its text."}]}]}}"#,
             r#"{"type":"stream_event","event":{"type":"message_start","message":{"role":"assistant","content":[]}}}"#,
             r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}}"#,
             r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}}"#,
@@ -382,9 +469,19 @@ mod tests {
         assert_eq!(
             events,
             [
+                Event::Conversation {
+                    id: "session-1".into()
+                },
                 text("Let me look."),
                 Event::Tool {
-                    name: "list_pages".into()
+                    id: "toolu_1".into(),
+                    name: "read_page".into(),
+                    input: json!({"id": "abc"}),
+                },
+                Event::ToolDone {
+                    id: "toolu_1".into(),
+                    failed: false,
+                    result: "{\"id\":\"abc\"}\nIts text.".into(),
                 },
                 text("\n\n"),
                 text("It has "),
@@ -402,6 +499,21 @@ mod tests {
         ]);
         assert!(events.is_empty());
         assert_eq!(stream.finish(&DONE).unwrap_err(), SIGNED_OUT);
+    }
+
+    #[test]
+    fn a_tool_that_failed_says_so() {
+        let (events, _) = read(&[
+            r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_2","type":"tool_result","is_error":true,"content":"No page has the id “x”."}]}}"#,
+        ]);
+        assert_eq!(
+            events,
+            [Event::ToolDone {
+                id: "toolu_2".into(),
+                failed: true,
+                result: "No page has the id “x”.".into(),
+            }]
+        );
     }
 
     #[test]
@@ -441,8 +553,15 @@ case "$1 $2" in
   "auth login") touch "$here/signed-in"; echo '{"loggedIn": true, "email": "ada@example.com", "subscriptionType": "max"}' > "$here/auth.json" ;;
   *)
     printf '%s\n' "$@" > "$here/arguments"
+    echo run >> "$here/runs"
     pwd > "$here/folder"
     cat > "$here/question"
+    case " $* " in *" --resume gone "*)
+      echo "No conversation found with session ID: gone" >&2
+      echo '{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"gone"}'
+      exit 1 ;;
+    esac
+    echo '{"type":"system","subtype":"init","session_id":"session-1"}'
     echo '{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello!"}}}'
     echo '{"type":"result","subtype":"success","is_error":false,"result":"Hello!"}'
     ;;
@@ -497,44 +616,127 @@ esac
             );
         }
 
+        impl Installed {
+            fn saved(&self, name: &str) -> String {
+                fs::read_to_string(self.dir.path().join(name)).unwrap()
+            }
+
+            /// What the program was last started with.
+            fn arguments(&self) -> Vec<String> {
+                self.saved("arguments").lines().map(str::to_string).collect()
+            }
+
+            fn ask(&self, request: &Request) -> (Answer, Vec<Event>) {
+                let mut events = Vec::new();
+                let answer = self
+                    .claude
+                    .ask(request, &Stop::default(), &mut |event| events.push(event))
+                    .unwrap();
+                (answer, events)
+            }
+        }
+
+        fn request(workspace: &Path, conversation: Conversation) -> Request {
+            Request {
+                prompt: "How many pages are there?".into(),
+                workspace: workspace.to_path_buf(),
+                conversation,
+                record: None,
+            }
+        }
+
+        fn after<'a>(arguments: &'a [String], flag: &str) -> &'a str {
+            &arguments[arguments.iter().position(|a| a == flag).unwrap() + 1]
+        }
+
         #[test]
         fn a_question_goes_in_with_only_the_workspaces_tools() {
             let installed = install();
             let workspace = tempfile::tempdir().unwrap();
-            let request = Request {
-                prompt: "How many pages are there?",
-                workspace: workspace.path(),
-            };
-            let mut events = Vec::new();
-            let answer = installed
-                .claude
-                .ask(&request, &Stop::default(), &mut |event| events.push(event))
-                .unwrap();
+            let (answer, events) = installed.ask(&request(workspace.path(), Conversation::Once));
             assert_eq!(answer.text, "Hello!");
-            assert_eq!(events, [text("Hello!")]);
-
-            let saved = |name: &str| fs::read_to_string(installed.dir.path().join(name)).unwrap();
-            assert_eq!(saved("question"), "How many pages are there?");
             assert_eq!(
-                fs::canonicalize(saved("folder").trim()).unwrap(),
+                events,
+                [
+                    Event::Conversation {
+                        id: "session-1".into()
+                    },
+                    text("Hello!")
+                ]
+            );
+
+            assert_eq!(installed.saved("question"), "How many pages are there?");
+            assert_eq!(
+                fs::canonicalize(installed.saved("folder").trim()).unwrap(),
                 fs::canonicalize(workspace.path()).unwrap()
             );
 
-            let arguments = saved("arguments");
-            let arguments: Vec<&str> = arguments.lines().collect();
-            let after = |flag: &str| arguments[arguments.iter().position(|a| *a == flag).unwrap() + 1];
+            let arguments = installed.arguments();
             // No built-in tools, and no servers but the app's own.
-            assert_eq!(after("--tools"), "");
-            assert!(arguments.contains(&"--strict-mcp-config"));
-            assert_eq!(after("--allowedTools"), "mcp__sawmill");
-            let servers: Value = serde_json::from_str(after("--mcp-config")).unwrap();
+            assert_eq!(after(&arguments, "--tools"), "");
+            assert!(arguments.iter().any(|a| a == "--strict-mcp-config"));
+            assert_eq!(after(&arguments, "--allowedTools"), "mcp__sawmill");
+            let servers: Value = serde_json::from_str(after(&arguments, "--mcp-config")).unwrap();
             let server = &servers["mcpServers"]["sawmill"];
             assert_eq!(
                 server["command"],
                 std::env::current_exe().unwrap().to_str().unwrap()
             );
             assert_eq!(server["args"], json!(["mcp", workspace.path()]));
-            assert_eq!(after("--system-prompt"), INSTRUCTIONS);
+            assert_eq!(after(&arguments, "--system-prompt"), INSTRUCTIONS);
+            // A question on its own leaves no session behind.
+            assert!(arguments.iter().any(|a| a == "--no-session-persistence"));
+        }
+
+        #[test]
+        fn a_conversation_is_kept_and_continued() {
+            let installed = install();
+            let workspace = tempfile::tempdir().unwrap();
+            installed.ask(&request(workspace.path(), Conversation::New));
+            let arguments = installed.arguments();
+            assert!(!arguments.iter().any(|a| a == "--no-session-persistence"));
+            assert!(!arguments.iter().any(|a| a == "--resume"));
+
+            installed.ask(&request(
+                workspace.path(),
+                Conversation::Continue("session-1".into()),
+            ));
+            let arguments = installed.arguments();
+            assert_eq!(after(&arguments, "--resume"), "session-1");
+            assert!(!arguments.iter().any(|a| a == "--no-session-persistence"));
+        }
+
+        #[test]
+        fn a_conversation_that_is_gone_starts_again() {
+            let installed = install();
+            let workspace = tempfile::tempdir().unwrap();
+            let (answer, events) =
+                installed.ask(&request(workspace.path(), Conversation::Continue("gone".into())));
+            assert_eq!(answer.text, "Hello!");
+            assert_eq!(
+                events[0],
+                Event::Conversation {
+                    id: "session-1".into()
+                }
+            );
+            assert_eq!(installed.saved("runs").lines().count(), 2);
+            assert!(!installed.arguments().iter().any(|a| a == "--resume"));
+        }
+
+        #[test]
+        fn a_run_is_kept_when_asked() {
+            let installed = install();
+            let workspace = tempfile::tempdir().unwrap();
+            let record = workspace.path().join("kept").join("run.jsonl");
+            let mut request = request(workspace.path(), Conversation::New);
+            request.record = Some(record.clone());
+            installed.ask(&request);
+            let kept = fs::read_to_string(record).unwrap();
+            assert_eq!(kept.lines().count(), 3);
+            assert!(
+                kept.lines()
+                    .all(|line| serde_json::from_str::<Value>(line).is_ok())
+            );
         }
     }
 }
