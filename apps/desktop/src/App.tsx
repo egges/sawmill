@@ -17,6 +17,7 @@ import { ChatButton, ChatPanel } from "./ChatPanel.tsx";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { importNotice } from "./importing.ts";
+import { keepLastPage, readLastPage } from "./lastPage.ts";
 import { log } from "./devlog.ts";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
 import { linkTarget } from "./links.ts";
@@ -84,6 +85,8 @@ function WorkspaceView({
 }) {
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  // The page list has arrived, and with it the page that was open last.
+  const [listed, setListed] = useState(false);
   // The open page's title while it's typed, for the title bar.
   const [draftTitle, setDraftTitle] = useState<{ id: string; title: string } | null>(null);
   // The open page's display options (text size, width), for the page and its menu.
@@ -144,14 +147,22 @@ function WorkspaceView({
 
   const reload = useCallback(async () => {
     try {
-      setPages(await api.listPages());
+      const list = await api.listPages();
+      setPages(list);
+      return list;
     } catch (e) {
       setError(errorText(e));
+      return [];
     }
   }, [setError]);
 
   useEffect(() => {
-    void reload();
+    // Start on the page that was open last here, if it's still there.
+    void reload().then((list) => {
+      const last = readLastPage(pathRef.current);
+      if (last && list.some((p) => p.id === last)) setSelected((now) => now ?? last);
+      setListed(true);
+    });
     const unlisten = [
       events.onSyncStatus(setStatus),
       events.onWorkspaceChanged(() => {
@@ -220,6 +231,10 @@ function WorkspaceView({
   useEffect(() => {
     if (selected && pages.length && !pages.some((p) => p.id === selected)) setSelected(null);
   }, [pages, selected]);
+
+  useEffect(() => {
+    if (selected) keepLastPage(workspace.path, selected);
+  }, [workspace.path, selected]);
 
   const select = async (id: string | null, find: string | null = null) => {
     await page.current?.flush();
@@ -404,7 +419,7 @@ function WorkspaceView({
               onOpenPage={(id) => void reload().then(() => select(id))}
               reader={reader}
             />
-          ) : (
+          ) : listed && (
             <div className="empty">
               <PagesArt />
               <h2>{pages.length ? "Pick up where you left off" : "A fresh, empty workspace"}</h2>
