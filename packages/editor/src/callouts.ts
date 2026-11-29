@@ -9,6 +9,18 @@
 // each have a fixed icon and colour; any other type (`> [!💡]`) is shown
 // with that text, an emoji, as its icon. The type is kept as written.
 // Clicking the icon picks one of the five types.
+//
+// Obsidian also writes a title after the marker, and `-` or `+` to start
+// the callout folded or open:
+//
+//     > [!faq]- Why two hours?
+//     > The batteries are old.
+//
+// The title is just the first line of the callout's text here, and the
+// fold sign is kept but does nothing. Two attributes remember how the
+// marker was written, so the file is saved as it was: `titled` (the first
+// line goes on the marker's line) and `fold`. GitHub only shows an alert
+// for a marker alone on its line, so we never add a title ourselves.
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import type { Node } from "@milkdown/kit/prose/model";
 import type { EditorState, Transaction } from "@milkdown/kit/prose/state";
@@ -52,7 +64,11 @@ export const calloutSchema = $nodeSchema("callout", () => ({
   group: "block",
   content: "block+",
   defining: true,
-  attrs: { type: { default: "NOTE", validate: "string" } },
+  attrs: {
+    type: { default: "NOTE", validate: "string" },
+    fold: { default: "", validate: "string" },
+    titled: { default: false, validate: "boolean" },
+  },
   parseDOM: [
     {
       tag: "div.page-callout",
@@ -64,7 +80,8 @@ export const calloutSchema = $nodeSchema("callout", () => ({
   parseMarkdown: {
     match: ({ type }) => type === "callout",
     runner: (state, node, type) => {
-      state.openNode(type, { type: (node as typeof node & { calloutType: string }).calloutType });
+      const { calloutType, fold, titled } = node as typeof node & CalloutNotes;
+      state.openNode(type, { type: calloutType, fold, titled });
       state.next(node.children);
       state.closeNode();
     },
@@ -73,10 +90,21 @@ export const calloutSchema = $nodeSchema("callout", () => ({
     match: (node) => node.type.name === "callout",
     runner: (state, node) => {
       // The marker as HTML, so it's written as it is (as text, `[` would be
-      // escaped). The house style puts a paragraph on the next line.
+      // escaped). The house style puts a paragraph on the next line, or,
+      // for a titled callout, the first line of text after it.
+      const marker = `[!${node.attrs.type}]${node.attrs.fold}`;
+      const first = node.firstChild!;
       state.openNode("blockquote");
-      state.addNode("html", undefined, `[!${node.attrs.type}]`);
-      state.next(node.content);
+      if (node.attrs.titled && first.type.name === "paragraph" && first.content.size > 0) {
+        state.openNode("paragraph");
+        state.addNode("html", undefined, `${marker} `);
+        state.next(first.content);
+        state.closeNode();
+        state.next(node.content.cut(first.nodeSize));
+      } else {
+        state.addNode("html", undefined, marker);
+        state.next(node.content);
+      }
       state.closeNode();
     },
   },
@@ -84,23 +112,29 @@ export const calloutSchema = $nodeSchema("callout", () => ({
 
 // --- Reading Markdown ---------------------------------------------------------
 
-interface MarkdownNode {
+/** What a callout read from Markdown carries, besides its blocks. */
+interface CalloutNotes {
+  calloutType: string;
+  fold: string;
+  titled: boolean;
+}
+
+interface MarkdownNode extends Partial<CalloutNotes> {
   type: string;
   value?: string;
   children?: MarkdownNode[];
-  calloutType?: string;
 }
 
-/** `[!TYPE]` alone on the first line of a quote. A title after it (Obsidian's `[!tip] Title`) keeps it a quote. */
-const MARKER = /^\[!([^\]\s]+)\][ \t]*(\n|$)/;
+/** `[!TYPE]` at the start of a quote, maybe with a fold sign, then the end of the line or a space. */
+const MARKER = /^\[!([^\]\s]+)\]([-+]?)(?:[ \t]+|$)/;
 
 /** Whether an HTML node is the marker the house style writes (see `joinMarker`). */
 export const isMarker = (node: { type: string; value?: unknown }) =>
-  node.type === "html" && typeof node.value === "string" && /^\[![^\]\s]+\]$/.test(node.value);
+  node.type === "html" && typeof node.value === "string" && /^\[![^\]\s]+\][-+]?$/.test(node.value);
 
 /**
- * Turns each quote whose first line is `[!TYPE]` into a callout of that
- * type, holding the rest of the quote, at every level.
+ * Turns each quote whose first line starts with `[!TYPE]` into a callout of
+ * that type, holding the rest of the quote, at every level.
  */
 export function groupCallouts(node: MarkdownNode): void {
   node.children?.forEach(groupCallouts);
@@ -108,11 +142,14 @@ export function groupCallouts(node: MarkdownNode): void {
   const first = node.children?.[0];
   const line = first?.type === "paragraph" ? first.children! : [];
   const match = line[0]?.type === "text" ? line[0].value!.match(MARKER) : null;
-  // Milkdown has already turned the line's end into a `break` node.
-  if (!first || !match || (!match[2] && line.length > 1 && line[1].type !== "break")) return;
+  if (!first || !match) return;
   node.type = "callout";
   node.calloutType = match[1];
+  node.fold = match[2];
   line[0].value = line[0].value!.slice(match[0].length);
+  // Milkdown has already turned the line's end into a `break` node; anything
+  // before it is a title.
+  node.titled = !!line[0].value || (line.length > 1 && line[1].type !== "break");
   if (!line[0].value) line.splice(0, line[1]?.type === "break" ? 2 : 1);
   if (!line.length) node.children!.shift();
 }
