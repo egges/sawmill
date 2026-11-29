@@ -51,10 +51,13 @@ The [PR template](.github/pull_request_template.md) asks for all of this.
 
 ## Reporting bugs
 
-Open an [issue](https://github.com/egges/sawmill/issues) with the steps,
-what happened and what you expected. The app's log (Settings › About › Log
-file) often shows what went wrong. The repository is public, so leave out
-anything private from your pages, emails or log.
+Open a [bug report](https://github.com/egges/sawmill/issues/new?template=bug.yml)
+with the steps, what happened and what you expected. The app's log
+(Settings › About › Log file) often shows what went wrong. The repository
+is public, so leave out anything private from your pages, emails or log.
+
+Found a security problem? Don't open an issue: report it privately, as
+[SECURITY.md](SECURITY.md) explains.
 
 Already reported? Add what you know to that issue rather than opening a new
 one, and likewise prefer helping with an open PR over opening a second one
