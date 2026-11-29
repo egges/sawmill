@@ -203,7 +203,7 @@ describe("moving by dragging", () => {
     expect(editor.save()).toBe("- text\n\n![](a.png)\n\nAfter.\n");
   });
 
-  test("the cursor ends up after the moved block's first line; an image or rule is selected instead", async () => {
+  test("the cursor ends up after the moved block's first line; a rule is selected instead", async () => {
     const editor = await open("A.\n\n- one\n  - inner\n\n```\ncode\n```\n");
     drop(editor, "one", "A", "before");
     const { selection } = editor.view.state;
@@ -213,6 +213,15 @@ describe("moving by dragging", () => {
     drop(editor, "code", "A", "before");
     expect(editor.view.state.selection.$from.parent.textContent).toBe("code");
     expect(editor.view.state.selection.$from.parentOffset).toBe(4);
+
+    // An image isn't selected: the cursor goes after it.
+    const image = await open("Text.\n\n![](a.png)\n");
+    const pic = blockAt(image.view.state.doc, image.view.state.doc.content.size - 3)!;
+    image.commands.moveBlockTo(pic, 0);
+    const after = image.view.state.selection;
+    expect(after).toBeInstanceOf(TextSelection);
+    expect(after.empty && after.$from.parent.firstChild?.type.name).toBe("image");
+    expect(after.$from.parentOffset).toBe(after.$from.parent.content.size);
 
     const rule = await open("---\n\nText.\n");
     rule.commands.moveBlockTo(blockAt(rule.view.state.doc, 0)!, rule.view.state.doc.content.size);
