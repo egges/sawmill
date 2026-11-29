@@ -20,7 +20,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -120,15 +120,24 @@ struct Account {
 }
 
 struct State {
-    /// The keychain is read once, the first time anything asks.
+    /// The keychain has been read. That happens once: in the background
+    /// from [`init`], or else the first time anything asks.
     loaded: bool,
+    /// [`init`] is reading it: wait for that instead of reading it again.
+    reading: bool,
+    /// After [`init`] read it: the open workspace was told who is signed in.
+    told: bool,
     account: Option<Account>,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
     loaded: false,
+    reading: false,
+    told: false,
     account: None,
 });
+/// Wakes whatever waits for the keychain to be read, or for `told`.
+static LOADED: Condvar = Condvar::new();
 /// The keychain service: the app identifier, set at startup.
 static SERVICE: OnceLock<String> = OnceLock::new();
 /// Debug builds keep the sign-in in this file instead of the keychain.
@@ -151,9 +160,11 @@ pub fn init(service: &str, dev_file: Option<PathBuf>, on_change: impl Fn() + Sen
     let _ = ON_CHANGE.set(Box::new(on_change));
     let (tx, rx) = mpsc::channel();
     if RENEWER.set(tx).is_ok() {
+        STATE.lock().unwrap().reading = true;
         std::thread::Builder::new()
             .name("github-renew".into())
             .spawn(move || {
+                read_keychain();
                 loop {
                     renew_if_needed();
                     match rx.recv_timeout(Duration::from_secs(60)) {
@@ -168,16 +179,57 @@ pub fn init(service: &str, dev_file: Option<PathBuf>, on_change: impl Fn() + Sen
 
 fn with_state<T>(f: impl FnOnce(&mut State) -> T) -> T {
     let mut state = STATE.lock().unwrap();
-    if !state.loaded {
-        state.loaded = true;
-        state.account = keychain_load();
+    while !state.loaded {
+        if state.reading {
+            state = LOADED.wait(state).unwrap();
+        } else {
+            state.loaded = true;
+            state.account = keychain_load();
+        }
     }
     f(&mut state)
+}
+
+/// Read the sign-in at startup without holding the state. That can take
+/// seconds, as macOS may ask the user first after an update, and only what
+/// needs the sign-in waits for it: opening a workspace doesn't.
+fn read_keychain() {
+    let account = keychain_load();
+    let signed_in = account.is_some();
+    {
+        let mut state = STATE.lock().unwrap();
+        state.account = account;
+        state.loaded = true;
+    }
+    LOADED.notify_all();
+    // Not before the waiters are woken: one may hold the session lock that
+    // `on_change` takes.
+    if signed_in && let Some(notify) = ON_CHANGE.get() {
+        notify();
+    }
+    STATE.lock().unwrap().told = true;
+    LOADED.notify_all();
+}
+
+/// Wait until the keychain has been read at startup and the open workspace
+/// knows who is signed in, so commits are by them.
+pub fn wait_until_read() {
+    let mut state = STATE.lock().unwrap();
+    while state.reading && !state.told {
+        state = LOADED.wait(state).unwrap();
+    }
 }
 
 /// The signed-in user, if any.
 pub fn user() -> Option<GitHubUser> {
     with_state(|s| s.account.as_ref().map(|a| a.user.clone()))
+}
+
+/// [`user`] as far as known now, without waiting: `None` while the keychain
+/// is still being read at startup. `init`'s `on_change` follows when it's
+/// read.
+pub fn known_user() -> Option<GitHubUser> {
+    STATE.lock().unwrap().account.as_ref().map(|a| a.user.clone())
 }
 
 /// Whether the access token is about to expire and is being renewed.
@@ -208,11 +260,30 @@ pub fn access_token() -> Option<String> {
 }
 
 /// Settings for every git command: the token for github.com only.
-pub fn git_config() -> Vec<(String, String)> {
+pub fn git_config(args: &[&str]) -> Vec<(String, String)> {
+    // Only these wait for the keychain.
+    if !reaches_remote(args) {
+        return Vec::new();
+    }
     match access_token() {
         Some(token) => vec![(format!("http.{GIT_HOST}.extraHeader"), auth_header(&token))],
         None => Vec::new(),
     }
+}
+
+/// Whether git `args` run a command that talks to the remote.
+fn reaches_remote(args: &[&str]) -> bool {
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match *arg {
+            "-c" | "-C" => {
+                args.next();
+            }
+            flag if flag.starts_with('-') => {}
+            command => return matches!(command, "fetch" | "push" | "ls-remote" | "clone" | "pull"),
+        }
+    }
+    false
 }
 
 fn auth_header(token: &str) -> String {
@@ -1212,6 +1283,20 @@ fn base64(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_commands_that_reach_the_remote_get_the_token() {
+        assert!(reaches_remote(&["fetch", "-q", "origin"]));
+        assert!(reaches_remote(&["-c", "http.x=y", "push", "origin"]));
+        assert!(reaches_remote(&["ls-remote", "--heads", "origin"]));
+        assert!(!reaches_remote(&["symbolic-ref", "-q", "HEAD"]));
+        assert!(!reaches_remote(&[
+            "-c",
+            "pack.writeReverseIndex=false",
+            "pack-objects"
+        ]));
+        assert!(!reaches_remote(&["remote", "get-url", "origin"]));
+    }
 
     #[test]
     fn reads_users_from_github_and_the_keychain() {

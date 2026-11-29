@@ -29,6 +29,7 @@ use tauri::{Emitter, Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    commands::app_started();
     let context = tauri::generate_context!();
     // `sawmill mcp [workspace]`: an MCP server on stdin and stdout for an AI
     // agent, instead of the window (see mcp.rs).
@@ -157,6 +158,7 @@ pub fn run() {
             commands::github_create_repo,
             commands::sync_status,
             commands::sync_now,
+            commands::workspace_shown,
             commands::list_pages,
             commands::read_page,
             commands::import_markdown,

@@ -332,7 +332,12 @@ impl SyncEngine {
             Some(head) => engine.check_format(&head)?,
             None => return Err(Error::InvalidState(format!("{expected} has no commits"))),
         }
-        engine.upgrade()?;
+        // The upgrade reads every page, so only when the format is behind.
+        // Old-layout files that arrive later come with a sync, which
+        // upgrades them.
+        if Workspace::new(&engine.root).format() < WORKSPACE_FORMAT {
+            engine.upgrade()?;
+        }
         Ok(engine)
     }
 

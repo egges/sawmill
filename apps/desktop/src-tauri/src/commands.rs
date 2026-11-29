@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use docsync::conflicts::find_conflicts;
 use docsync::{PageWrite, SyncEngine, VersionLabel, Workspace};
@@ -188,8 +189,13 @@ pub async fn set_device_name(
 // ---- workspaces ----------------------------------------------------------
 
 fn install(app: &AppHandle, state: &AppState, session: Session) -> WorkspaceInfo {
+    let mut guard = state.session.lock().unwrap();
+    // The keychain may have been read while it opened, before the session
+    // was here to be told who is signed in.
+    session.refresh_person();
     let info = session.info();
-    let old = state.session.lock().unwrap().replace(session);
+    let old = guard.replace(session);
+    drop(guard);
     // Stopping the old worker waits for a running sync, which may be stuck on
     // a slow network. Don't make the window wait for it.
     if let Some(old) = old {
@@ -864,6 +870,27 @@ pub async fn sync_status(state: State<'_, AppState>) -> CmdResult<Option<SyncSta
 pub async fn sync_now(state: State<'_, AppState>) -> CmdResult<()> {
     let guard = state.session.lock().unwrap();
     guard.as_ref().ok_or("No workspace is open")?.worker.sync_now();
+    Ok(())
+}
+
+/// When the app started, until the first page is shown.
+static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Call first thing: the log says how long the first page took.
+pub fn app_started() {
+    *STARTED.lock().unwrap() = Some(Instant::now());
+}
+
+/// The window shows the workspace's first page: the first sync may start.
+#[tauri::command]
+pub async fn workspace_shown(state: State<'_, AppState>) -> CmdResult<()> {
+    if let Some(started) = STARTED.lock().unwrap().take() {
+        let ms = started.elapsed().as_millis();
+        devlog::info("app", format!("First page shown {ms} ms after the app started"));
+    }
+    if let Some(session) = state.session.lock().unwrap().as_ref() {
+        session.worker.shown();
+    }
     Ok(())
 }
 

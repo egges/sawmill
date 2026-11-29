@@ -2,7 +2,7 @@ import { ask, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
-import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { type Conflict, type Page, type PageDisplay, type PageProperties as Properties, aiApi, api, errorText } from "./api.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
@@ -43,6 +43,8 @@ interface PageViewProps {
   display: PageDisplay | null;
   /** The page's display options as read from disk (on load, and when changed elsewhere). */
   onDisplay: (display: PageDisplay) => void;
+  /** The page was read (or couldn't be). */
+  onLoaded?: () => void;
   onDeleted: () => void;
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
@@ -55,7 +57,7 @@ interface PageViewProps {
 /** Loads the page, then hands over to the editor once it has the body, or to the database page. */
 export function PageView(props: PageViewProps) {
   const [page, setPage] = useState<Page | null>(null);
-  const { id, onError, onRenamed } = props;
+  const { id, onError, onRenamed, onLoaded } = props;
   useEffect(() => {
     let cancelled = false;
     api
@@ -66,14 +68,18 @@ export function PageView(props: PageViewProps) {
         // Front matter became the title: the sidebar should show it.
         if (p.metaChanged) onRenamed();
       })
-      .catch((e) => onError(errorText(e)));
+      .catch((e) => onError(errorText(e)))
+      .finally(() => onLoaded?.());
     return () => {
       cancelled = true;
     };
     // Not on onRenamed: it only rereads the page list, so a new one needn't reload the page.
   }, [id, onError]);
+  // The same object until the page is read again: the views redo their
+  // setup when it changes.
+  const database = useMemo(() => page?.database && { ...page, database: page.database }, [page]);
   if (!page) return <div className="page" />;
-  if (page.database) return <DatabasePageView {...props} initial={{ ...page, database: page.database }} />;
+  if (database) return <DatabasePageView {...props} initial={database} />;
   return <LoadedPage {...props} initial={page} />;
 }
 

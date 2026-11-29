@@ -295,7 +295,26 @@ function WorkspaceView({
     }
   };
 
-  const onDisplay = useCallback((id: string, d: PageDisplay) => setDisplay({ id, display: d }), []);
+  // Stable for the open page: its views reread when these change.
+  const onDisplay = useCallback(
+    (d: PageDisplay) => selected && setDisplay({ id: selected, display: d }),
+    [selected],
+  );
+  const onTitleChange = useCallback(
+    (title: string) => selected && setDraftTitle({ id: selected, title }),
+    [selected],
+  );
+  // The first page is on screen (or there's none to show): the first sync
+  // waits for that, so it doesn't hold up reading the page.
+  const shown = useRef(false);
+  const onShown = useCallback(() => {
+    if (shown.current) return;
+    shown.current = true;
+    void api.workspaceShown();
+  }, []);
+  useEffect(() => {
+    if (listed && !selected) onShown();
+  }, [listed, selected, onShown]);
   const changeDisplay = async <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => {
     if (!selected || display?.id !== selected) return;
     const before = display.display;
@@ -408,9 +427,10 @@ function WorkspaceView({
               reveal={reveal}
               onOpenLink={openLink}
               onRenamed={reload}
-              onTitleChange={(title) => setDraftTitle({ id: selected, title })}
+              onTitleChange={onTitleChange}
               display={openDisplay}
-              onDisplay={(d) => onDisplay(selected, d)}
+              onDisplay={onDisplay}
+              onLoaded={onShown}
               onDeleted={async () => {
                 setSelected(null);
                 await reload();

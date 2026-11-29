@@ -34,6 +34,9 @@ pub struct Timing {
     /// How long to wait for more files after something arrives in a folder
     /// remote, before syncing.
     pub remote_delay: Duration,
+    /// The first sync waits for the window to show the first page, as it
+    /// holds the lock reading a page needs, but no longer than this.
+    pub first_sync_delay: Duration,
 }
 
 impl Default for Timing {
@@ -44,6 +47,7 @@ impl Default for Timing {
             focus_min_gap: Duration::from_secs(10),
             change_delay: Duration::from_millis(300),
             remote_delay: Duration::from_secs(2),
+            first_sync_delay: Duration::from_secs(5),
         }
     }
 }
@@ -95,6 +99,7 @@ enum Msg {
     RemoteChanged,
     SyncNow,
     Focused,
+    Shown,
     Stop,
 }
 
@@ -144,6 +149,11 @@ impl SyncWorker {
 
     pub fn focused(&self) {
         let _ = self.tx.send(Msg::Focused);
+    }
+
+    /// The window shows the first page: time for the first sync.
+    pub fn shown(&self) {
+        let _ = self.tx.send(Msg::Shown);
     }
 
     /// The most recent status, for a window that subscribed to status events
@@ -253,7 +263,7 @@ impl<E: Events> Loop<E> {
             timing,
             commit_at: None,
             changed_at: None,
-            sync_at: Instant::now(),
+            sync_at: Instant::now() + timing.first_sync_delay,
             sync_reason: "workspace opened",
             last_sync: None,
             last_synced: None,
@@ -262,6 +272,9 @@ impl<E: Events> Loop<E> {
     }
 
     fn run(mut self, rx: mpsc::Receiver<Msg>) {
+        // Commits are by the person signed in, read from the keychain at
+        // startup; macOS may ask the user first.
+        crate::github::wait_until_read();
         loop {
             let next = [self.commit_at, self.changed_at, Some(self.sync_at)]
                 .into_iter()
@@ -269,12 +282,18 @@ impl<E: Events> Loop<E> {
                 .min()
                 .expect("sync_at is always set");
             let now = Instant::now();
+            // Nothing moves the first sync earlier than the window showing
+            // the first page.
+            let first = self.last_sync.is_none();
             match rx.recv_timeout(next.saturating_duration_since(now)) {
                 Ok(Msg::Edited) => self.commit_at = Some(now + self.timing.commit_delay),
                 Ok(Msg::FilesChanged) => {
                     self.changed_at.get_or_insert(now + self.timing.change_delay);
                     self.commit_at = Some(now + self.timing.commit_delay);
                 }
+                Ok(Msg::Shown) if first => self.sync_at = now,
+                Ok(Msg::SyncNow | Msg::Focused | Msg::RemoteChanged) if first => {}
+                Ok(Msg::Shown) => {}
                 Ok(Msg::SyncNow) => {
                     self.sync_at = now;
                     self.sync_reason = "requested";
@@ -511,6 +530,7 @@ mod tests {
             focus_min_gap: Duration::from_secs(3600),
             change_delay: Duration::from_millis(20),
             remote_delay: Duration::from_millis(20),
+            first_sync_delay: Duration::ZERO,
         }
     }
 
@@ -545,6 +565,22 @@ mod tests {
         Workspace::new(dir.path()).create_page("New", None).unwrap();
         worker.edit_notifier()();
         wait_until(|| engine.head().unwrap() != head);
+    }
+
+    #[test]
+    fn the_first_sync_waits_for_the_window_to_show_a_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = engine(dir.path(), "laptop", None);
+        let events = Recorder::default();
+        let mut timing = fast();
+        timing.first_sync_delay = Duration::from_secs(3600);
+        let worker = SyncWorker::start(engine, false, events.clone(), timing);
+        worker.sync_now();
+        worker.focused();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(worker.last_status(), None);
+        worker.shown();
+        events.wait_for("LocalOnly");
     }
 
     #[test]
