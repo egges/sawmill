@@ -7,6 +7,24 @@ description: Standard working guidelines for the Sawmill codebase. Use for any d
 
 Follow these whenever you work in this repo.
 
+## Work in a worktree
+
+Several development jobs run at the same time, so each one gets its own
+git worktree; nobody edits the main checkout directly.
+
+- **Before changing any file**, make a worktree on a new branch from the
+  latest `origin/main`: `git fetch origin && git worktree add
+  .claude/worktrees/<name> -b <branch> origin/main` (or `EnterWorktree`),
+  and do all the work there. Questions that only read the code need none.
+- A new worktree has no `target/` or `node_modules`: run `npm install` in
+  `apps/desktop` and `packages/editor` before building or testing there.
+  The first Cargo build there starts from scratch.
+- **When the PR is merged**, clean up: leave the worktree, `git worktree
+  remove .claude/worktrees/<name>`, delete the branch locally and on
+  GitHub (`git branch -D <branch>`, `git push origin --delete <branch>` if
+  the merge didn't), `git worktree prune`, and `git pull` on `main` in the
+  main checkout.
+
 ## Code quality: the housekeeping skill
 
 - The rules for simple, well-designed code (shortest solution, KISS, YAGNI,
@@ -329,4 +347,6 @@ Issues hold the concrete work.
 
 ## Merging PRs
 
-- After merging a PR, switch the checkout back to `main` (and pull) **before** settling/organizing the thread.
+- After merging a PR, clean up its worktree and branch and pull `main` in
+  the main checkout (see "Work in a worktree") **before** settling/organizing
+  the thread.
