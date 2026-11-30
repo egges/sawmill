@@ -127,6 +127,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_workspaces,
+            commands::workspace_asks_trust,
             commands::open_workspace,
             commands::clone_workspace,
             commands::create_workspace,

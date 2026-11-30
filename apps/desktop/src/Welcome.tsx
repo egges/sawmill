@@ -20,6 +20,7 @@ import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 import { SawSpinner, Wordmark } from "./Graphics.tsx";
 import { pickFolder } from "./menu.ts";
 import { folderOfRemote, isFolderRemote } from "./remotes.ts";
+import { locateFolder, openFolder } from "./trust.ts";
 
 /** The workspaces to offer on the welcome screen: the known ones that aren't open (missing, or they didn't open). */
 export function otherWorkspaces(entries: WorkspaceEntry[]): WorkspaceEntry[] {
@@ -305,7 +306,7 @@ function StartStep({
                     void run(async () => {
                       if (!entry.missing) return api.openWorkspace(entry.path);
                       const path = await pickFolder(`Where is “${entry.name}” now?`);
-                      return path ? api.locateWorkspace(entry.path, path) : null;
+                      return path ? locateFolder(entry.path, path) : null;
                     })
                   }
                 >
@@ -342,7 +343,7 @@ function StartStep({
           onClick={() =>
             void run(async () => {
               const path = await pickFolder("Open a workspace");
-              return path ? api.openWorkspace(path) : null;
+              return path ? openFolder(path) : null;
             })
           }
         >
@@ -593,6 +594,9 @@ function JoinFolder({ known, cloud, folders, busy, run, setError }: StepProps) {
     try {
       const found = await api.workspacesInFolder(path);
       if (found.length === 1) await run(() => api.joinWorkspace(found[0]!.path));
+      // A workspace's own folder (copied here, or closed before) rather than
+      // where it syncs: open it as it is, once they trust it.
+      else if (found.length === 0 && (await api.workspaceAsksTrust(path))) await run(() => openFolder(path));
       else if (found.length === 0) setError("There's no workspace there: look for a folder ending in “.docsync”.");
       else setPicked(found);
     } catch (e) {

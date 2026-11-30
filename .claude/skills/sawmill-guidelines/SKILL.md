@@ -136,6 +136,12 @@ Follow these whenever you work in this repo.
   stable values (`useMemo`, `useCallback`), never `{ ...page }` or an
   inline arrow: each render would rerun the effect, and that renders again
   without end. A repeated "Opened … page" line in the log is the sign.
+- Git runs with a folder's own `.git/config`, which can name programs to
+  start (`core.fsmonitor`, among others). A command that opens a workspace
+  in a folder the person chose calls `check_trust` (commands/workspace.rs)
+  before anything runs Git there, and the window reaches it through
+  `openFolder` / `locateFolder` (trust.ts), which ask first. Folders on
+  the device's list need no question.
 - After an update, macOS can take seconds to hand over the keychain (it may
   ask the user). Nothing on the way to the first page may wait for
   `github::user()` or `access_token()`: use `github::known_user()`, and

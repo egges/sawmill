@@ -98,12 +98,37 @@ fn entries(app: &AppHandle, state: &AppState) -> Vec<WorkspaceEntry> {
     entries
 }
 
+/// Whether the window has to ask the person before it opens the folder
+/// `path`; see [`workspaces::AppSettings::asks_trust`].
+#[tauri::command]
+pub async fn workspace_asks_trust(app: AppHandle, path: PathBuf) -> CmdResult<bool> {
+    Ok(load_settings(&app).asks_trust(&path))
+}
+
+/// Refuse a folder that holds a workspace from elsewhere, unless the person
+/// said they trust it. Every command that opens a folder the person chose
+/// goes through this, before Git runs in it.
+fn check_trust(app: &AppHandle, path: &Path, trusted: bool) -> CmdResult<()> {
+    if trusted || !load_settings(app).asks_trust(path) {
+        return Ok(());
+    }
+    Err(format!(
+        "{} isn't on this device's list of workspaces. It opens once you've said you trust \
+         the folder.",
+        path.display()
+    ))
+}
+
+/// Open the space in `path`, or make one there if the folder is empty.
+/// `trusted`: the person agreed to open a workspace from elsewhere.
 #[tauri::command]
 pub async fn open_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
     path: PathBuf,
+    trusted: bool,
 ) -> CmdResult<WorkspaceInfo> {
+    check_trust(&app, &path, trusted)?;
     let events = WindowEvents::new(&app, &path);
     let session = blocking("open_workspace", move || Session::open_or_create(&path, events)).await?;
     Ok(install(&app, &state, session))
@@ -270,17 +295,20 @@ pub async fn forget_workspace(app: AppHandle, path: PathBuf) -> CmdResult<()> {
 }
 
 /// The workspace listed at `from` is now in `to` (moved outside the app, or
-/// on a drive that's mounted elsewhere): open it there.
+/// on a drive that's mounted elsewhere): open it there. `trusted` as for
+/// [`open_workspace`]: the app can't tell that `to` is the folder it knew.
 #[tauri::command]
 pub async fn locate_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
     from: PathBuf,
     to: PathBuf,
+    trusted: bool,
 ) -> CmdResult<WorkspaceInfo> {
     if !workspaces::is_workspace(&to) {
         return Err(format!("{} doesn't hold a workspace.", to.display()));
     }
+    check_trust(&app, &to, trusted)?;
     let events = WindowEvents::new(&app, &to);
     let opened = to.clone();
     let session = blocking("locate_workspace", move || {

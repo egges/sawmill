@@ -21,6 +21,7 @@ import { onMenuKeyDown, pickFolder, useDismiss } from "./menu.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { tip } from "./shortcuts.ts";
+import { locateFolder } from "./trust.ts";
 import { WorkspaceNameInput } from "./WorkspaceName.tsx";
 
 /** Markdown files, or a whole folder (an Obsidian vault, a Notion export, a docs folder), to import. */
@@ -95,7 +96,7 @@ export function SpaceHeader({
 
   const locate = async () => {
     const path = await pickFolder(`Where is “${entry.name}” now?`);
-    if (path) await onSpacesChange(() => api.locateWorkspace(entry.path, path));
+    if (path) await onSpacesChange(() => locateFolder(entry.path, path));
   };
 
   const item = (icon: ReactNode, label: string, act: () => void) => (
