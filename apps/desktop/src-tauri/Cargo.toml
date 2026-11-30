@@ -2,8 +2,8 @@
 name = "sawmill"
 version = "0.1.0"
 edition = "2024"
-# Tauri 2 needs 1.90; docsync itself still supports 1.89.
-rust-version = "1.90"
+# notify 9 needs 1.91; docsync itself still supports 1.89.
+rust-version = "1.91"
 description = "Desktop app: Tauri 2 shell around docsync and the page editor"
 publish = false
 
@@ -24,7 +24,7 @@ dirs = "7"
 gethostname = "1.1"
 getrandom = "0.4"
 keyring = "4"
-notify = "8.2"
+notify = "9"
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
