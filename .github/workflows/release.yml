@@ -103,7 +103,7 @@ jobs:
           security list-keychains -d user -s "$keychain" \
             $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/cert.p12"
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -132,16 +132,9 @@ jobs:
             Installed apps update themselves.
           releaseDraft: false
           prerelease: false
-          includeUpdaterJson: true
-      # The .dmg gets a name without the version, so
-      # releases/latest/download/Sawmill_aarch64.dmg always links to the
-      # newest one (for the website and the README).
-      - name: Give the .dmg a stable name
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          dmg="Sawmill_${GITHUB_REF_NAME#v}_aarch64.dmg"
-          cp "apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/$dmg" \
-            "$RUNNER_TEMP/Sawmill_aarch64.dmg"
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/Sawmill_aarch64.dmg" --clobber
-          gh release delete-asset "$GITHUB_REF_NAME" "$dmg" --yes
+          uploadUpdaterJson: true
+          # Names without the version, so
+          # releases/latest/download/Sawmill_aarch64.dmg always links to the
+          # newest one (for the website and the README). latest.json gives
+          # the app the update's own link, whatever its name.
+          releaseAssetNamePattern: "[name]_[arch][ext]"
