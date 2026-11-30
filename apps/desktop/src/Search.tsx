@@ -1,27 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus, FileText, Search as SearchIcon, TextSearch } from "lucide-react";
-import type { PageSummary, TextMatch } from "./api.ts";
+import { type TextMatch, spaceApi } from "./api.ts";
 import { log } from "./devlog.ts";
-import { type SearchAction, type SearchResult, highlight, searchSections } from "./search.ts";
-import { useSpace } from "./space.ts";
+import { type SearchAction, type SearchResult, type SearchSpace, highlight, searchSections } from "./search.ts";
 
 const ICONS = { page: FileText, text: TextSearch, create: FilePlus };
 
-/** ⌘K: search page titles and page text; Enter opens the result, or creates a page with the typed title. */
+/**
+ * ⌘K: search page titles and page text in every open space; Enter opens the
+ * result, or creates a page with the typed title in the current space.
+ */
 export function Search({
-  pages,
+  spaces,
   onAction,
   onClose,
 }: {
-  pages: PageSummary[];
+  /** Every open space, the current one first. */
+  spaces: SearchSpace[];
   onAction: (action: SearchAction) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   // By key, so the highlighted result stays put when text matches arrive.
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const text = useTextSearch(query);
-  const sections = useMemo(() => searchSections(pages, query, text), [pages, query, text]);
+  const paths = spaces.map((s) => s.path).join("\n");
+  const text = useTextSearch(paths, query);
+  const sections = useMemo(() => searchSections(spaces, query, text), [spaces, query, text]);
   const results = sections.flatMap((s) => s.results);
   const active = Math.max(0, results.findIndex((r) => r.key === activeKey));
   const setActive = (i: number) => setActiveKey(results[i]?.key ?? null);
@@ -43,6 +47,13 @@ export function Search({
           autoFocus
           className="search-input"
           placeholder="Search pages, or type a title for a new page"
+          // No macOS typing suggestions: while one shows, the first click
+          // on a result only closes it. (React's types don't know
+          // `writingsuggestions` yet, hence the spread.)
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          {...{ writingsuggestions: "false" }}
           value={query}
           role="combobox"
           aria-expanded
@@ -141,24 +152,40 @@ function ResultRow({
   );
 }
 
-/** Text matches for `query`, shortly after typing stops. Stale answers are dropped. */
-function useTextSearch(query: string): TextMatch[] {
-  const [matches, setMatches] = useState<{ query: string; matches: TextMatch[] }>({ query: "", matches: [] });
-  const api = useSpace();
+/**
+ * Text matches for `query` in each space (`paths`, one per line), by path,
+ * shortly after typing stops. Stale answers are dropped.
+ */
+function useTextSearch(paths: string, query: string): Record<string, TextMatch[]> {
+  const [matches, setMatches] = useState<{ query: string; bySpace: Record<string, TextMatch[]> }>({
+    query: "",
+    bySpace: {},
+  });
   useEffect(() => {
     const q = query.trim();
     if (!q) return;
     let current = true;
     const timer = setTimeout(() => {
-      api
-        .searchText(q)
-        .then((found) => current && setMatches({ query: q, matches: found }))
-        .catch((e) => log("warn", "ui", `Text search failed: ${String(e)}`));
+      for (const space of paths.split("\n")) {
+        spaceApi(space)
+          .searchText(q)
+          .then(
+            (found) =>
+              current &&
+              setMatches((now) => ({
+                query: q,
+                bySpace: { ...(now.query === q ? now.bySpace : {}), [space]: found },
+              })),
+          )
+          .catch((e) => log("warn", "ui", `Text search in ${space} failed: ${String(e)}`));
+      }
     }, 120);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [api, query]);
-  return matches.query === query.trim() ? matches.matches : [];
+  }, [paths, query]);
+  return matches.query === query.trim() ? matches.bySpace : NONE;
 }
+
+const NONE: Record<string, TextMatch[]> = {};

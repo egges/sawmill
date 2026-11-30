@@ -444,9 +444,16 @@ function WorkspaceView({
     void select(current.path, order[next].id);
   };
 
+  // Every open space for ⌘K, the current one first: a new page goes there.
+  const searchSpaces = [current, ...open.filter((w) => w !== current)].map((w) => ({
+    path: w.path,
+    name: w.name,
+    pages: pages[w.path] ?? [],
+  }));
+
   const runSearch = (action: SearchAction) => {
     setDialog(null);
-    if (action.kind === "openPage") void select(current.path, action.id, action.reveal ?? null);
+    if (action.kind === "openPage") void select(action.space, action.id, action.reveal ?? null);
     else void create(current.path, null, action.title);
   };
 
@@ -610,7 +617,9 @@ function WorkspaceView({
             onClose={dev.toggle}
           />
         )}
-        {dialog === "search" && <Search pages={shownPages} onAction={runSearch} onClose={() => setDialog(null)} />}
+        {dialog === "search" && (
+          <Search spaces={searchSpaces} onAction={runSearch} onClose={() => setDialog(null)} />
+        )}
         {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
         {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
         {dialog === "settings" && (

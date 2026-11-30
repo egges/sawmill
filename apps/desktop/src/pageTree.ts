@@ -82,9 +82,15 @@ export function search(pages: PageSummary[], query: string): PageSummary[] {
   if (!q) return displayOrder(pages);
   const scored: [number, PageSummary][] = [];
   for (const page of displayOrder(pages)) {
-    const title = (page.title || "Untitled").toLowerCase();
-    const score = title.startsWith(q) ? 0 : title.split(/\s+/).some((w) => w.startsWith(q)) ? 1 : title.includes(q) ? 2 : -1;
+    const score = titleRank(page.title, q);
     if (score >= 0) scored.push([score, page]);
   }
   return scored.sort((a, b) => a[0] - b[0]).map(([, page]) => page);
+}
+
+/** How well a title matches a search, best first: 0 if it starts with it, 1 if a word does, 2 if it appears anywhere, -1 if not at all. */
+export function titleRank(title: string, query: string): number {
+  const t = (title || "Untitled").toLowerCase();
+  const q = query.trim().toLowerCase();
+  return t.startsWith(q) ? 0 : t.split(/\s+/).some((w) => w.startsWith(q)) ? 1 : t.includes(q) ? 2 : -1;
 }

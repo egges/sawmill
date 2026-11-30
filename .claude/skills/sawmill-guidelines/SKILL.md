@@ -166,6 +166,12 @@ Follow these whenever you work in this repo.
   of the window; app.css only imports them, and their order is the cascade.
   Put a rule in the file for its part, and check a move between files
   doesn't change which rule wins.
+- A field with a list of results to click under it (⌘K search) needs
+  macOS's typing suggestions off: while one shows, the first click only
+  closes it. `autoComplete="off"`, `autoCorrect="off"`,
+  `spellCheck={false}` and `writingsuggestions="false"` (by a spread:
+  React's types don't know it yet), as Search.tsx does. Playwright's
+  WebKit never shows them, so a browser check won't catch it.
 - `textarea` doesn't take the app's font by itself (styles/base.css sets
   it for `button` and `input` only): give it `font: inherit`.
 
