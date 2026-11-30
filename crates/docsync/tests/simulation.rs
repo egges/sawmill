@@ -27,7 +27,7 @@ use std::collections::{HashMap, HashSet};
 use common::{Device, Net, real_git};
 use docsync::GitBackend;
 use docsync::git::Oid;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use serde_json::{Map, Value, json};
 
