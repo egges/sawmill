@@ -2,17 +2,17 @@
 // that can be found (pages by title, text in pages, and later databases,
 // rows, …) adds a section here; the palette only shows them.
 import type { PageSummary, TextMatch } from "./api.ts";
-import { ancestry, search as searchTitles } from "./pageTree.ts";
+import { ancestry, search as searchTitles, titleRank } from "./pageTree.ts";
 
 export type SearchAction =
-  | { kind: "openPage"; id: string; reveal?: string }
+  | { kind: "openPage"; space: string; id: string; reveal?: string }
   | { kind: "createPage"; title: string };
 
 export interface SearchResult {
   key: string;
   icon: "page" | "text" | "create";
   title: string;
-  /** Where it is, such as the parent pages. */
+  /** Where it is: the space (when there's more than one) and the parent pages. */
   detail?: string;
   /** For text matches: the line, split around the match. */
   snippet?: { before: string; matched: string; after: string };
@@ -24,54 +24,86 @@ interface SearchSection {
   results: SearchResult[];
 }
 
+/** An open space, as search sees it. */
+export interface SearchSpace {
+  path: string;
+  name: string;
+  pages: PageSummary[];
+}
+
 const MAX_TITLES = 30;
 
 /**
- * Sections for `query`. `text` is the result of searching page text for the
- * same query (empty until it arrives).
+ * Sections for `query` over every open space, the current one (where a new
+ * page goes) first. `text` holds each space's matches in page text for the
+ * same query, by its path (missing until they arrive).
  */
-export function searchSections(pages: PageSummary[], query: string, text: TextMatch[]): SearchSection[] {
+export function searchSections(
+  spaces: SearchSpace[],
+  query: string,
+  text: Record<string, TextMatch[]>,
+): SearchSection[] {
   const q = query.trim();
-  const byId = new Map(pages.map((p) => [p.id, p]));
-  const pathOf = (id: string) => ancestry(pages, id).join(" / ") || undefined;
+  const several = spaces.length > 1;
+  const where = (space: SearchSpace, path?: string) =>
+    [several ? space.name : null, path || null].filter(Boolean).join(" · ") || undefined;
+  const pathOf = (space: SearchSpace, id: string) => ancestry(space.pages, id).join(" / ");
   const sections: SearchSection[] = [];
 
-  const titled = searchTitles(pages, q).slice(0, MAX_TITLES);
+  // Best matches first, from any space; a tie keeps the spaces' order.
+  const titled = spaces
+    .flatMap((space) => searchTitles(space.pages, q).map((page) => ({ space, page })))
+    .sort((a, b) => (q ? titleRank(a.page.title, q) - titleRank(b.page.title, q) : 0))
+    .slice(0, MAX_TITLES);
   if (titled.length) {
     sections.push({
       label: q ? "Pages" : "All pages",
-      results: titled.map((page) => ({
-        key: `page:${page.id}`,
+      results: titled.map(({ space, page }) => ({
+        key: `page:${space.path}\n${page.id}`,
         icon: "page",
         title: page.title || "Untitled",
-        detail: pathOf(page.id),
-        action: { kind: "openPage", id: page.id },
+        detail: where(space, pathOf(space, page.id)),
+        action: { kind: "openPage", space: space.path, id: page.id },
       })),
     });
   }
 
-  const inText = q ? text.filter((m) => byId.has(m.page)) : [];
+  const inText = q
+    ? spaces.flatMap((space) => {
+        const byId = new Map(space.pages.map((p) => [p.id, p]));
+        return (text[space.path] ?? []).flatMap((m) => {
+          const page = byId.get(m.page);
+          return page ? [{ space, page, m }] : [];
+        });
+      })
+    : [];
   if (inText.length) {
     sections.push({
       label: "In pages",
-      results: inText.map((m) => {
-        const page = byId.get(m.page)!;
-        return {
-          key: `text:${m.page}`,
-          icon: "text",
-          title: page.title || "Untitled",
-          detail: m.count > 1 ? `${m.count} matches` : undefined,
-          snippet: { before: m.before, matched: m.matched, after: m.after },
-          action: { kind: "openPage", id: m.page, reveal: q },
-        };
-      }),
+      results: inText.map(({ space, page, m }) => ({
+        key: `text:${space.path}\n${m.page}`,
+        icon: "text",
+        title: page.title || "Untitled",
+        detail: where(space, m.count > 1 ? `${m.count} matches` : undefined),
+        snippet: { before: m.before, matched: m.matched, after: m.after },
+        action: { kind: "openPage", space: space.path, id: m.page, reveal: q },
+      })),
     });
   }
 
-  if (q && !pages.some((p) => p.title.toLowerCase() === q.toLowerCase())) {
+  const here = spaces[0];
+  if (q && here && !here.pages.some((p) => p.title.toLowerCase() === q.toLowerCase())) {
     sections.push({
       label: "Create",
-      results: [{ key: "create", icon: "create", title: `New page “${q}”`, action: { kind: "createPage", title: q } }],
+      results: [
+        {
+          key: "create",
+          icon: "create",
+          title: `New page “${q}”`,
+          detail: several ? `in ${here.name}` : undefined,
+          action: { kind: "createPage", title: q },
+        },
+      ],
     });
   }
   return sections;
