@@ -4,9 +4,9 @@ The order of the work. Why it is in this order, and when that changed, is
 in [decisions.md](decisions.md). Concrete work is tracked in GitHub issues;
 an item that has one shows its number.
 
-Where we are (2026-11-29): steps 1 to 4 are done and an installed release is
-in daily use, with an AI chat and writing commands. Next are the **First**
-items of step 5, for the email agent and the video pipeline.
+Where we are (2026-11-30): steps 1 to 4 are done and an installed release is
+in daily use, with an AI chat and writing commands. Next is the first part
+of step 5, for the email agent and the video pipeline.
 
 Finished items are kept to one line, with the PRs where the details are.
 How things work is in the design notes: [sync-design.md](sync-design.md),
@@ -88,30 +88,84 @@ check. Drafts with review and apply come in step 5.
 
 An agent becomes something that lasts: a teammate defined by files in the
 space, with instructions, rules and connections
-([agents-design.md](agents-design.md)).
+([agents-design.md](agents-design.md)). How agents show in the window was
+decided on 2026-11-30
+([product-design.md](product-design.md#the-window),
+[agents-design.md](agents-design.md#in-the-window)).
 
-The items marked **First** come right after step 4, so the email agent and
-the video pipeline can be used daily; the rest follows.
+### First: the email agent and the video pipeline
 
-- [ ] **Agent format.** **First.** `agents/<id>/` with `agent.json`,
-      skills, scripts, databases and an optional `ui/`; device-only state
-      in `.docsync/`. Agents are entities in the sync engine, like pages
-      and databases.
-- [ ] **Running an agent.** **First.** Start an agent from the app (a
-      button on the agent, or a message to it in a thread), through the
-      harness from step 4. Its changes go straight in, as the chat's do,
-      until drafts arrive below. An agent's scripts need the harness's own
-      tools for files and commands, so its permission requests are answered
-      in the thread.
-- [ ] **Rules.** **First,** in a simple form: an action with side effects,
-      such as sending an email, waits for an "Approve" card in the thread.
-      Later the full rules: what an agent does alone and what it asks
-      first, enforced by the app.
-- [ ] **Connections.** **First** for credentials: they stay in the system
-      keychain and never sync. Then outside services through MCP servers,
-      with the scopes the agent may use.
-- [ ] **Agent profile.** A page per agent that says in plain words what it
-      may do, with its recent activity, and "Agents" in the sidebar.
+Right after step 4 and in this order, so both can be used daily.
+
+- [ ] **Agent format.** `agents/<id>/` with `agent.json`, skills (each
+      with an id and a title), notes, a record per run, scripts, databases
+      and an optional `ui/`; device-only state in `.docsync/`. Agents are
+      entities in the sync engine, like pages and databases.
+- [ ] **Agent panel.** The AI chat becomes the place to talk to any agent:
+      a picker with the built-in Assistant (the chat as it is now) and the
+      space's agents, a line above the message box that says what the
+      conversation is about, and several conversations going on at once
+      (today there is one answer at a time).
+- [ ] **Running an agent.** Start an agent from the panel: a skill's button
+      on the pages the agent works on, or a message to it. Its changes go
+      straight in, as the chat's do, until drafts arrive below. An agent's
+      scripts need the harness's own tools for files and commands, so its
+      permission requests are answered in the conversation.
+- [ ] **Rules,** in a simple form: an action with side effects, such as
+      sending an email, waits for approval. Later the full rules: what an
+      agent does alone and what it asks first, enforced by the app.
+- [ ] **Connections,** for credentials: they stay in the system keychain
+      and never sync. Later outside services through MCP servers, with the
+      scopes the agent may use.
+- [ ] **Agents in the sidebar, and the agent page.** "Agents" above the page
+      tree opens the list. An agent's page says in plain words what it may
+      do, lists its skills, which open in the page editor, and shows its
+      activity from the run records, so on every device. How long records
+      are kept is a setting (7, 30 or 90 days, a year, never clear), and one
+      can be deleted by hand. A new agent starts as a conversation; pause,
+      duplicate and delete.
+- [ ] **Inbox, for agents.** "Inbox" above the page tree: runs that need
+      you and runs that finished, with what they did. The approval queue is
+      its first view: each item with its answers, and one button for all.
+      It syncs: an item handled on one device leaves the Inbox on the
+      others. A run finishes on the device it started on, and any device
+      can cancel one that hasn't. Mentions and replies join in step 7.
+- [ ] **Notes.** "Tell it why" on an item or a run adds a line to the
+      agent's notes, which it reads at the start of every run. Later "Tidy
+      up", which folds the notes into the skills as suggestions.
+- [ ] **First agent: email.** Triage, drafts and sending after approval.
+- [ ] **Schedules on one device.** A skill starts on set days and times.
+      Each schedule is tied to a device and runs only while that device is
+      on with the app open; every device shows which one, and can take the
+      schedule over. A missed time is caught up once. Moved up from step 9,
+      which keeps what needs a runner.
+- [ ] **Video pipeline.** The pipeline's scripts, scripts for the videos
+      and settings live in the agent's folder; footage and renders stay in
+      an ordinary folder outside the workspace, set per device. The
+      large-file store below replaces that folder later, when other spaces
+      need the output (thumbnails for marketing).
+
+### More than one space
+
+Moved up from step 7 on 2026-11-30: the Inbox has to cover every space, and
+an agent in one space uses what another makes
+([product-design.md](product-design.md#access-across-spaces)).
+
+- [ ] **Several spaces at once.** The app opens every space on this device
+      (today one workspace at a time), each with its own sync, and the
+      sidebar lists them one below the other, each with its page tree.
+      Inbox and Agents cover all of them. Every space gets a stable id.
+- [ ] **Reading other spaces.** An agent lives in one space and has a list
+      of spaces it may read. The MCP server serves several spaces, reading
+      for those on the list and writing only where the agent lives. The
+      agent's skills also show on the pages it can only read, marked with
+      where the result goes.
+- [ ] **Links and views across spaces.** Links that carry the space's id as
+      well as the page's, and views that show a table from another space,
+      so one space uses what another makes without copies.
+
+### Drafts, review and the rest
+
 - [ ] **Harness adapter: Codex.** The second adapter, for ChatGPT, as one
       more provider in Settings › AI, so the harness is a setting on the
       agent.
@@ -129,19 +183,17 @@ the video pipeline can be used daily; the rest follows.
 - [ ] **Undo an applied draft.** Put back every page a draft changed in
       one step, from the git history. The per-page timeline ("Page history"
       under "Alongside") will show the agent's changes too.
-- [ ] **Standard views.** Approval queue, table, chart, metric tiles. They
-      need the database table view from step 3.
+- [ ] **Standard views.** Table, chart and metric tiles for an agent's own
+      tables, next to the approval queue from the Inbox above. They need
+      the database table view from step 3.
+- [ ] **Workflows.** A database whose Status options are the steps, each
+      with a skill attached or a person's to do: the board shows where
+      every row is, and a row's page gets a step bar with the current
+      step's action ([agents-design.md](agents-design.md#workflows)).
 - [ ] **Large files.** A pointer in git and the bytes in a file store,
       fetched when a file is opened, so video, audio and generated images
       stay out of the repo
       ([product-design.md](product-design.md#what-stays-out-of-git)).
-- [ ] **First agent: email.** **First.** Triage, drafts and sending after
-      approval.
-- [ ] **Video pipeline.** **First.** The pipeline's scripts, scripts for
-      the videos and settings live in the agent's folder; footage and
-      renders stay in an ordinary folder outside the workspace, set per
-      device. The large-file store above replaces that folder later, when
-      other spaces need the output (thumbnails for marketing).
 
 ## 6. Search and links
 
@@ -154,7 +206,7 @@ the video pipeline can be used daily; the rest follows.
       shapes the index below and any change to the workspace format.
 - [ ] **Local search.** A SQLite full-text index stored in `.docsync/`, which
       is never synced, to replace the plain scan ⌘K uses now. It covers
-      every space on the device once there are several (step 7).
+      every space on the device once there are several (step 5).
 - [ ] **Answers with sources.** "What's our policy on X?" answered from
       the pages, with links to the pages the answer came from, across every
       space the person can open. Running the AI over the whole workspace
@@ -185,17 +237,14 @@ with access to a space sees all of it and its history (see
 [sync-design.md](sync-design.md#sharing-with-other-people)), and identity is
 trusted rather than verified, as in a shared folder.
 
-- [ ] **Several spaces at once.** The app opens every space a person belongs
-      to (today one workspace at a time), each with its own sync, and the
-      sidebar lists them. Every space gets a stable id. On GitHub the
-      company is an organization: the app lists the spaces a person can open
-      there, and creates new ones in it.
+Opening several spaces at once, and using in one space what another makes,
+moved to [step 5](#5-agents-as-files) on 2026-11-30.
+
+- [ ] **A company's spaces.** On GitHub the company is an organization: the
+      app lists the spaces a person can open there, and creates new ones in
+      it.
 - [ ] **A private space** for each person, synced only between their own
       devices, for personal notes and personal agents.
-- [ ] **Access across spaces.** Links that carry the space's id as well as
-      the page's, views that show a table from another space, and a reading
-      list per agent, so one space uses what another makes without copies
-      ([product-design.md](product-design.md#access-across-spaces)).
 - [ ] **People.** `people/<person-id>/profile.json` (name, colour, optional
       email) and a profile picture resized to a small size before it is
       saved, since git keeps every version. The id is random, not an email.
@@ -230,11 +279,13 @@ trusted rather than verified, as in a shared folder.
       for databases, for assigning rows.
 - [ ] **Tasks.** A thread with an owner, who is a person or an agent, and a
       status. "Tasks" in the sidebar shows them as a list or a board.
-- [ ] **Inbox.** Changes waiting for your approval, agents waiting for an
-      answer, mentions, replies and changes to pages you follow, worked out
-      on each device after a sync, since there is no server to send them.
-      They only arrive when the app syncs and nothing reaches a closed app;
-      scripts (step 9) can forward them to Slack or email.
+- [ ] **Inbox, for people.** The Inbox from step 5 also takes mentions,
+      replies, changes to pages you follow and what someone else asks you
+      to approve, worked out on each device after a sync, since there is no
+      server to send them. They only arrive when the app syncs and nothing
+      reaches a closed app; scripts (step 9) can forward them to Slack or
+      email. An agent can give an item to one person, and then only that
+      person has it in their Inbox.
 - [ ] **What changed.** "Changed since you last looked" on pages, and a
       list of recent changes across a space, including what agents did
       without asking.
@@ -296,10 +347,11 @@ closed.
       other devices); conflict found or resolved; site published. Each event
       says where the change came from: this device, another device, or an
       agent.
-- [ ] **Triggers.** An agent starts on a schedule, on an event (a message in
-      a channel, a row added to a table) or when it is mentioned. One chosen
-      machine runs each trigger, so an action doesn't happen once per
-      device.
+- [ ] **Triggers.** An agent starts on an event (a message in a channel, a
+      row added to a table) or when it is mentioned, and its schedules run
+      while laptops are closed. One chosen machine runs each trigger, so an
+      action doesn't happen once per device. (Schedules on one device with
+      the app open are in step 5.)
 - [ ] **Runner.** The app's core without a window, on an always-on machine
       the team owns, with agent credentials the company owns rather than
       someone's personal subscription.
@@ -345,8 +397,10 @@ Not on the path above. Picked up when something needs them or there is room.
 - [ ] **Open elsewhere.** "Open in terminal" and "Open in editor" for the
       workspace folder. (Instead of a terminal built into the app: developers
       already have one they like.)
-- [ ] **Developer mode.** Files, git and an agent's raw steps, for whoever
-      builds the agents. Off by default.
+- [ ] **Developer mode.** Off by default, for whoever builds the agents: a
+      Files tab on an agent's page (its folder, with a view of the code),
+      the raw commands and file changes in the conversation, and git
+      ([product-design.md](product-design.md#developer-mode)).
 
 ### Editor and databases
 
