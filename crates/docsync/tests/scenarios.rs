@@ -6,6 +6,7 @@ use std::fs;
 use std::time::{Duration, SystemTime};
 
 use common::{Crash, Net, Op, assert_converged, assert_valid, settle};
+use docsync::agent::{Run, RunStatus, Skill};
 use docsync::conflicts::find_conflicts;
 use docsync::database::{ColumnChange, ColumnType};
 use docsync::text_merge::{BLOCK_END, BLOCK_START};
@@ -408,6 +409,75 @@ fn deleting_a_page_nobody_else_touched_deletes_it_everywhere() {
     b.sync();
     settle(&[&a, &b]);
     assert!(!b.ws.page_exists(&page));
+}
+
+#[test]
+fn deleting_an_agent_whose_skill_was_edited_elsewhere_restores_it() {
+    for deleter_syncs_first in [true, false] {
+        let net = Net::new();
+        let a = net.device("a");
+        let agent = a.ws.create_agent("Email", "Triages the inbox").unwrap();
+        let mut skill = Skill {
+            id: "triage".into(),
+            title: "Triage".into(),
+            description: "Sorts new mail".into(),
+            instructions: "v1\n".into(),
+        };
+        a.ws.write_skill(&agent, &skill).unwrap();
+        a.ws.add_note(&agent, "Archive newsletters").unwrap();
+        a.sync();
+        let b = net.device("b");
+
+        fs::remove_dir_all(a.root().join("agents").join(&agent)).unwrap();
+        skill.instructions = "v2\n".into();
+        b.ws.write_skill(&agent, &skill).unwrap();
+        let reports = if deleter_syncs_first {
+            [a.sync(), b.sync()]
+        } else {
+            [b.sync(), a.sync()]
+        };
+        assert!(
+            reports[1]
+                .conflicts
+                .iter()
+                .any(|c| c.resolution == Resolution::RestoredDeleted),
+            "{reports:?}"
+        );
+        settle(&[&a, &b]);
+        assert_eq!(a.ws.read_skill(&agent, "triage").unwrap(), skill);
+        assert_eq!(
+            a.ws.read_agent(&agent).unwrap().name,
+            "Email",
+            "the manifest comes back too"
+        );
+        assert_eq!(a.ws.read_notes(&agent).unwrap(), "- Archive newsletters\n");
+    }
+}
+
+#[test]
+fn a_run_finished_on_one_device_and_handled_on_another_merges() {
+    let net = Net::new();
+    let a = net.device("a");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    let mut run = Run::start("a", 100);
+    run.status = RunStatus::NeedsYou;
+    a.ws.write_run(&agent, &run).unwrap();
+    a.sync();
+    let b = net.device("b");
+
+    run.status = RunStatus::Done;
+    run.ended = Some(200);
+    a.ws.write_run(&agent, &run).unwrap();
+    b.ws.set_run_handled(&agent, &run.id, true).unwrap();
+    a.sync();
+    b.sync();
+    settle(&[&a, &b]);
+    let merged = b.ws.read_run(&agent, &run.id).unwrap();
+    assert_eq!(
+        (merged.status, merged.ended, merged.handled),
+        (RunStatus::Done, Some(200), true)
+    );
+    assert_converged(&[&a, &b]);
 }
 
 #[test]

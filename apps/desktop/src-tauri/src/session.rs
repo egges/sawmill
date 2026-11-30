@@ -4,7 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use docsync::{RemoteCheck, RemoteLayout, SyncConfig, SyncEngine, SystemClock, Workspace, layout};
+use docsync::layout::{self, DEVICE_DIR};
+use docsync::{RemoteCheck, RemoteLayout, SyncConfig, SyncEngine, SystemClock, Workspace};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 
@@ -607,7 +608,7 @@ fn is_empty_dir(path: &Path) -> Result<bool, String> {
 }
 
 fn device_settings_path(root: &Path) -> PathBuf {
-    root.join(".docsync").join("app.json")
+    root.join(DEVICE_DIR).join("app.json")
 }
 
 fn load_device_settings(root: &Path) -> DeviceSettings {

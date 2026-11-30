@@ -20,6 +20,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use docsync::Workspace;
+use docsync::layout::DEVICE_DIR;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
@@ -31,7 +32,6 @@ use crate::util::now_ms;
 
 pub use steps::Step;
 
-const DEVICE_DIR: &str = ".docsync";
 const CHATS_DIR: &str = "chats";
 const RUNS_DIR: &str = "ai-runs";
 /// How many questions' output is kept.

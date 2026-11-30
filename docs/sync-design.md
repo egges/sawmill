@@ -16,7 +16,8 @@ workspace.json                      workspace settings: {"format", "id", "name",
 pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "properties": {...}, "display": {...}, "row"?: {...}}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
-databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}}
+databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}, "agent"?}
+agents/<agent-id>/agent.json        an agent's manifest, with skills/, notes.md and runs/ beside it
 .docsync/                           per-device state (where it syncs, AI chats, caches), git-ignored
 ```
 
@@ -102,11 +103,15 @@ Two devices doing this at once make the same change, which merges cleanly.
 Importing Markdown files and folders does the same for each file
 (`docsync::import`).
 
-Planned additions to the format: `agents/`
-([agents-design.md](agents-design.md#the-format-draft)), and people, threads
-and tasks ([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
+An agent is a folder in `agents/`
+([agents-design.md](agents-design.md#the-format)), an entity like a page:
+deleted on one device while a file in it changed on another, it comes back
+whole. Its own tables are databases whose `schema.json` names it. Planned
+additions to the format: people, threads and tasks
+([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
 
-A page or database exists only if its `meta.json` or `schema.json` exists.
+A page, database or agent exists only if its `meta.json`, `schema.json`
+or `agent.json` exists.
 Git doesn't track folders, so an emptied folder can stay on disk after its
 files were synced away. Readers must ignore such folders.
 
