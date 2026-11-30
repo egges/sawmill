@@ -13,11 +13,13 @@ use crate::commands::{AppState, CmdResult, blocking, text};
 use crate::devlog;
 
 /// The protocol's name. The window asks for
-/// `page-asset://localhost/<page-id>%2Fassets%2F<file>` (via `convertFileSrc`).
+/// `page-asset://localhost/<page-id>%2Fassets%2F<file>?workspace=<folder>`
+/// (via `convertFileSrc`), the folder URI-encoded.
 pub const PROTOCOL: &str = "page-asset";
 
-/// Save a file pasted or dropped into page `page` (header) as `name`
-/// (header, URI-encoded); the body is the file's bytes. Returns the link
+/// Save a file pasted or dropped into page `page` of the space `workspace`
+/// (headers) as `name` (header); headers are URI-encoded, and the body is
+/// the file's bytes. Returns the link
 /// to it for the page's text, `assets/<name>`.
 #[tauri::command]
 pub async fn add_page_asset(
@@ -36,7 +38,7 @@ pub async fn add_page_asset(
             .ok_or_else(|| format!("Missing the {name} header"))
     };
     let (page, name, bytes) = (header("page")?, header("name")?, bytes.clone());
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(Path::new(&header("workspace")?))?;
     blocking("add_page_asset", move || {
         let link = engine.add_page_asset(&page, &name, &bytes).map_err(text)?;
         devlog::info(
@@ -52,8 +54,13 @@ pub async fn add_page_asset(
 /// Copy the file at `path` (under the workspace's `pages/`, as the
 /// protocol takes it, not URI-encoded) to `dest`, chosen by the person.
 #[tauri::command]
-pub async fn save_page_asset(state: State<'_, AppState>, path: String, dest: String) -> CmdResult<()> {
-    let (engine, _) = state.engine()?;
+pub async fn save_page_asset(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    path: String,
+    dest: String,
+) -> CmdResult<()> {
+    let (engine, _) = state.engine(&workspace)?;
     blocking("save_page_asset", move || {
         let file = asset_file(engine.root(), &path).ok_or("The image isn't in this workspace")?;
         std::fs::copy(&file, &dest).map_err(text)?;
@@ -62,7 +69,7 @@ pub async fn save_page_asset(state: State<'_, AppState>, path: String, dest: Str
     .await
 }
 
-/// Answers `page-asset:` requests with the file from the open workspace's
+/// Answers `page-asset:` requests with the file from the space's
 /// `pages/` folder, and nothing outside it.
 pub fn serve(
     ctx: UriSchemeContext<'_, tauri::Wry>,
@@ -71,8 +78,13 @@ pub fn serve(
 ) {
     let app: AppHandle = ctx.app_handle().clone();
     let path = request.uri().path().trim_start_matches('/').to_string();
+    let workspace = request
+        .uri()
+        .query()
+        .and_then(|q| q.split('&').find_map(|pair| pair.strip_prefix("workspace=")))
+        .map(|w| percent_decode_str(w).decode_utf8_lossy().into_owned());
     tauri::async_runtime::spawn_blocking(move || {
-        let response = match read(&app, &path) {
+        let response = match workspace.and_then(|w| read(&app, Path::new(&w), &path)) {
             Some(bytes) => Response::builder()
                 .header(CONTENT_TYPE, content_type(&path))
                 .body(bytes),
@@ -82,9 +94,9 @@ pub fn serve(
     });
 }
 
-fn read(app: &AppHandle, path: &str) -> Option<Vec<u8>> {
+fn read(app: &AppHandle, workspace: &Path, path: &str) -> Option<Vec<u8>> {
     let rel = percent_decode_str(path).decode_utf8().ok()?;
-    let (engine, _) = app.state::<AppState>().engine().ok()?;
+    let (engine, _) = app.state::<AppState>().engine(workspace).ok()?;
     std::fs::read(asset_file(engine.root(), &rel)?).ok()
 }
 

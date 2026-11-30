@@ -13,14 +13,16 @@ use docsync::{Workspace, layout};
 use serde::{Deserialize, Serialize};
 
 use crate::locations;
+use crate::session::WorkspaceInfo;
 
 /// The app's settings on this device, in `settings.json`.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
-    /// Reopened on start.
-    #[serde(default)]
-    pub last_workspace: Option<PathBuf>,
+    /// From before every space opened at once: the one that was open.
+    /// Read to list it, never written.
+    #[serde(default, skip_serializing)]
+    last_workspace: Option<PathBuf>,
     #[serde(default)]
     pub workspaces: Vec<KnownWorkspace>,
     /// What the user called this device; without it, the computer's name.
@@ -49,16 +51,17 @@ pub struct KnownWorkspace {
     pub last_opened: u64,
 }
 
-/// A row in the workspace switcher.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// A space in the sidebar.
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceEntry {
     pub path: String,
     pub name: String,
     /// The folder is gone or no longer holds a workspace.
     pub missing: bool,
-    /// The workspace open in the window.
-    pub current: bool,
+    /// The space as it's open in the app; `None` while it's closed (missing,
+    /// or it failed to open).
+    pub info: Option<WorkspaceInfo>,
     pub last_opened: u64,
 }
 
@@ -139,19 +142,19 @@ impl AppSettings {
         fs::write(path, serde_json::to_vec_pretty(self).expect("serializable"))
     }
 
-    /// `path` was opened as `name`: put it first and reopen it next time.
+    /// `path` was opened as `name`. A new one goes last in the list, which
+    /// is the sidebar's order; one already listed keeps its place.
     pub fn opened(&mut self, path: &Path, name: &str, now: u64) {
-        let path = normalize(path);
-        self.workspaces.retain(|w| !same(&w.path, &path));
-        self.workspaces.insert(
-            0,
-            KnownWorkspace {
-                path: path.clone(),
-                name: name.to_string(),
-                last_opened: now,
-            },
-        );
-        self.last_workspace = Some(path);
+        if let Some(known) = self.workspaces.iter_mut().find(|w| same(&w.path, path)) {
+            known.name = name.to_string();
+            known.last_opened = now;
+            return;
+        }
+        self.workspaces.push(KnownWorkspace {
+            path: normalize(path),
+            name: name.to_string(),
+            last_opened: now,
+        });
     }
 
     /// Keep the remembered name up to date (it may arrive with a sync).
@@ -163,12 +166,16 @@ impl AppSettings {
         }
     }
 
+    /// Put the list in the order of `order` (dragged in the sidebar). Ones
+    /// it doesn't name keep their order, after the others.
+    pub fn reorder(&mut self, order: &[PathBuf]) {
+        let rank = |w: &KnownWorkspace| order.iter().position(|p| same(p, &w.path)).unwrap_or(order.len());
+        self.workspaces.sort_by_key(rank);
+    }
+
     /// Take `path` off the list. Its files stay where they are.
     pub fn forget(&mut self, path: &Path) {
         self.workspaces.retain(|w| !same(&w.path, path));
-        if self.last_workspace.as_deref().is_some_and(|l| same(l, path)) {
-            self.last_workspace = None;
-        }
     }
 
     /// The workspace in `from` now lives in `to` (moved, or located again).
@@ -182,16 +189,12 @@ impl AppSettings {
                 w.path = to.clone();
             }
         }
-        if self.last_workspace.as_deref().is_some_and(|l| same(l, from)) {
-            self.last_workspace = Some(to);
-        }
     }
 
-    /// Most recently opened first. Names are read fresh where the folder is
-    /// there, since another device may have renamed the workspace.
+    /// In the list's order. Names are read fresh where the folder is there,
+    /// since another device may have renamed the workspace.
     pub fn entries(&self) -> Vec<WorkspaceEntry> {
-        let mut entries: Vec<WorkspaceEntry> = self
-            .workspaces
+        self.workspaces
             .iter()
             .map(|w| {
                 let present = is_workspace(&w.path);
@@ -203,13 +206,11 @@ impl AppSettings {
                     path: w.path.display().to_string(),
                     name,
                     missing: !present,
-                    current: false,
+                    info: None,
                     last_opened: w.last_opened,
                 }
             })
-            .collect();
-        entries.sort_by_key(|e| std::cmp::Reverse(e.last_opened));
-        entries
+            .collect()
     }
 }
 
@@ -341,7 +342,7 @@ mod tests {
     }
 
     #[test]
-    fn remembers_workspaces_most_recent_first() {
+    fn new_workspaces_go_last_and_keep_their_place() {
         let dir = tempfile::tempdir().unwrap();
         let a = workspace_in(dir.path(), "A");
         let b = workspace_in(dir.path(), "B");
@@ -352,7 +353,20 @@ mod tests {
         let names: Vec<_> = s.entries().into_iter().map(|e| e.name).collect();
         assert_eq!(names, ["A", "B"]);
         assert_eq!(s.workspaces.len(), 2, "reopening doesn't add a second entry");
-        assert!(same(s.last_workspace.as_deref().unwrap(), &a));
+        assert_eq!(s.workspaces[0].last_opened, 3);
+    }
+
+    #[test]
+    fn reordering_follows_the_order_given() {
+        let dir = tempfile::tempdir().unwrap();
+        let [a, b, c] = ["A", "B", "C"].map(|n| workspace_in(dir.path(), n));
+        let mut s = AppSettings::default();
+        for (i, w) in [&a, &b, &c].into_iter().enumerate() {
+            s.opened(w, "", i as u64);
+        }
+        s.reorder(&[c.clone(), a.clone()]);
+        let names: Vec<_> = s.entries().into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["C", "A", "B"], "one it doesn't name goes after");
     }
 
     #[test]
@@ -382,10 +396,9 @@ mod tests {
         s.relocated(&a, &moved);
         assert_eq!(s.workspaces.len(), 1);
         assert!(!s.entries()[0].missing);
-        assert!(same(s.last_workspace.as_deref().unwrap(), &moved));
+        assert!(same(&s.workspaces[0].path, &moved));
         s.forget(&moved);
         assert!(s.workspaces.is_empty());
-        assert_eq!(s.last_workspace, None);
         assert!(moved.exists(), "forgetting leaves the files alone");
     }
 

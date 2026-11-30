@@ -157,8 +157,8 @@ pub async fn create_github_workspace(
     name: String,
 ) -> CmdResult<NewGitHubWorkspace> {
     let session = new_local_workspace(&app, "create_github_workspace", name).await?;
-    let workspace_name = session.info().name;
-    install(&app, &state, session);
+    let info = install(&app, &state, session);
+    let (workspace, workspace_name) = (PathBuf::from(&info.path), info.name.clone());
     let created = blocking("create_github_workspace", move || {
         let repo = github::create_private_repo(&workspace_name)?;
         let reachable = github::can_reach(&repo.full_name).unwrap_or(true);
@@ -168,23 +168,19 @@ pub async fn create_github_workspace(
     .await;
     Ok(match created {
         Ok((repo, reachable, manage_url)) => NewGitHubWorkspace {
-            workspace: switch_remote(&state, Some(repo.clone_url.clone())).await?,
+            workspace: switch_remote(&state, &workspace, Some(repo.clone_url.clone())).await?,
             full_name: Some(repo.full_name),
             problem: None,
             reachable,
             manage_url,
         },
-        Err(problem) => {
-            let guard = state.session.lock().unwrap();
-            let session = guard.as_ref().ok_or("No workspace is open")?;
-            NewGitHubWorkspace {
-                workspace: session.info(),
-                full_name: None,
-                problem: Some(problem),
-                reachable: false,
-                manage_url: None,
-            }
-        }
+        Err(problem) => NewGitHubWorkspace {
+            workspace: info,
+            full_name: None,
+            problem: Some(problem),
+            reachable: false,
+            manage_url: None,
+        },
     })
 }
 
@@ -206,15 +202,11 @@ pub struct CreatedRepo {
     manage_url: String,
 }
 
-/// Create a private GitHub repository for the open workspace and sync with
-/// it, instead of wherever it synced before.
+/// Create a private GitHub repository for a space and sync with it,
+/// instead of wherever it synced before.
 #[tauri::command]
-pub async fn github_create_repo(state: State<'_, AppState>) -> CmdResult<CreatedRepo> {
-    let name = {
-        let guard = state.session.lock().unwrap();
-        let session = guard.as_ref().ok_or("No workspace is open")?;
-        session.info().name
-    };
+pub async fn github_create_repo(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<CreatedRepo> {
+    let name = state.with(&workspace, |s| s.info().name)?;
     let (repo, reachable, manage_url) = blocking("github_create_repo", move || {
         let repo = github::create_private_repo(&name)?;
         let reachable = github::can_reach(&repo.full_name).unwrap_or(true);
@@ -225,7 +217,7 @@ pub async fn github_create_repo(state: State<'_, AppState>) -> CmdResult<Created
     })
     .await?;
     Ok(CreatedRepo {
-        workspace: switch_remote(&state, Some(repo.clone_url.clone())).await?,
+        workspace: switch_remote(&state, &workspace, Some(repo.clone_url.clone())).await?,
         full_name: repo.full_name,
         reachable,
         manage_url,

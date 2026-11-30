@@ -1,11 +1,11 @@
 // Settings (⌘, or the gear in the sidebar): how the app looks on this
-// device and what the device is called, the open workspace, the AI it works
+// device and what the device is called, the workspace of the open page, the AI it works
 // with (AiSettings.tsx), the GitHub account, and what this build is.
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { AiSettings } from "./AiSettings.tsx";
-import { type DevInfo, type WorkspaceInfo, api, devApi, errorText } from "./api.ts";
+import { type DevInfo, type WorkspaceInfo, api, devApi, errorText, spaceApi } from "./api.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { showInFolderLabel } from "./fileManager.ts";
 import { FontChoices } from "./PageStyleMenu.tsx";
@@ -26,10 +26,12 @@ export type SettingsSection = "preferences" | "workspace" | "ai" | "account" | "
 interface SettingsProps {
   /** The section to open on. */
   section?: SettingsSection;
+  /** The workspace of the open page. */
   workspace: WorkspaceInfo;
-  onWorkspaceChange: (w: WorkspaceInfo | null) => void;
-  /** Saves the open page, then opens the workspace `open` returns. */
-  onSwitch: (open: () => Promise<WorkspaceInfo | null>) => Promise<void>;
+  /** A workspace changed: its new info. */
+  onWorkspaceChange: (w: WorkspaceInfo) => void;
+  /** Saves the open page, makes the change, then lists the workspaces again. */
+  onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
   onShowShortcuts: () => void;
   onClose: () => void;
 }
@@ -122,7 +124,8 @@ function DeviceName({ workspace, onWorkspaceChange }: Pick<SettingsProps, "works
     if (name.trim() === workspace.device) return setName(workspace.device);
     try {
       setProblem(null);
-      const changed = await api.setDeviceName(name);
+      await api.setDeviceName(name);
+      const changed = await spaceApi(workspace.path).workspaceInfo();
       // Cleared: back to the computer's own name.
       setName(changed.device);
       onWorkspaceChange(changed);
@@ -233,10 +236,11 @@ function ThemePreview({ theme }: { theme: Theme }) {
 function WorkspaceSettings({
   workspace,
   onWorkspaceChange,
-  onSwitch,
+  onSpacesChange,
   onClose,
   setCovered,
 }: SettingsProps & { setCovered: (covered: boolean) => void }) {
+  const space = spaceApi(workspace.path);
   const [name, setName] = useState(workspace.name);
   const [problem, setProblem] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
@@ -249,17 +253,17 @@ function WorkspaceSettings({
     if (!next) return setName(workspace.name);
     try {
       setProblem(null);
-      onWorkspaceChange(await api.renameWorkspace(next));
+      onWorkspaceChange(await space.renameWorkspace(next));
     } catch (e) {
       setProblem(errorText(e));
     }
   };
 
-  // Moving, closing and deleting reopen the app on another workspace (or
-  // none), which closes Settings too.
-  const leave = (open: () => Promise<WorkspaceInfo | null>) => {
+  // Moving, closing and deleting change the sidebar's workspaces, and close
+  // Settings, which was about this one.
+  const leave = (change: () => Promise<unknown>) => {
     onClose();
-    void onSwitch(open);
+    void onSpacesChange(change);
   };
 
   return (
@@ -289,7 +293,7 @@ function WorkspaceSettings({
         </button>
       </Row>
       <Row label="Folder" hint={<span className="settings-path" title={workspace.path}>{workspace.path}</span>}>
-        <button className="button" onClick={() => void api.showWorkspaceFolder()}>
+        <button className="button" onClick={() => void space.showWorkspaceFolder()}>
           {showInFolderLabel()}
         </button>
         <button
@@ -298,7 +302,7 @@ function WorkspaceSettings({
           onClick={() =>
             void (async () => {
               const parent = await pickFolder(`Move “${workspace.name}” into…`);
-              if (parent) leave(() => api.moveWorkspace(parent));
+              if (parent) leave(() => space.moveWorkspace(parent));
             })()
           }
         >
@@ -306,8 +310,8 @@ function WorkspaceSettings({
         </button>
       </Row>
       <h3 className="settings-subtitle">Leave this workspace</h3>
-      <Row label="Close workspace" hint="It stays on this device; open it again from the workspace menu.">
-        <button className="button" onClick={() => leave(() => api.closeWorkspace().then(() => null))}>
+      <Row label="Close workspace" hint="Takes it out of the sidebar. Its files stay on this device; add it again with “Add workspace…”.">
+        <button className="button" onClick={() => leave(space.closeWorkspace)}>
           Close
         </button>
       </Row>
@@ -331,9 +335,10 @@ function WorkspaceSettings({
         )}
       {deleting && (
         <DeleteWorkspace
+          workspace={workspace.path}
           onDelete={async (deleted) => {
             onClose();
-            await onSwitch(deleted);
+            await onSpacesChange(deleted);
           }}
           onClose={() => setDeleting(false)}
         />
@@ -352,7 +357,8 @@ function PersonName({ workspace, onWorkspaceChange }: Pick<SettingsProps, "works
     if (name.trim() === (workspace.person ?? "")) return setName(workspace.person ?? "");
     try {
       setProblem(null);
-      const changed = await api.setPersonName(name);
+      await api.setPersonName(name);
+      const changed = await spaceApi(workspace.path).workspaceInfo();
       // Cleared: back to the name from GitHub or Git, if there is one.
       setName(changed.person ?? "");
       onWorkspaceChange(changed);
@@ -398,7 +404,7 @@ function Account({
   // Signing in or out can change the name filled in.
   const setUser = (u: Parameters<typeof setUserState>[0]) => {
     setUserState(u);
-    void api.workspaceInfo().then((w) => w && onWorkspaceChange(w));
+    void spaceApi(workspace.path).workspaceInfo().then(onWorkspaceChange);
   };
 
   return (

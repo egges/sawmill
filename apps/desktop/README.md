@@ -27,14 +27,20 @@ both. Universal macOS builds aren't supported yet. On Linux, install
 ## What it does
 
 - **Workspaces.** Pick a folder: an existing workspace opens, an empty folder
-  gets a new one. Or join one from another device by its Git URL. The last
-  workspace reopens on start. Click the workspace name in the sidebar to
-  switch between the workspaces this device knows, rename, or add one
-  (`src/WorkspaceSwitcher.tsx`); double-clicking the name renames it. A
-  workspace whose folder has gone shows "Locate…". "Move…" in the sync
-  panel moves the workspace's folder (`src-tauri/src/workspaces.rs`).
-  "Delete workspace…" moves its folder to the Trash and, if ticked, deletes
-  its GitHub repository too (`src/DeleteWorkspace.tsx`).
+  gets a new one. Or join one from another device by its Git URL. Every
+  workspace this device knows is open at once, each with its own sync
+  (`AppState` in `src-tauri/src/commands/mod.rs`), and the sidebar lists
+  them one below the other, each with its page tree; every command about a
+  workspace names it by its folder (`spaceApi` in `src/api.ts`). Click a
+  workspace's name to hide or show its pages, drag it to put the workspaces
+  in another order (`src/spaceOrder.ts`, kept per device); its "…" menu has renaming,
+  a new database, importing, its settings and deleting
+  (`src/SpaceHeader.tsx`). The middle and the AI chat work on the open
+  page's workspace (`src/space.ts`). A workspace whose folder has gone
+  shows "Locate…". "Move…" in Settings moves the workspace's folder
+  (`src-tauri/src/workspaces.rs`). "Delete workspace…" moves its folder to
+  the Trash and, if ticked, deletes its GitHub repository too
+  (`src/DeleteWorkspace.tsx`).
 - **Pages.** A page tree (pages whose parent was deleted on another device
   show at the top level), a title, and the editor. Create, rename and delete
   pages. Drag the sidebar's edge to resize it (double-click resets it); its
@@ -86,7 +92,7 @@ both. Universal macOS builds aren't supported yet. On Linux, install
   computer" by default, or any folder you choose, such as one in Dropbox,
   OneDrive or iCloud Drive) or in a Git repository (GitHub or any URL),
   shown as two blocks. A new one is a single screen: the name, then the
-  blocks. "Add workspace…" in the switcher opens it, and "Change…" in the
+  blocks. "Add workspace…" at the end of the sidebar's list opens it, and "Change…" in the
   sync panel shows the same blocks.
 - **Folders.** A workspace syncs through a `<name>.docsync` folder in the
   chosen folder, with one ref per device (`src-tauri/src/cloud.rs`, and

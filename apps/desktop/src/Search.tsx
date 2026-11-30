@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus, FileText, Search as SearchIcon, TextSearch } from "lucide-react";
-import { type PageSummary, type TextMatch, api } from "./api.ts";
+import type { PageSummary, TextMatch } from "./api.ts";
 import { log } from "./devlog.ts";
 import { type SearchAction, type SearchResult, highlight, searchSections } from "./search.ts";
+import { useSpace } from "./space.ts";
 
 const ICONS = { page: FileText, text: TextSearch, create: FilePlus };
 
@@ -143,6 +144,7 @@ function ResultRow({
 /** Text matches for `query`, shortly after typing stops. Stale answers are dropped. */
 function useTextSearch(query: string): TextMatch[] {
   const [matches, setMatches] = useState<{ query: string; matches: TextMatch[] }>({ query: "", matches: [] });
+  const api = useSpace();
   useEffect(() => {
     const q = query.trim();
     if (!q) return;
@@ -157,6 +159,6 @@ function useTextSearch(query: string): TextMatch[] {
       current = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [api, query]);
   return matches.query === query.trim() ? matches.matches : [];
 }

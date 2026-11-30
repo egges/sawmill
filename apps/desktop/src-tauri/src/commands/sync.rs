@@ -1,7 +1,6 @@
 //! Where a workspace syncs: cloud folders, remotes, and the sync itself.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -139,28 +138,30 @@ pub async fn create_folder_workspace(
     Ok(install(&app, &state, session))
 }
 
-/// Sync the open workspace through a new folder remote in `folder`,
-/// instead of wherever it synced before. The whole history goes along.
+/// Sync a space through a new folder remote in `folder`, instead of
+/// wherever it synced before. The whole history goes along.
 #[tauri::command]
 pub async fn sync_through_folder(
     app: AppHandle,
     state: State<'_, AppState>,
+    workspace: PathBuf,
     folder: PathBuf,
 ) -> CmdResult<WorkspaceInfo> {
-    let name = {
-        let guard = state.session.lock().unwrap();
-        guard.as_ref().ok_or("No workspace is open")?.info().name
-    };
+    let name = state.with(&workspace, |s| s.info().name)?;
     let remote = new_folder_remote(&app, folder, name).await?;
-    switch_remote(&state, Some(remote.display().to_string())).await
+    switch_remote(&state, &workspace, Some(remote.display().to_string())).await
 }
 
-/// The open workspace's sync folder moved (Dropbox moved its folder, a
+/// A space's sync folder moved (Dropbox moved its folder, a
 /// drive came back under another name): sync with it at `folder`, the
 /// `.docsync` folder itself or one above it. A different workspace's
 /// folder is refused.
 #[tauri::command]
-pub async fn locate_sync_folder(state: State<'_, AppState>, folder: PathBuf) -> CmdResult<WorkspaceInfo> {
+pub async fn locate_sync_folder(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    folder: PathBuf,
+) -> CmdResult<WorkspaceInfo> {
     let found = blocking("locate_sync_folder", move || {
         Ok(cloud::workspaces_in(&folder, &cloud::detect()))
     })
@@ -170,26 +171,25 @@ pub async fn locate_sync_folder(state: State<'_, AppState>, folder: PathBuf) -> 
         [] => return Err("There's no sync folder there: look for a folder ending in “.docsync”.".into()),
         _ => return Err("There are several sync folders there: choose the one ending in “.docsync”.".into()),
     };
-    switch_remote(&state, Some(remote.display().to_string())).await
+    switch_remote(&state, &workspace, Some(remote.display().to_string())).await
 }
 
-/// Point the open workspace at `url` (or no remote), refusing one that
+/// Point a space at `url` (or no remote), refusing one that
 /// holds a different workspace, and leave a note so the other devices
 /// follow (`session::prepare_move`). That fetches and syncs, so it runs
 /// without holding the session: other commands carry on meanwhile.
 pub(super) async fn switch_remote(
     state: &State<'_, AppState>,
+    workspace: &Path,
     url: Option<String>,
 ) -> CmdResult<WorkspaceInfo> {
-    let (engine, plan, old) = {
-        let guard = state.session.lock().unwrap();
-        let session = guard.as_ref().ok_or("No workspace is open")?;
+    let (engine, plan, old) = state.with(workspace, |session| {
         (
             session.engine.clone(),
             session.plan_remote(url),
             session.info().remote,
         )
-    };
+    })?;
     let plan = if plan.url.is_some() {
         let mut plan = plan;
         let checked = engine.clone();
@@ -205,45 +205,47 @@ pub(super) async fn switch_remote(
     } else {
         plan
     };
-    let mut guard = state.session.lock().unwrap();
-    let session = guard.as_mut().ok_or("No workspace is open")?;
-    if !Arc::ptr_eq(&session.engine, &engine) {
-        return Err("Another workspace was opened meanwhile.".into());
-    }
-    session.remote_switched(plan)?;
-    session.worker.sync_now();
-    Ok(session.info())
+    state.with(workspace, |session| {
+        if !Arc::ptr_eq(&session.engine, &engine) {
+            return Err("The workspace was opened again meanwhile.".to_string());
+        }
+        session.remote_switched(plan)?;
+        session.worker.sync_now();
+        Ok(session.info())
+    })?
 }
 
-/// After a sync: if another device moved the workspace, follow it there
-/// once this device can reach the new place, and tell the window either
-/// way. One check at a time; the next sync tries again.
-pub(super) async fn follow_move(app: AppHandle) {
+/// After a sync: if another device moved the space, follow it there once
+/// this device can reach the new place, and tell the window either way.
+/// One check at a time per space; the next sync tries again.
+pub(super) async fn follow_move(app: AppHandle, workspace: PathBuf) {
     let state = app.state::<AppState>();
-    if state.following.swap(true, Ordering::SeqCst) {
+    if !state.following.lock().unwrap().insert(workspace.clone()) {
         return;
     }
-    let result = follow_move_now(&app, &state).await;
-    state.following.store(false, Ordering::SeqCst);
+    let result = follow_move_now(&app, &state, &workspace).await;
+    state.following.lock().unwrap().remove(&workspace);
     if let Err(e) = result {
         devlog::warn("sync", format!("Couldn't follow the workspace: {e}"));
     }
 }
 
-async fn follow_move_now(app: &AppHandle, state: &AppState) -> CmdResult<()> {
-    let (engine, note, current, was_moved) = {
-        let mut guard = state.session.lock().unwrap();
-        let Some(session) = guard.as_mut() else {
-            return Ok(());
-        };
+async fn follow_move_now(app: &AppHandle, state: &AppState, workspace: &Path) -> CmdResult<()> {
+    let checked = state.with(workspace, |session| {
         let was_moved = session.info().moved_to.is_some();
-        let Some(note) = session.pending_move() else {
-            if was_moved {
-                let _ = app.emit("workspace-info", session.info());
+        match session.pending_move() {
+            Some(note) => Some((session.engine.clone(), note, session.info().remote, was_moved)),
+            None => {
+                if was_moved {
+                    let _ = app.emit("workspace-info", session.info());
+                }
+                None
             }
-            return Ok(());
-        };
-        (session.engine.clone(), note, session.info().remote, was_moved)
+        }
+    });
+    // Closed meanwhile, or nothing to follow.
+    let Ok(Some((engine, note, current, was_moved))) = checked else {
+        return Ok(());
     };
     let found = {
         let (engine, note) = (engine.clone(), note.clone());
@@ -252,43 +254,46 @@ async fn follow_move_now(app: &AppHandle, state: &AppState) -> CmdResult<()> {
         })
         .await?
     };
-    let mut guard = state.session.lock().unwrap();
-    let Some(session) = guard.as_mut() else {
+    let Ok(done) = state.with(workspace, |session| {
+        if !Arc::ptr_eq(&session.engine, &engine) {
+            return Ok(());
+        }
+        if session.moved(&note, found)? || was_moved != session.info().moved_to.is_some() {
+            let _ = app.emit("workspace-info", session.info());
+        }
+        Ok(())
+    }) else {
         return Ok(());
     };
-    if !Arc::ptr_eq(&session.engine, &engine) {
-        return Ok(());
-    }
-    if session.moved(&note, found)? || was_moved != session.info().moved_to.is_some() {
-        let _ = app.emit("workspace-info", session.info());
-    }
-    Ok(())
+    done
 }
 
 /// For a workspace whose folder is inside a cloud folder, which damages it:
 /// move it to the default location, and if it doesn't sync yet, sync it
 /// through a folder remote where it was instead.
 #[tauri::command]
-pub async fn move_out_of_cloud(app: AppHandle, state: State<'_, AppState>) -> CmdResult<WorkspaceInfo> {
-    let (root, name, remote) = {
-        let guard = state.session.lock().unwrap();
-        let session = guard.as_ref().ok_or("No workspace is open")?;
-        let info = session.info();
-        (session.engine.root().to_path_buf(), info.name, info.remote)
-    };
-    let was_in = root
+pub async fn move_out_of_cloud(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+) -> CmdResult<WorkspaceInfo> {
+    let (name, remote) = state.with(&workspace, |s| {
+        let info = s.info();
+        (info.name, info.remote)
+    })?;
+    let was_in = workspace
         .parent()
         .map(Path::to_path_buf)
         .ok_or("The workspace has no parent folder")?;
-    let info = relocate(&app, &state, &workspaces_dir(&app)?).await?;
+    let info = relocate(&app, &state, &workspace, &workspaces_dir(&app)?).await?;
     if remote.is_some() {
         return Ok(info);
     }
     let remote = new_folder_remote(&app, was_in, name).await?;
-    switch_remote(&state, Some(remote.display().to_string())).await
+    switch_remote(&state, Path::new(&info.path), Some(remote.display().to_string())).await
 }
 
-/// What deleting the open workspace would mean, for the confirmation.
+/// What deleting a space would mean, for the confirmation.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeletionInfo {
@@ -304,11 +309,11 @@ pub struct DeletionInfo {
 }
 
 #[tauri::command]
-pub async fn workspace_deletion_info(state: State<'_, AppState>) -> CmdResult<DeletionInfo> {
-    let info = {
-        let guard = state.session.lock().unwrap();
-        guard.as_ref().ok_or("No workspace is open")?.info()
-    };
+pub async fn workspace_deletion_info(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+) -> CmdResult<DeletionInfo> {
+    let info = state.with(&workspace, |s| s.info())?;
     blocking("workspace_deletion_info", move || {
         let git = crate::git::find_git()?;
         let unsynced = workspaces::unsynced(git.binary(), Path::new(&info.path));
@@ -328,21 +333,17 @@ pub async fn workspace_deletion_info(state: State<'_, AppState>) -> CmdResult<De
     .await
 }
 
-/// Delete the open workspace from this device: its folder goes to the
-/// Trash and it leaves the list. With `delete_repo`, its GitHub repository
-/// is deleted first (if that fails, nothing else happens). Then the most
-/// recently opened other workspace opens; `None` when there's none.
+/// Delete a space from this device: its folder goes to the Trash and it
+/// leaves the list. With `delete_repo`, its GitHub repository is deleted
+/// first (if that fails, nothing else happens).
 #[tauri::command]
 pub async fn delete_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
+    workspace: PathBuf,
     delete_repo: bool,
-) -> CmdResult<Option<WorkspaceInfo>> {
-    let (root, remote) = {
-        let guard = state.session.lock().unwrap();
-        let session = guard.as_ref().ok_or("No workspace is open")?;
-        (session.engine.root().to_path_buf(), session.info().remote)
-    };
+) -> CmdResult<()> {
+    let remote = state.with(&workspace, |s| s.info().remote)?;
     if delete_repo {
         let repo = remote
             .as_deref()
@@ -350,20 +351,15 @@ pub async fn delete_workspace(
             .ok_or("This workspace doesn't sync with a GitHub repository.")?;
         blocking("delete_workspace", move || github::delete_repo(&repo)).await?;
     }
-    let session = state
-        .session
-        .lock()
-        .unwrap()
-        .take()
-        .ok_or("No workspace is open")?;
-    let events = WindowEvents(app.clone());
-    let folder = root.clone();
+    let session = state.take(&workspace)?;
+    let events = WindowEvents::new(&app, &workspace);
+    let folder = workspace.clone();
     let trashed = blocking("delete_workspace", move || {
         // Stop syncing and watching before the files go.
         drop(session);
         match trash::delete(&folder) {
             Ok(()) => Ok(Ok(())),
-            // Keep it open rather than leave the window with nothing.
+            // Keep it open rather than lose it from the sidebar.
             Err(e) => Ok(Err((
                 format!("Couldn't move {} to the Trash: {e}", folder.display()),
                 Session::open_or_create(&folder, events),
@@ -377,39 +373,28 @@ pub async fn delete_workspace(
         }
         return Err(message);
     }
-    devlog::info("app", format!("Moved {} to the Trash", root.display()));
-    update_settings(&app, |s| s.forget(&root));
-
-    // Open the most recent other workspace that's still there.
-    let next = load_settings(&app)
-        .entries()
-        .into_iter()
-        .find(|e| !e.missing)
-        .map(|e| PathBuf::from(e.path));
-    let Some(next) = next else { return Ok(None) };
-    let events = WindowEvents(app.clone());
-    match blocking("delete_workspace", move || Session::open_or_create(&next, events)).await {
-        Ok(session) => Ok(Some(install(&app, &state, session))),
-        Err(_) => Ok(None),
-    }
-}
-
-#[tauri::command]
-pub async fn set_remote(state: State<'_, AppState>, url: Option<String>) -> CmdResult<WorkspaceInfo> {
-    switch_remote(&state, url).await
-}
-
-#[tauri::command]
-pub async fn sync_status(state: State<'_, AppState>) -> CmdResult<Option<SyncStatus>> {
-    let guard = state.session.lock().unwrap();
-    Ok(guard.as_ref().and_then(|s| s.worker.last_status()))
-}
-
-#[tauri::command]
-pub async fn sync_now(state: State<'_, AppState>) -> CmdResult<()> {
-    let guard = state.session.lock().unwrap();
-    guard.as_ref().ok_or("No workspace is open")?.worker.sync_now();
+    devlog::info("app", format!("Moved {} to the Trash", workspace.display()));
+    update_settings(&app, |s| s.forget(&workspace));
     Ok(())
+}
+
+#[tauri::command]
+pub async fn set_remote(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    url: Option<String>,
+) -> CmdResult<WorkspaceInfo> {
+    switch_remote(&state, &workspace, url).await
+}
+
+#[tauri::command]
+pub async fn sync_status(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Option<SyncStatus>> {
+    state.with(&workspace, |s| s.worker.last_status())
+}
+
+#[tauri::command]
+pub async fn sync_now(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<()> {
+    state.with(&workspace, |s| s.worker.sync_now())
 }
 
 /// When the app started, until the first page is shown.
@@ -420,14 +405,14 @@ pub fn app_started() {
     *STARTED.lock().unwrap() = Some(Instant::now());
 }
 
-/// The window shows the workspace's first page: the first sync may start.
+/// The window shows its first page: the first syncs may start.
 #[tauri::command]
 pub async fn workspace_shown(state: State<'_, AppState>) -> CmdResult<()> {
     if let Some(started) = STARTED.lock().unwrap().take() {
         let ms = started.elapsed().as_millis();
         devlog::info("app", format!("First page shown {ms} ms after the app started"));
     }
-    if let Some(session) = state.session.lock().unwrap().as_ref() {
+    for session in state.sessions.lock().unwrap().iter() {
         session.worker.shown();
     }
     Ok(())

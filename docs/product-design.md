@@ -293,9 +293,9 @@ conversation changes how that agent works. The message box says which:
 - **Every space is listed, one below the other,** each with its page tree,
   all open and syncing at once. Nobody switches between spaces. The Inbox
   needs this: with one space open at a time it could only show that space's
-  items, and a scheduled run in another space would go unseen. (Today the
-  app opens one space at a time; what its switcher does, making, opening
-  and locating a space, moves to this list.)
+  items, and a scheduled run in another space would go unseen. Each space's
+  row has its menu (rename, a database, importing, settings, deleting), and
+  "Add workspace…" ends the list.
 - **Agents' files stay out of the page tree.** The `agents/` folders never
   show in it, and neither do an agent's own tables, which are on the
   agent's page.

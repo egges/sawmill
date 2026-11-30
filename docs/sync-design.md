@@ -526,9 +526,9 @@ and their whole history always live in the app's data folder
    [Signing in with GitHub](#signing-in-with-github)), or any Git URL.
 
 "Add a workspace" starts with "Start a new workspace" or "Join a
-workspace", and nothing else: opening a workspace this device already has
-is the switcher's job. (The welcome screen, shown when none is open, also
-lists recent ones.) Each screen shows the two places as blocks, "In a
+workspace", and nothing else: every workspace this device has is open in
+the sidebar already. (The welcome screen, shown when none is open, also
+lists the ones that didn't open, to locate or try again.) Each screen shows the two places as blocks, "In a
 folder" and "In a Git repository", with the chosen one open.
 - **New** is one screen: the name, then the blocks. The folder block holds
   "Kept in On this computer [Change…]" and Create; the Git block holds

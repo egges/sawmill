@@ -19,7 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { ask as confirm } from "@tauri-apps/plugin-dialog";
-import { type ChatSummary, type ChatTurn, type PageSummary, aiApi, chatApi, errorText } from "./api.ts";
+import { type ChatSummary, type ChatTurn, type PageSummary, aiApi, errorText } from "./api.ts";
+import { useSpace } from "./space.ts";
 import { answerHtml, asked, changedPages, chatWhen, stepLabel, stepsLabel, withProgress } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import type { ChatLayout } from "./preferences.ts";
@@ -64,6 +65,7 @@ interface ChatPanelProps {
 export function ChatPanel(props: ChatPanelProps) {
   const { hidden, opened, layout, page, aiVersion, onBeforeAsk } = props;
   const floating = layout === "overlay";
+  const chatApi = useSpace().chat;
   // Every chat, the one asked in last first; null until they've been listed.
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [ai, setAi] = useState<string | null>(null);

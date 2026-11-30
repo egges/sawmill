@@ -61,7 +61,7 @@ pub fn run(identifier: &str, resources: Option<PathBuf>, workspace: Option<PathB
         git::set_bundled_dir(dir.join("git"));
     }
     let root = workspace
-        .or(settings.last_workspace)
+        .or_else(|| settings.workspaces.first().map(|w| w.path.clone()))
         .ok_or("Which workspace? Give its folder (sawmill mcp <folder>), or open one in the app first.")?;
     let mut server = Server::open(&root)?;
     server

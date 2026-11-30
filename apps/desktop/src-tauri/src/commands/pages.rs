@@ -137,8 +137,8 @@ fn read_page_from(ws: &Workspace, id: &str) -> CmdResult<Page> {
 }
 
 #[tauri::command]
-pub async fn list_pages(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary>> {
-    let (engine, _) = state.engine()?;
+pub async fn list_pages(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<PageSummary>> {
+    let (engine, _) = state.engine(&workspace)?;
     blocking("list_pages", move || {
         tree::list_pages(&Workspace::new(engine.root())).map_err(text)
     })
@@ -146,8 +146,8 @@ pub async fn list_pages(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary
 }
 
 #[tauri::command]
-pub async fn read_page(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
-    let (engine, edited) = state.engine()?;
+pub async fn read_page(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<Page> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("read_page", move || {
         // Front matter written by another tool or an agent: the editor can't
         // show it, so it moves into meta.json before the page reaches it.
@@ -185,10 +185,11 @@ pub struct ImportResult {
 #[tauri::command]
 pub async fn import_markdown(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     sources: Vec<PathBuf>,
     parent: Option<String>,
 ) -> CmdResult<ImportResult> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("import_markdown", move || {
         let report = engine
             .import_markdown(&sources, parent.as_deref())
@@ -227,8 +228,12 @@ pub async fn import_markdown(
 
 /// Pages whose text contains `query`, for the search palette.
 #[tauri::command]
-pub async fn search_text(state: State<'_, AppState>, query: String) -> CmdResult<Vec<TextMatch>> {
-    let (engine, _) = state.engine()?;
+pub async fn search_text(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    query: String,
+) -> CmdResult<Vec<TextMatch>> {
+    let (engine, _) = state.engine(&workspace)?;
     blocking("search_text", move || {
         search::search_text(&Workspace::new(engine.root()), &query, 50).map_err(text)
     })
@@ -253,11 +258,12 @@ pub enum WriteResult {
 #[tauri::command]
 pub async fn write_page(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     base: String,
     body: String,
 ) -> CmdResult<WriteResult> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("write_page", move || {
         let write = engine.write_page_body(&id, &base, &body).map_err(text)?;
         edited();
@@ -287,10 +293,11 @@ pub async fn write_page(
 #[tauri::command]
 pub async fn create_page(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     title: String,
     parent: Option<String>,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("create_page", move || {
         let id = Workspace::new(engine.root())
             .create_page(&title, parent.as_deref())
@@ -307,11 +314,12 @@ pub async fn create_page(
 #[tauri::command]
 pub async fn move_page(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     parent: Option<String>,
     positions: std::collections::BTreeMap<String, Option<f64>>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("move_page", move || {
         tree::move_page(&Workspace::new(engine.root()), &id, parent.as_deref(), &positions)?;
         devlog::info("app", format!("Moved page {id}"));
@@ -322,8 +330,13 @@ pub async fn move_page(
 }
 
 #[tauri::command]
-pub async fn rename_page(state: State<'_, AppState>, id: String, title: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+pub async fn rename_page(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    title: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("rename_page", move || {
         page_properties::set_title(&Workspace::new(engine.root()), &id, &title)?;
         devlog::debug("app", format!("Renamed page {id}"));
@@ -338,6 +351,7 @@ pub async fn rename_page(state: State<'_, AppState>, id: String, title: String) 
 #[tauri::command]
 pub async fn set_page_display(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     key: String,
     value: Option<String>,
@@ -351,7 +365,7 @@ pub async fn set_page_display(
             value.unwrap_or_default()
         ));
     }
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("set_page_display", move || {
         Workspace::new(engine.root())
             .set_page_display(&id, &key, value.clone().map(serde_json::Value::from))
@@ -369,8 +383,8 @@ pub async fn set_page_display(
 /// Delete a page with the pages inside it. A database page takes its
 /// database with it, unless a page that stays shows it too.
 #[tauri::command]
-pub async fn delete_page(state: State<'_, AppState>, id: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+pub async fn delete_page(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_page", move || {
         let ws = Workspace::new(engine.root());
         if let Kind::Row { database } = page_properties::kind(&ws, &id)? {
@@ -398,11 +412,12 @@ pub async fn delete_page(state: State<'_, AppState>, id: String) -> CmdResult<()
 #[tauri::command]
 pub async fn resolve_conflict(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     index: usize,
     keep: usize,
 ) -> CmdResult<Page> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("resolve_conflict", move || {
         engine.resolve_page_conflict(&id, index, keep).map_err(text)?;
         devlog::info(

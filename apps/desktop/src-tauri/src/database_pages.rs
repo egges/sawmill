@@ -1,6 +1,8 @@
 //! Database pages for the window: pages that show a database as a table or
 //! a board. The format is in `docsync::database_page`.
 
+use std::path::PathBuf;
+
 use docsync::Workspace;
 use docsync::database_page::{DatabasePage, Sort, View, ViewType};
 use serde::{Deserialize, Serialize};
@@ -112,10 +114,11 @@ fn create(ws: &Workspace, title: &str, parent: Option<&str>) -> CmdResult<String
 #[tauri::command]
 pub async fn create_database_page(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     title: String,
     parent: Option<String>,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("create_database_page", move || {
         let id = create(&Workspace::new(engine.root()), &title, parent.as_deref())?;
         devlog::info("app", format!("Created database page {id}"));
@@ -127,8 +130,13 @@ pub async fn create_database_page(
 
 /// Show `database` on the page.
 #[tauri::command]
-pub async fn set_page_database(state: State<'_, AppState>, id: String, database: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+pub async fn set_page_database(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    database: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("set_page_database", move || {
         let ws = Workspace::new(engine.root());
         if !ws.database_exists(&database) {
@@ -146,12 +154,13 @@ pub async fn set_page_database(state: State<'_, AppState>, id: String, database:
 #[tauri::command]
 pub async fn set_page_view(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     view_id: String,
     view: Option<ViewInfo>,
 ) -> CmdResult<()> {
     let view = view.map(View::try_from).transpose()?;
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("set_page_view", move || {
         Workspace::new(engine.root())
             .set_page_view(&id, &view_id, view.as_ref())

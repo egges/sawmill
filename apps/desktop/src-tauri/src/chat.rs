@@ -302,8 +302,12 @@ pub struct ChatList {
 }
 
 #[tauri::command]
-pub async fn chat_list(app: AppHandle, state: State<'_, AppState>) -> CmdResult<ChatList> {
-    let root = state.engine()?.0.root().to_path_buf();
+pub async fn chat_list(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+) -> CmdResult<ChatList> {
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("chat_list", move || {
         Ok(ChatList {
             chats: list(&root),
@@ -316,8 +320,8 @@ pub async fn chat_list(app: AppHandle, state: State<'_, AppState>) -> CmdResult<
 
 /// A chat's questions and answers.
 #[tauri::command]
-pub async fn chat_read(state: State<'_, AppState>, chat: String) -> CmdResult<Vec<Turn>> {
-    let root = state.engine()?.0.root().to_path_buf();
+pub async fn chat_read(state: State<'_, AppState>, workspace: PathBuf, chat: String) -> CmdResult<Vec<Turn>> {
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
     check_id(&chat)?;
     commands::blocking("chat_read", move || Ok(Chat::load(&root, &chat).turns)).await
 }
@@ -326,17 +330,20 @@ pub async fn chat_read(state: State<'_, AppState>, chat: String) -> CmdResult<Ve
 /// one. `on_progress` gets the answer as it's written; the turn comes back
 /// at the end with its chat, also when the answer failed or was stopped
 /// (`ai_stop`): it says so itself.
+// A command takes its arguments one by one, as the window sends them.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn chat_ask(
     app: AppHandle,
     state: State<'_, AppState>,
+    workspace: PathBuf,
     ai: State<'_, AiState>,
     chat: Option<String>,
     question: String,
     page: Option<String>,
     on_progress: Channel<Progress>,
 ) -> CmdResult<Asked> {
-    let root = state.engine()?.0.root().to_path_buf();
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
     if let Some(chat) = &chat {
         check_id(chat)?;
     }
@@ -364,8 +371,13 @@ pub async fn chat_ask(
 
 /// Forget a chat on this device. What it changed in the pages stays.
 #[tauri::command]
-pub async fn chat_delete(state: State<'_, AppState>, ai: State<'_, AiState>, chat: String) -> CmdResult<()> {
-    let root = state.engine()?.0.root().to_path_buf();
+pub async fn chat_delete(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    ai: State<'_, AiState>,
+    chat: String,
+) -> CmdResult<()> {
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
     check_id(&chat)?;
     // Held while the file goes, so no answer is added to it meanwhile.
     let _answering = ai.begin()?;

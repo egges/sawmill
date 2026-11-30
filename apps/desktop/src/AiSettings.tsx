@@ -6,6 +6,7 @@ import { ExternalLink, Sparkles } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type AiAction, aiCard, TRY_PROMPT } from "./ai.ts";
 import { type AiProvider, aiApi, errorText } from "./api.ts";
+import { useSpace } from "./space.ts";
 import { SawSpinner } from "./Graphics.tsx";
 
 export function AiSettings() {
@@ -74,6 +75,7 @@ function Provider({
   const [problem, setProblem] = useState<string | null>(null);
   const [trial, setTrial] = useState<Trial | null>(null);
   const card = aiCard(provider);
+  const space = useSpace();
 
   // Closing Settings ends a sign-in or an answer it was still waiting for.
   const waiting = useRef({ signingIn: false, asking: false });
@@ -108,7 +110,7 @@ function Provider({
   const tryIt = async () => {
     setTrial({ state: "asking", text: "" });
     try {
-      const answer = await aiApi.ask(TRY_PROMPT, (event) =>
+      const answer = await space.ai.ask(TRY_PROMPT, (event) =>
         setTrial((now) =>
           now?.state !== "asking"
             ? now

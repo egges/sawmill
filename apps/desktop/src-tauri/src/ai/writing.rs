@@ -7,7 +7,7 @@
 //! and none of the workspace's tools, so all a writing command can do is
 //! answer with other text.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
@@ -87,12 +87,13 @@ fn write(
 pub async fn ai_write(
     app: AppHandle,
     state: State<'_, AppState>,
+    workspace: PathBuf,
     ai: State<'_, AiState>,
     instruction: String,
     text: String,
     on_text: Channel<String>,
 ) -> CmdResult<String> {
-    let workspace = state.engine()?.0.root().to_path_buf();
+    let workspace = state.engine(&workspace)?.0.root().to_path_buf();
     let provider = connected(&commands::load_settings(&app), Use::Text).ok_or(NOT_CONNECTED)?;
     let answering = ai.begin()?;
     tauri::async_runtime::spawn_blocking(move || {

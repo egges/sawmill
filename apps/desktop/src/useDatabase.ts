@@ -11,11 +11,10 @@ import {
   type ColumnType,
   type Database,
   type Row,
-  dbApi,
   errorText,
-  events,
 } from "./api.ts";
 import { newColumnName } from "./databases.ts";
+import { useSpace } from "./space.ts";
 
 /** `cells` with one set, or emptied with null. */
 function withCell(cells: Row["cells"], column: string, value: CellValue | null): Row["cells"] {
@@ -58,6 +57,8 @@ export function useDatabase(
     onSaved?: () => void;
   },
 ) {
+  const space = useSpace();
+  const dbApi = space.db;
   const [db, setDb] = useState<Database | null>(null);
   // Why it couldn't be read (deleted, most likely); null when it could.
   const [problem, setProblem] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function useDatabase(
       return;
     }
     try {
-      const fresh = await dbApi.read(current);
+      const fresh = await space.db.read(current);
       if (read !== reads.current) return;
       setDb(fresh);
       setProblem(null);
@@ -85,7 +86,7 @@ export function useDatabase(
       setDb(null);
       setProblem(errorText(e));
     }
-  }, []);
+  }, [space]);
 
   useEffect(() => {
     setDb((d) => (d?.id === id ? d : null));
@@ -93,9 +94,9 @@ export function useDatabase(
   }, [id, refresh]);
 
   useEffect(() => {
-    const unlisten = events.onWorkspaceChanged(() => void refresh());
+    const unlisten = space.onChanged(() => void refresh());
     return () => void unlisten.then((f) => f());
-  }, [refresh]);
+  }, [space, refresh]);
 
   /** Show `local` at once, save with `save`, then read back what's on disk. */
   const edit = async <T,>(local: ((d: Database) => Database) | null, save: () => Promise<T>): Promise<T | null> => {

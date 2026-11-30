@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CloudAlert, CloudCheck, CloudOff, Laptop, RefreshCw, Settings } from "lucide-react";
-import { type SyncStatus, type WorkspaceInfo, api, errorText } from "./api.ts";
+import { type SyncStatus, type WorkspaceInfo, errorText, spaceApi } from "./api.ts";
 import { pickFolder, useDismiss } from "./menu.ts";
 import { tip } from "./shortcuts.ts";
 import { accessAdvice, folderName, isFolderRemote } from "./remotes.ts";
@@ -42,6 +42,23 @@ function describe(
   }
 }
 
+/** A space's changes aren't reaching other devices, or its folder is in danger: worth a mark on its row. */
+export function syncTrouble(workspace: WorkspaceInfo, status: SyncStatus | null): boolean {
+  return (
+    !!workspace.insideCloud ||
+    !!workspace.movedTo ||
+    status?.state === "offline" ||
+    status?.state === "noAccess" ||
+    status?.state === "error"
+  );
+}
+
+/** One open space and how its sync stands. */
+export interface SpaceSync {
+  workspace: WorkspaceInfo;
+  status: SyncStatus | null;
+}
+
 /** A small picture of where the pages are: on this device, synced, or not reaching the others. */
 function SyncIcon({
   status,
@@ -61,26 +78,36 @@ function SyncIcon({
 }
 
 /**
- * Sync state at the bottom of the sidebar. Click it for a short popup: how
- * things stand, anything that needs doing, and Sync now. Everything else
- * about the workspace (where it's kept, its folder, the account) is in
- * Settings.
+ * Sync state at the bottom of the sidebar, one calm line for every space:
+ * the first space with trouble when there is one (named, when there are
+ * several), else the open page's. Click it for a short popup: how things
+ * stand, anything that needs doing, and Sync now. Everything else about
+ * the workspace (where it's kept, its folder, the account) is in Settings.
  */
 export function SyncStatusBar({
-  workspace,
-  status,
+  spaces,
+  current,
   onWorkspaceChange,
-  onSwitch,
+  onSpacesChange,
   onOpenSettings,
 }: {
-  workspace: WorkspaceInfo;
-  status: SyncStatus | null;
-  onWorkspaceChange: (w: WorkspaceInfo | null) => void;
-  /** Saves the open page, then opens the workspace `open` returns. */
-  onSwitch: (open: () => Promise<WorkspaceInfo | null>) => Promise<void>;
-  /** Opens the workspace's settings. */
-  onOpenSettings: () => void;
+  /** The open spaces; never empty. */
+  spaces: SpaceSync[];
+  /** The open page's space. */
+  current: string;
+  onWorkspaceChange: (w: WorkspaceInfo) => void;
+  /** Saves the open page, makes the change, then lists the workspaces again. */
+  onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
+  /** Opens the settings of the space shown. */
+  onOpenSettings: (workspace: string) => void;
 }) {
+  const shown =
+    spaces.find((s) => syncTrouble(s.workspace, s.status)) ??
+    spaces.find((s) => s.workspace.path === current) ??
+    spaces[0]!;
+  const { workspace, status } = shown;
+  const named = spaces.length > 1 && syncTrouble(workspace, status);
+  const api = spaceApi(workspace.path);
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -94,7 +121,8 @@ export function SyncStatusBar({
     return () => clearInterval(timer);
   }, []);
 
-  const [described, label] = describe(status, workspace, login, now);
+  const [described, said] = describe(status, workspace, login, now);
+  const label = named ? `${workspace.name}: ${said}` : said;
   const advice = accessAdvice(workspace.remote, login);
   // A workspace inside a cloud folder can get damaged, and one that moved
   // elsewhere no longer reaches the other devices: worth a warning colour.
@@ -192,7 +220,7 @@ export function SyncStatusBar({
                 className="button primary"
                 onClick={() => {
                   setOpen(false);
-                  void onSwitch(() => api.moveOutOfCloud());
+                  void onSpacesChange(() => api.moveOutOfCloud());
                 }}
               >
                 {workspace.remote
@@ -202,8 +230,12 @@ export function SyncStatusBar({
             </div>
           )}
           <div className="sync-actions">
-            {workspace.remote && (
-              <button className="button small" title={tip("Sync now", "syncNow")} onClick={() => void api.syncNow()}>
+            {spaces.some((s) => s.workspace.remote) && (
+              <button
+                className="button small"
+                title={tip("Sync now", "syncNow")}
+                onClick={() => spaces.forEach((s) => s.workspace.remote && void spaceApi(s.workspace.path).syncNow())}
+              >
                 <RefreshCw size={13} aria-hidden /> Sync now
               </button>
             )}
@@ -212,7 +244,7 @@ export function SyncStatusBar({
               title="Where it's kept, its folder, and more"
               onClick={() => {
                 setOpen(false);
-                onOpenSettings();
+                onOpenSettings(workspace.path);
               }}
             >
               <Settings size={13} aria-hidden /> Settings

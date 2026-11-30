@@ -5,6 +5,8 @@
 //! alike; only deleting a row's property means deleting the column for
 //! every row, which the window says before it asks.
 
+use std::path::PathBuf;
+
 use docsync::Workspace;
 use docsync::database::{Column, ColumnChange, ColumnType};
 use serde::Serialize;
@@ -169,11 +171,12 @@ fn set_value(ws: &Workspace, id: &str, key: &str, value: Option<Value>) -> CmdRe
 #[tauri::command]
 pub async fn add_page_property(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     name: String,
     kind: String,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("add_page_property", move || {
         let key = add(&Workspace::new(engine.root()), &id, &name, &kind)?;
         devlog::debug("app", format!("Page {id}: added {kind} property {key}"));
@@ -184,9 +187,12 @@ pub async fn add_page_property(
 }
 
 /// Change a property; arguments left out (null) stay as they are.
+// A command takes its arguments one by one, as the window sends them.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn update_page_property(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     key: String,
     name: Option<String>,
@@ -200,7 +206,7 @@ pub async fn update_page_property(
         position: position.filter(|p| p.is_finite()),
         options: options.map(clean_options),
     };
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("update_page_property", move || {
         update(&Workspace::new(engine.root()), &id, &key, &change)?;
         devlog::debug("app", format!("Page {id}: changed property {key}"));
@@ -212,8 +218,13 @@ pub async fn update_page_property(
 
 /// Remove a property. On a row, that's its database's column, for every row.
 #[tauri::command]
-pub async fn delete_page_property(state: State<'_, AppState>, id: String, key: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+pub async fn delete_page_property(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    key: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_page_property", move || {
         remove(&Workspace::new(engine.root()), &id, &key)?;
         devlog::info("app", format!("Page {id}: removed property {key}"));
@@ -227,11 +238,12 @@ pub async fn delete_page_property(state: State<'_, AppState>, id: String, key: S
 #[tauri::command]
 pub async fn set_page_property_value(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     id: String,
     key: String,
     value: Option<Value>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("set_page_property_value", move || {
         set_value(&Workspace::new(engine.root()), &id, &key, value)?;
         devlog::debug("app", format!("Page {id}: set property {key}"));

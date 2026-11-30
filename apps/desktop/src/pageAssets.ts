@@ -25,8 +25,8 @@ export function assetPath(pageId: string, src: string): string | null {
   return parts.length ? parts.join("/") : null;
 }
 
-/** The address the editor loads an image in page `pageId` from. */
-export function imageUrl(pageId: string, src: string): string {
+/** The address the editor loads an image in page `pageId` of the space `workspace` from. */
+export function imageUrl(workspace: string, pageId: string, src: string): string {
   const path = assetPath(pageId, src);
-  return path === null ? src : convertFileSrc(path, "page-asset");
+  return path === null ? src : `${convertFileSrc(path, "page-asset")}?workspace=${encodeURIComponent(workspace)}`;
 }

@@ -4,6 +4,7 @@
 //! so the window can't write a cell the table view would misread.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use docsync::Workspace;
 use docsync::database::{ColumnChange, ColumnType, Schema};
@@ -224,20 +225,31 @@ pub(crate) fn write_cell(
 }
 
 #[tauri::command]
-pub async fn list_databases(state: State<'_, AppState>) -> CmdResult<Vec<DatabaseSummary>> {
-    let (engine, _) = state.engine()?;
+pub async fn list_databases(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+) -> CmdResult<Vec<DatabaseSummary>> {
+    let (engine, _) = state.engine(&workspace)?;
     blocking("list_databases", move || list(&Workspace::new(engine.root()))).await
 }
 
 #[tauri::command]
-pub async fn read_database(state: State<'_, AppState>, id: String) -> CmdResult<Database> {
-    let (engine, _) = state.engine()?;
+pub async fn read_database(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+) -> CmdResult<Database> {
+    let (engine, _) = state.engine(&workspace)?;
     blocking("read_database", move || read(&Workspace::new(engine.root()), &id)).await
 }
 
 #[tauri::command]
-pub async fn create_database(state: State<'_, AppState>, name: String) -> CmdResult<String> {
-    let (engine, edited) = state.engine()?;
+pub async fn create_database(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    name: String,
+) -> CmdResult<String> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("create_database", move || {
         let id = create(&Workspace::new(engine.root()), &name)?;
         devlog::info("app", format!("Created database {id}"));
@@ -248,9 +260,14 @@ pub async fn create_database(state: State<'_, AppState>, name: String) -> CmdRes
 }
 
 #[tauri::command]
-pub async fn rename_database(state: State<'_, AppState>, id: String, name: String) -> CmdResult<()> {
+pub async fn rename_database(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    name: String,
+) -> CmdResult<()> {
     let name = name_of(&name, "database")?;
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("rename_database", move || {
         Workspace::new(engine.root())
             .rename_database(&id, &name)
@@ -263,8 +280,8 @@ pub async fn rename_database(state: State<'_, AppState>, id: String, name: Strin
 }
 
 #[tauri::command]
-pub async fn delete_database(state: State<'_, AppState>, id: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+pub async fn delete_database(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_database", move || {
         Workspace::new(engine.root()).delete_database(&id).map_err(text)?;
         devlog::info("app", format!("Deleted database {id}"));
@@ -277,13 +294,14 @@ pub async fn delete_database(state: State<'_, AppState>, id: String) -> CmdResul
 #[tauri::command]
 pub async fn add_column(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     db: String,
     name: String,
     kind: String,
 ) -> CmdResult<String> {
     let name = name_of(&name, "column")?;
     let kind = column_type(&kind)?;
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("add_column", move || {
         let id = Workspace::new(engine.root())
             .add_column(&db, &name, kind)
@@ -299,9 +317,12 @@ pub async fn add_column(
 }
 
 /// Change a column; arguments left out (null) stay as they are.
+// A command takes its arguments one by one, as the window sends them.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn update_column(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     db: String,
     column: String,
     name: Option<String>,
@@ -315,7 +336,7 @@ pub async fn update_column(
         position: position.filter(|p| p.is_finite()),
         options: options.map(clean_options),
     };
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("update_column", move || {
         let ws = Workspace::new(engine.root());
         check_title_change(&ws, &db, &column, Some(&change))?;
@@ -328,8 +349,13 @@ pub async fn update_column(
 }
 
 #[tauri::command]
-pub async fn delete_column(state: State<'_, AppState>, db: String, column: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+pub async fn delete_column(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    db: String,
+    column: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_column", move || {
         let ws = Workspace::new(engine.root());
         check_title_change(&ws, &db, &column, None)?;
@@ -342,8 +368,8 @@ pub async fn delete_column(state: State<'_, AppState>, db: String, column: Strin
 }
 
 #[tauri::command]
-pub async fn add_row(state: State<'_, AppState>, db: String) -> CmdResult<String> {
-    let (engine, edited) = state.engine()?;
+pub async fn add_row(state: State<'_, AppState>, workspace: PathBuf, db: String) -> CmdResult<String> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("add_row", move || {
         let ws = Workspace::new(engine.root());
         if !ws.database_exists(&db) {
@@ -360,12 +386,13 @@ pub async fn add_row(state: State<'_, AppState>, db: String) -> CmdResult<String
 #[tauri::command]
 pub async fn set_cell(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     db: String,
     row: String,
     column: String,
     value: Option<Value>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("set_cell", move || {
         write_cell(&Workspace::new(engine.root()), &db, &row, &column, value)?;
         devlog::debug("app", format!("Database {db}: set row {row}, column {column}"));
@@ -402,11 +429,12 @@ pub(crate) fn write_row_positions(
 #[tauri::command]
 pub async fn set_row_positions(
     state: State<'_, AppState>,
+    workspace: PathBuf,
     db: String,
     view: String,
     positions: BTreeMap<String, f64>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("set_row_positions", move || {
         write_row_positions(&Workspace::new(engine.root()), &db, &view, &positions)?;
         devlog::debug(
@@ -420,8 +448,13 @@ pub async fn set_row_positions(
 }
 
 #[tauri::command]
-pub async fn delete_row(state: State<'_, AppState>, db: String, row: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine()?;
+pub async fn delete_row(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    db: String,
+    row: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_row", move || {
         Workspace::new(engine.root())
             .delete_row(&db, &row)
