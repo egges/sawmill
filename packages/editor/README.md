@@ -4,7 +4,7 @@ The editor for pages: [Milkdown](https://milkdown.dev) set up so that saving
 a page only changes the lines someone actually edited. Every page is a file in
 Git and sync merges line by line, so this matters more than anything else
 about the editor. Why Milkdown, and how it compared with Tiptap and BlockNote:
-[spikes/editor-roundtrip](../../spikes/editor-roundtrip).
+[docs/decisions.md](../../docs/decisions.md).
 
 ```sh
 npm install
