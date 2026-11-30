@@ -66,6 +66,12 @@ git tag vX.Y.Z && git push origin vX.Y.Z
   notes on top; the files `Sawmill_aarch64.dmg`,
   `Sawmill_aarch64.app.tar.gz`, its `.sig`, and `latest.json` (without
   that one, installed apps don't update).
+- The names come from the workflow's `releaseAssetNamePattern`; tauri-action
+  v1 would otherwise put the version in them. Its `latest.json` links to
+  `api.github.com/.../releases/assets/<id>`, not the download page: the
+  updater asks for `application/octet-stream`, which GitHub redirects to
+  the file. `curl -sSIL -H 'Accept: application/octet-stream' <url>` ends
+  in a 200 with the file's size.
 
 ## When it fails
 
