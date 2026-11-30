@@ -130,7 +130,7 @@ export function TableHandles({ editor, container }: { editor: PageEditor; contai
     setDrag(null);
     return current;
   };
-  useEffect(() => () => void endPress(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => void endPress(), []);
 
   /** Ends a column resize; `keep` false puts the widths back as they were. */
   const endResize = (keep: boolean) => {
@@ -145,7 +145,7 @@ export function TableHandles({ editor, container }: { editor: PageEditor; contai
     // Nothing changed in the document: draw the widths it has.
     if (node?.type.name === "table") applyWidths(current.table, tableWidths(node));
   };
-  useEffect(() => () => endResize(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => endResize(false), []);
 
   // Followed on the whole window, not just the editor: the column's "+" bar is
   // right of the table, outside the editor when the table is as wide as it.

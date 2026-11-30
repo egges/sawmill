@@ -119,7 +119,6 @@ export function PageEditorView({
       setEditor(null);
     };
     // The editor is created once; later `markdown` changes go through load().
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loaded = useRef(markdown);

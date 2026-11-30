@@ -402,11 +402,6 @@ body.resizing {
   white-space: nowrap;
 }
 
-.menu-note {
-  font-size: 12px;
-  color: var(--warn);
-}
-
 /* In a row (with buttons beside it) the item fills it; in the menu's column it keeps its height. */
 .menu > .menu-item {
   flex: none;

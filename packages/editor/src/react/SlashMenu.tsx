@@ -26,7 +26,7 @@ export function SlashMenu({ editor, container, keyHandler }: {
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
     if (!slash) setDismissedAt(null);
-  }, [slash === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slash === null]);
   useEffect(() => {
     showRow(list.current, list.current?.querySelector(".active"));
   }, [active]);

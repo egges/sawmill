@@ -11,7 +11,7 @@ import { codeBlockSchema } from "@milkdown/kit/preset/commonmark";
 import { $inputRule, $prose, $useKeymap } from "@milkdown/kit/utils";
 import { shownLanguage } from "./highlight.ts";
 
-export const INDENT = "  ";
+const INDENT = "  ";
 
 /** Typing ``` at the start of a line turns it into a code block straight away. */
 export const codeFenceInputRule = $inputRule((ctx) => textblockTypeInputRule(/^```$/, codeBlockSchema.type(ctx)));

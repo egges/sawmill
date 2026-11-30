@@ -100,7 +100,6 @@ function parseWriter(label: string): VersionWriter {
 /** A name as a marker holds it (docsync's `version_marker` drops what could end the comment or the quotes early). */
 function asWritten(name: string | null): string | null {
   if (name === null) return null;
-  // eslint-disable-next-line no-control-regex
   return name.replaceAll("--", "-").replace(/[\u0000-\u001f\u007f-\u009f>]/g, "").replaceAll('"', "'").trim();
 }
 
