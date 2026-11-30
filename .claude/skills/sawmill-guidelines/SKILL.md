@@ -187,15 +187,19 @@ Follow these whenever you work in this repo.
   also in the editor package and in things copied from another app's look
   (the Notion-style crop panel): no stock greys or blues. In the editor,
   use its `--page-*` variables so light and dark mode both work (the app
-  maps them to its theme in app.css); its primary button is
+  maps them to its theme in styles/base.css); its primary button is
   `--page-accent` with `--page-accent-text`.
 - The logo, spinner, favicon, icon sources and `logoShapes.ts` all come
   from `brand/build.py`: change it and run it, never one file by hand. The
   PNGs (brand/logo/png, brand/images) are WebKit screenshots with
   `playwright-core@1.49.1` (`omitBackground: true` for transparent ones);
   give such a page `<meta charset="utf-8">` or "…" comes out garbled.
-- `textarea` doesn't take the app's font by itself (app.css sets it for
-  `button` and `input` only): give it `font: inherit`.
+- The window's styles are in `apps/desktop/src/styles/`, one file per part
+  of the window; app.css only imports them, and their order is the cascade.
+  Put a rule in the file for its part, and check a move between files
+  doesn't change which rule wins.
+- `textarea` doesn't take the app's font by itself (styles/base.css sets
+  it for `button` and `input` only): give it `font: inherit`.
 
 ## Testing the editor
 

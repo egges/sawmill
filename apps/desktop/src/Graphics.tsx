@@ -1,5 +1,5 @@
 // Sawmill's mark, and the small drawings and badges that make the app feel
-// friendly. Colours come from app.css (the `.art-*` classes), so they follow
+// friendly. Colours come from styles/graphics.css (the `.art-*` classes), so they follow
 // light and dark mode.
 import { useId } from "react";
 import { BLADE, LOGO, RING, SPARKLES, WORDMARK } from "./logoShapes.ts";
@@ -66,7 +66,7 @@ function CutBlade({
 
 /**
  * The mark's shapes, in the 400 × 400 box of brand/logo. Both versions are
- * drawn and app.css shows the one for the theme: on light, the ring and
+ * drawn and styles/welcome.css shows the one for the theme: on light, the ring and
  * sparkles are Ink; on dark, they are cut out of the blade.
  */
 function Mark({ sparkleClass }: { sparkleClass?: string }) {
@@ -109,7 +109,7 @@ export function Wordmark({ height = 32 }: { height?: number }) {
  * The spinning saw: Sawmill's sign that something is in progress
  * (brand/README.md). The mark with a thicker ring, in amber, or the text's
  * colour with `inherit`. The ring and sparkles are Ink on light and cut out
- * on dark (app.css); app.css turns it, slower for people who asked for
+ * on dark (styles/graphics.css), which also turns it, slower for people who asked for
  * less motion.
  */
 export function SawSpinner({
@@ -181,7 +181,7 @@ export function PagesArt({ size = 168 }: { size?: number }) {
   );
 }
 
-/** How many soft colours workspace avatars choose from (app.css, `.workspace-avatar.tone-*`). */
+/** How many soft colours workspace avatars choose from (styles/window.css, `.workspace-avatar.tone-*`). */
 const AVATAR_TONES = 5;
 
 /** One of the avatar colours for `name`, the same on every device. */

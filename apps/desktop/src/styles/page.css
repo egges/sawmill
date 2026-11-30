@@ -1,0 +1,164 @@
+/* Banners, the open page and its conflicts. */
+
+.banner {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  white-space: pre-wrap;
+}
+
+.banner .icon-button {
+  color: inherit;
+}
+
+.banner-error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.banner-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.page {
+  max-width: 792px;
+  /* Fills the window, so a click anywhere below the last block reaches it. */
+  min-height: 100%;
+  margin: 0 auto;
+  /* The left gutter holds the block handle (+ and the grip). */
+  padding: 24px 56px 120px;
+}
+
+/* Per-page options (the Aa menu): they sync with the page. */
+.page[data-width="full"] {
+  max-width: none;
+  padding-left: 72px;
+  padding-right: 72px;
+}
+
+.page[data-text-size="small"] {
+  --page-scale: 0.875;
+}
+
+.page[data-text-size="large"] {
+  --page-scale: 1.125;
+}
+
+.page-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: var(--page-font-choice);
+  font-size: calc(var(--page-title-base) * var(--page-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+:root[data-page-font="mono"] .page-title {
+  letter-spacing: -0.03em;
+}
+
+.page-title:focus {
+  outline: none;
+}
+
+.save-problem {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.page-title::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* ---- conflicts ------------------------------------------------------------ */
+
+.conflict-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  background: var(--conflict-bg);
+  font-size: 13px;
+}
+
+.conflict-notice .button {
+  flex: none;
+}
+
+.conflicts {
+  border: 1px solid var(--border);
+  background: var(--sidebar-bg);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+}
+
+.conflicts h2 {
+  font-size: 14px;
+  margin: 0 0 2px;
+}
+
+.conflicts h3 {
+  font-size: 13px;
+  margin: 14px 0 6px;
+}
+
+.conflicts > p {
+  margin: 0 0 12px;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+}
+
+.version-label {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.version-text {
+  flex: 1;
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  font: 12px/1.5 var(--font-code);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.version .button {
+  align-self: flex-start;
+}

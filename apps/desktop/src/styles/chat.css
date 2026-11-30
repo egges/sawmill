@@ -1,0 +1,460 @@
+/* The main area and the AI chat beside it (ChatPanel.tsx). */
+
+/* ---- main ---------------------------------------------------------------- */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.main-scroll {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 24px 24px 12vh;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty h2 {
+  margin: 14px 0 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.empty p {
+  margin: 0 0 14px;
+}
+
+/* ---- AI chat (ChatPanel.tsx) ------------------------------------------------ */
+
+/* What opens it: a round button in the window's corner. */
+.chat-button {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  cursor: pointer;
+  transition: background 0.12s, transform 0.12s;
+}
+
+.chat-button:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.chat-button:active {
+  transform: none;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Beside the page, as high as the window; its left edge resizes it. */
+.chat-sidebar {
+  position: relative;
+  border-left: 1px solid var(--border);
+}
+
+/* Floating over the page, where its button was. Under dialogs and menus. */
+.chat-overlay {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 7;
+  width: min(400px, calc(100vw - 40px));
+  height: min(620px, calc(100vh - 40px - var(--bar-height)));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.22);
+  overflow: hidden;
+  animation: chat-rise 0.16s ease-out;
+}
+
+@keyframes chat-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-overlay {
+    animation: none;
+  }
+}
+
+.chat .icon-button.active {
+  background: var(--selected);
+  color: var(--text);
+}
+
+/* The earlier chats, in place of the one that's showing. */
+.chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 8px 12px;
+  list-style: none;
+}
+
+.chat-list-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  border-radius: 8px;
+}
+
+.chat-list-item:hover,
+.chat-list-item:focus-within {
+  background: var(--hover);
+}
+
+.chat-list-item.current {
+  background: var(--selected);
+}
+
+.chat-list-open {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-list-open span {
+  display: block;
+}
+
+.chat-list-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-list-item .icon-button {
+  opacity: 0;
+}
+
+.chat-list-item:hover .icon-button,
+.chat-list-item .icon-button:focus-visible {
+  opacity: 1;
+}
+
+.chat[hidden] {
+  display: none;
+}
+
+.titlebar-name {
+  padding-left: 8px;
+  font-weight: 600;
+}
+
+.chat-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 8px 16px 16px;
+}
+
+.chat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: auto;
+  padding: 0 12px 8vh;
+  text-align: center;
+  color: var(--muted);
+}
+
+.chat-empty h2 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.chat-empty p {
+  margin: 0;
+}
+
+.chat-empty .button {
+  margin-top: 10px;
+}
+
+.chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-question {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 7px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--selected);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The answer's Markdown, drawn small: it's a conversation, not a page. */
+.chat-answer {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.chat-answer > * {
+  margin: 0 0 8px;
+}
+
+.chat-answer > :last-child {
+  margin-bottom: 0;
+}
+
+.chat-answer :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 14px;
+  font-size: inherit;
+  font-weight: 650;
+}
+
+.chat-answer > :first-child {
+  margin-top: 0;
+}
+
+.chat-answer :is(ul, ol) {
+  padding-left: 20px;
+}
+
+.chat-answer li > :is(ul, ol, p) {
+  margin: 0;
+}
+
+.chat-answer a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.chat-answer code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--hover);
+  font-family: var(--font-code);
+  font-size: 0.92em;
+}
+
+.chat-answer pre {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--hover);
+  overflow-x: auto;
+}
+
+.chat-answer pre code {
+  padding: 0;
+  background: none;
+}
+
+.chat-answer blockquote {
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.chat-answer table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.chat-answer :is(th, td) {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.chat-answer hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.chat-working {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 21px;
+}
+
+.chat-note {
+  margin: 0;
+}
+
+/* The pages an answer made or changed, to open. */
+.chat-changed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chat-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 10px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chat-page:hover {
+  background: var(--hover);
+}
+
+.chat-page svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.chat-page span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-steps {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.chat-steps summary {
+  width: fit-content;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chat-steps summary:hover {
+  color: var(--text);
+}
+
+.chat-steps ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.chat-steps li {
+  padding: 1px 0;
+}
+
+.chat-steps .link {
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.chat-steps .link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.chat-problem {
+  margin: 0 16px 8px;
+}
+
+.chat-ask {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 12px 12px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.chat-ask:focus-within {
+  border-color: var(--accent);
+}
+
+.chat-ask textarea {
+  flex: 1;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  max-height: 168px;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  resize: none;
+  line-height: 1.45;
+}
+
+.chat-send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.chat-send:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.chat-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

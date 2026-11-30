@@ -4,7 +4,7 @@
 // What's in the title bar zooms too, as in Notion. On macOS the window's own
 // buttons don't, and stay where they are, so the bar keeps its height and the
 // room for them the same on screen, with its contents centred on them. The
-// styles do that with `--chrome-zoom` (see app.css).
+// styles do that with `--chrome-zoom` (see styles/window.css).
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { errorText } from "./api.ts";
