@@ -177,6 +177,7 @@ pub fn run() {
             commands::rename_page,
             commands::move_page,
             commands::set_page_display,
+            commands::set_page_icon,
             commands::delete_page,
             commands::resolve_conflict,
             page_assets::add_page_asset,

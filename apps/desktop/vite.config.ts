@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { fluentEmoji } from "./emoji.vite.ts";
 
 // Run by `tauri dev` and `tauri build` (see src-tauri/tauri.conf.json).
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), fluentEmoji()],
   clearScreen: false,
   server: {
     port: 1420,
@@ -15,8 +16,10 @@ export default defineConfig({
   },
   // The linked editor package has its own React for its tests; use one copy.
   resolve: { dedupe: ["react", "react-dom"] },
-  // One bundle loaded from disk; splitting it would only add requests.
-  build: { target: "es2022", chunkSizeWarningLimit: 1500 },
+  // One bundle loaded from disk; splitting it would only add requests. The
+  // emoji pictures (emoji.vite.ts, about 3 MB) are the one chunk apart,
+  // loaded when an icon is first shown.
+  build: { target: "es2022", chunkSizeWarningLimit: 3000 },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],

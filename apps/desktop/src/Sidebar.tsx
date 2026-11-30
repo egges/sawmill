@@ -6,6 +6,7 @@ import { Resizer } from "./Resizer.tsx";
 import { SHORTCUTS, keysLabel, tip } from "./shortcuts.ts";
 import { SIDEBAR_WIDTH } from "./sidebarLayout.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
+import { SpaceContext } from "./space.ts";
 import { SpaceHeader } from "./SpaceHeader.tsx";
 import { useSpaceDrag } from "./spaceOrder.ts";
 import { type SpaceSync, SyncStatusBar, syncTrouble } from "./SyncStatusBar.tsx";
@@ -105,13 +106,15 @@ export function Sidebar(props: SidebarProps) {
                   />
                   {expanded && (
                     <>
-                      <PageTree
-                        pages={pages[path] ?? []}
-                        selected={selected?.space === path ? selected.page : null}
-                        onSelect={(id) => props.onSelect(path, id)}
-                        onCreate={(parent) => props.onCreate(path, parent)}
-                        onMove={(id, move) => props.onMove(path, id, move)}
-                      />
+                      <SpaceContext.Provider value={path}>
+                        <PageTree
+                          pages={pages[path] ?? []}
+                          selected={selected?.space === path ? selected.page : null}
+                          onSelect={(id) => props.onSelect(path, id)}
+                          onCreate={(parent) => props.onCreate(path, parent)}
+                          onMove={(id, move) => props.onMove(path, id, move)}
+                        />
+                      </SpaceContext.Provider>
                       {!pages[path]?.some((p) => p.kind !== "row") && (
                         <button className="tree-new" onClick={() => props.onCreate(path, null)}>
                           <Plus size={14} aria-hidden />

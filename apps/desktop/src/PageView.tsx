@@ -8,6 +8,7 @@ import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
 import { log } from "./devlog.ts";
+import { PageIconControl, usePageIcon } from "./PageIcon.tsx";
 import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl } from "./pageAssets.ts";
@@ -87,6 +88,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   // a code block, say): list them all above the page instead.
   const [listConflicts, setListConflicts] = useState(false);
   const [properties, setProperties] = useState<Properties>(initial.properties);
+  const pageIcon = usePageIcon(id, initial.icon, { onSaved: onRenamed, onError });
   const [notice, setNotice] = useState<string | null>(null);
   // A save problem the saver is retrying. Shown only if it lasts.
   const [problem, setProblem] = useState<string | null>(null);
@@ -174,6 +176,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         await saver.refresh(page);
         onDisplay(page.display);
         setProperties(page.properties);
+        pageIcon.reread(page.icon);
         if (document.activeElement !== titleInput.current && page.title !== titleSaved.current) {
           titleSaved.current = page.title;
           setTitle(page.title);
@@ -304,6 +307,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       }}
     >
       {notice && <div className="banner banner-warn">{notice}</div>}
+      <PageIconControl page={id} icon={pageIcon.icon} onChange={pageIcon.change} />
       <header className="page-header">
         <input
           ref={titleInput}

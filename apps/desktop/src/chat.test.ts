@@ -3,7 +3,7 @@ import type { ChatStep, PageSummary } from "./api.ts";
 import { answerHtml, asked, changedPages, chatWhen, stepLabel, stepsLabel, withProgress } from "./chat.ts";
 
 const step = (did: string, more: Partial<ChatStep> = {}): ChatStep => ({ did, changed: false, failed: false, ...more });
-const page = (id: string, title: string): PageSummary => ({ id, title, parent: null, kind: "page", database: null, position: null });
+const page = (id: string, title: string): PageSummary => ({ id, title, parent: null, kind: "page", database: null, position: null, icon: null });
 
 test("an answer grows by text and steps, in the order they come", () => {
   let turn = asked("How many pages?", 1);

@@ -8,6 +8,7 @@ const page = (id: string, title: string, parent: string | null = null) => ({
   kind: "page" as const,
   database: null,
   position: null,
+  icon: null as string | null,
 });
 const work = { path: "/work", name: "Work", pages: [page("a", "Alpha"), page("b", "Beta plan"), page("a1", "Plans", "a")] };
 const home = { path: "/home", name: "Home", pages: [page("h", "Garden plan"), page("p", "Plan B")] };
@@ -60,4 +61,12 @@ test("no create option when a page in the current space has exactly that title",
 test("highlight splits around the match", () => {
   expect(highlight("Beta plan", "PLAN")).toEqual(["Beta ", "plan", ""]);
   expect(highlight("Beta", "x")).toBeNull();
+});
+
+test("a page with an icon shows it", () => {
+  const space = { path: "/work", name: "Work", pages: [{ ...page("r", "Roadmap"), icon: "🚀" }, page("n", "Notes on the roadmap")] };
+  const sections = searchSections([space], "roadmap", { "/work": [match("r")] });
+  const [titles, text] = sections;
+  expect(titles.results.map((r) => r.pageIcon)).toEqual([{ space: "/work", page: "r", icon: "🚀" }, undefined]);
+  expect(text.results[0].pageIcon).toEqual({ space: "/work", page: "r", icon: "🚀" });
 });

@@ -21,6 +21,9 @@ pub struct PageSummary {
     /// Where it was put by hand among the pages next to it. Pages without
     /// one come after those with one, by name.
     pub position: Option<f64>,
+    /// An emoji, or `assets/<file>` for an image in the page's folder
+    /// (see `docsync::workspace::page_icon`).
+    pub icon: Option<String>,
 }
 
 /// Every page, in sidebar order (by position, then by title), with orphans
@@ -46,6 +49,7 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
             kind: if database.is_some() { "database" } else { "page" },
             database: database.and_then(|d| d.database),
             position: meta["position"].as_f64().filter(|p| p.is_finite()),
+            icon: docsync::workspace::page_icon(&meta).map(str::to_string),
             id,
         });
     }
@@ -62,6 +66,7 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
             kind: "row",
             database: Some(db),
             position: None,
+            icon: docsync::workspace::page_icon(&meta).map(str::to_string),
             id,
         });
     }
@@ -221,6 +226,7 @@ mod tests {
             kind: "page",
             database: None,
             position: None,
+            icon: None,
         }
     }
 
@@ -278,6 +284,9 @@ mod tests {
             ]
         );
         assert_eq!(pages[0].title, "Alpha");
+        assert_eq!(pages[0].icon, None);
+        ws.set_page_icon(&a, Some("📚")).unwrap();
+        assert_eq!(list_pages(&ws).unwrap()[0].icon.as_deref(), Some("📚"));
     }
 
     #[test]

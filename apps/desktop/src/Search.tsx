@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus, FileText, Search as SearchIcon, TextSearch } from "lucide-react";
 import { type TextMatch, spaceApi } from "./api.ts";
+import { PageIcon } from "./PageIcon.tsx";
+import { SpaceContext } from "./space.ts";
 import { log } from "./devlog.ts";
 import { type SearchAction, type SearchResult, type SearchSpace, highlight, searchSections } from "./search.ts";
 
@@ -124,7 +126,13 @@ function ResultRow({
       onMouseMove={onHover}
       onClick={onChoose}
     >
-      <Icon size={14} aria-hidden />
+      {result.pageIcon ? (
+        <SpaceContext.Provider value={result.pageIcon.space}>
+          <PageIcon icon={result.pageIcon.icon} page={result.pageIcon.page} size={16} />
+        </SpaceContext.Provider>
+      ) : (
+        <Icon size={14} aria-hidden />
+      )}
       <div className="search-result-text">
         <div className="search-result-title">
           <span className={result.title === "Untitled" ? "untitled" : ""}>

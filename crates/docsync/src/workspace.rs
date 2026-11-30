@@ -288,6 +288,19 @@ impl Workspace {
         })
     }
 
+    /// A page's icon: `icon` in its meta.json (see [`page_icon`]). `None`
+    /// removes it.
+    pub fn set_page_icon(&self, id: &str, icon: Option<&str>) -> Result<()> {
+        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| match icon {
+            Some(icon) => {
+                meta.insert(PAGE_ICON.into(), icon.into());
+            }
+            None => {
+                meta.remove(PAGE_ICON);
+            }
+        })
+    }
+
     pub fn read_body(&self, id: &str) -> Result<String> {
         let path = self.page_dir(id).join(PAGE_BODY);
         fs::read_to_string(&path).at(&path)
@@ -923,6 +936,19 @@ pub fn page_name(meta: &Value) -> &str {
         .as_str()
         .or_else(|| meta[OLD_PAGE_NAME].as_str())
         .unwrap_or_default()
+}
+
+/// The field of a page's meta.json that holds its icon.
+pub const PAGE_ICON: &str = "icon";
+
+/// A page's icon from its meta.json: an emoji (`"🚀"`), or a link to an
+/// image in the page's `assets/` (`"assets/logo.png"`), as the page's text
+/// links to its images. `None` when it has none.
+pub fn page_icon(meta: &Value) -> Option<&str> {
+    meta[PAGE_ICON]
+        .as_str()
+        .map(str::trim)
+        .filter(|icon| !icon.is_empty())
 }
 
 /// The id of the title column of a database made with

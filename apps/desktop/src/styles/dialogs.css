@@ -91,6 +91,10 @@
   margin-top: 3px;
 }
 
+.search-result .page-icon {
+  margin-top: 2px;
+}
+
 .search-result.active {
   background: var(--selected);
 }

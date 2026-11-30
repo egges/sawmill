@@ -21,6 +21,7 @@ import type { OpenMode } from "./databases.ts";
 import { log } from "./devlog.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import type { PageViewHandle } from "./PageView.tsx";
+import { PageIconControl, usePageIcon } from "./PageIcon.tsx";
 import { Popover } from "./Popover.tsx";
 import { useSpace } from "./space.ts";
 import { TableView } from "./TableView.tsx";
@@ -91,6 +92,7 @@ export function DatabasePageView({
   const [info, setInfo] = useState(initial.database);
   const [title, setTitle] = useState(initial.title);
   const titleSaved = useRef(initial.title);
+  const pageIcon = usePageIcon(id, initial.icon, { onSaved: onRenamed, onError });
   const titleInput = useRef<HTMLInputElement>(null);
   const shown = info.id && info.exists ? info.id : null;
   // Rows are in the page list (for the breadcrumb and search): reread it after edits.
@@ -102,6 +104,7 @@ export function DatabasePageView({
     try {
       const page = await api.readPage(id);
       if (page.database) setInfo(page.database);
+      pageIcon.reread(page.icon);
       onDisplay(page.display);
       if (document.activeElement !== titleInput.current && page.title !== titleSaved.current) {
         titleSaved.current = page.title;
@@ -222,6 +225,7 @@ export function DatabasePageView({
       data-width={shownDisplay.width ?? undefined}
       data-text-size={shownDisplay.textSize ?? undefined}
     >
+      <PageIconControl page={id} icon={pageIcon.icon} onChange={pageIcon.change} />
       <header className="page-header">
         <input
           ref={titleInput}
