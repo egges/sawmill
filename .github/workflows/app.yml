@@ -2,12 +2,11 @@ name: App
 
 # The desktop app (apps/desktop). Separate from ci.yml because it needs a
 # newer Rust than docsync's minimum and the WebView libraries on Linux.
+# Not on pushes to main: a PR's run already tests the result of merging it.
+# rustfmt.toml is listed because it also sets the app's Rust formatting.
 on:
-  push:
-    branches: [main]
-    paths: ["apps/desktop/**", "crates/docsync/**", "packages/editor/**", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["apps/desktop/**", "crates/docsync/**", "packages/editor/**", ".github/workflows/app.yml"]
+    paths: ["apps/desktop/**", "crates/docsync/**", "rustfmt.toml", "packages/editor/**", ".github/workflows/app.yml"]
   workflow_dispatch:
 
 concurrency:
