@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["src", "test", "demo", "vite.config.ts"]
+  "include": ["src", "test", "browser", "demo", "vite.config.ts"]
 }
