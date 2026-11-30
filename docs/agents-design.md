@@ -1,8 +1,8 @@
 # Agents: doing work in a space
 
-**Status: being designed.** Of what is here, the AI chat that agents will
-run through and the files an agent is made of ([The format](#the-format))
-are built. This records the format of an agent, how agents
+**Status: being designed.** Of what is here, the files an agent is made
+of ([The format](#the-format)) and the agent panel, where an agent is
+talked to, are built. This records the format of an agent, how agents
 show in the window, what has been decided so far, and the questions still
 open, so the discussion can continue later. The direction it belongs to is
 in [product-design.md](product-design.md).
@@ -512,10 +512,11 @@ panel.
 - **The Assistant is the chat as it is today:** the workspace's tools and
   nothing else, with no folder, skills or notes. It belongs to no space and
   works in the space of the open page.
-- **Several runs at once.** Today there is one answer at a time, shared by
-  the chat and the writing commands. Agents need runs side by side: a
-  scheduled run while the person asks the Assistant something, a run that
-  carries on while they open another page.
+- **Several runs at once.** Agents need runs side by side: a scheduled run
+  while the person asks the Assistant something, a run that carries on
+  while they open another page. The agent panel has it for chats: each
+  chat answers on its own, and the writing commands meanwhile
+  ([apps/desktop/README.md](../apps/desktop/README.md#ai-chat)).
 - **The app enforces approval, not the harness.** The MCP `send` tool never
   sends: it creates a draft and returns "awaiting approval". Only the
   approve button sends. Approval then holds whatever the harness does and

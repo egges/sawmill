@@ -17,6 +17,8 @@ mod claude_code;
 mod process;
 pub mod writing;
 
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -80,8 +82,8 @@ pub enum Status {
 /// Something to ask a provider.
 pub struct Request {
     pub prompt: String,
-    /// Who it is and how it answers: [`INSTRUCTIONS`] for the assistant.
-    pub instructions: &'static str,
+    /// Who it is and how it answers: [`INSTRUCTIONS`] for the Assistant.
+    pub instructions: Cow<'static, str>,
     /// Whether it gets the workspace's tools (the app's MCP server,
     /// `mcp.rs`). Without them it can only answer.
     pub tools: bool,
@@ -132,14 +134,27 @@ pub struct Answer {
     pub text: String,
 }
 
-/// Who the assistant is, for every provider. The rules for a page's text
-/// come with the MCP server (`mcp::instructions`).
-pub const INSTRUCTIONS: &str = "You are the AI assistant in Sawmill, an app where a team keeps its \
-    pages and databases. You're talking with someone who is using the app and who may not be \
-    technical. Read and change the workspace only with the sawmill tools; what you change shows \
-    in the app right away. Answer briefly and in plain words, as Markdown, without mentioning \
-    tools, ids or file names. When you name a page, make it a link the person can click: \
-    [Title](../<page id>/page.md). When you created or changed a page, say which one.";
+/// How every agent answers, the Assistant included, for every provider.
+/// The rules for a page's text come with the MCP server
+/// (`mcp::instructions`).
+macro_rules! rules {
+    () => {
+        "You're talking with someone who is using the app and who may not be technical. Read \
+         and change the workspace only with the sawmill tools; what you change shows in the app \
+         right away. Answer briefly and in plain words, as Markdown, without mentioning tools, \
+         ids or file names. When you name a page, make it a link the person can click: \
+         [Title](../<page id>/page.md). When you created or changed a page, say which one."
+    };
+}
+
+pub const RULES: &str = rules!();
+
+/// Who the Assistant is: the AI chat's own agent, which belongs to no
+/// space.
+pub const INSTRUCTIONS: &str = concat!(
+    "You are the AI assistant in Sawmill, an app where a team keeps its pages and databases. ",
+    rules!()
+);
 
 pub trait Provider: Send + Sync {
     fn about(&self) -> About;
@@ -213,35 +228,50 @@ fn state(provider: &dyn Provider, settings: &AppSettings) -> ProviderState {
 #[derive(Default)]
 pub struct AiState {
     signing_in: Mutex<Option<Arc<Stop>>>,
-    answering: Arc<Mutex<Option<Arc<Stop>>>>,
+    /// The answers in the making, by what they're for: [`ONCE`], or a chat.
+    /// Several go on at once, one for each.
+    answering: Arc<Mutex<HashMap<String, Arc<Stop>>>>,
 }
 
+/// The place for an answer outside the chats: a writing command, or "Try
+/// it" in Settings. One at a time.
+pub(crate) const ONCE: &str = "once";
+
 impl AiState {
-    /// Take the app's one place for an answer in the making, until the
-    /// [`Answering`] is dropped.
-    pub(crate) fn begin(&self) -> CmdResult<Answering> {
+    /// Take the place `what` for an answer in the making, until the
+    /// [`Answering`] is dropped. Each place holds one answer at a time.
+    pub(crate) fn begin(&self, what: &str) -> CmdResult<Answering> {
         let mut answering = self.answering.lock().unwrap();
-        if answering.is_some() {
+        if answering.contains_key(what) {
             return Err("The AI is still answering. Wait for it, or stop it first.".into());
         }
         let stop = Arc::new(Stop::default());
-        *answering = Some(stop.clone());
+        answering.insert(what.to_string(), stop.clone());
         Ok(Answering {
-            place: self.answering.clone(),
+            places: self.answering.clone(),
+            what: what.to_string(),
             stop,
         })
+    }
+
+    /// Stop the answer in the making for `what`, if there is one.
+    pub(crate) fn stop(&self, what: &str) {
+        if let Some(stop) = self.answering.lock().unwrap().get(what) {
+            stop.stop();
+        }
     }
 }
 
 /// An answer in the making.
 pub(crate) struct Answering {
-    place: Arc<Mutex<Option<Arc<Stop>>>>,
+    places: Arc<Mutex<HashMap<String, Arc<Stop>>>>,
+    what: String,
     pub stop: Arc<Stop>,
 }
 
 impl Drop for Answering {
     fn drop(&mut self) {
-        *self.place.lock().unwrap() = None;
+        self.places.lock().unwrap().remove(&self.what);
     }
 }
 
@@ -400,10 +430,10 @@ pub async fn ai_ask(
 ) -> CmdResult<Answer> {
     let workspace = state.engine(&workspace)?.0.root().to_path_buf();
     let provider = connected(&commands::load_settings(&app), Use::Text).ok_or(NOT_CONNECTED)?;
-    let answering = ai.begin()?;
+    let answering = ai.begin(ONCE)?;
     let request = Request {
         prompt,
-        instructions: INSTRUCTIONS,
+        instructions: INSTRUCTIONS.into(),
         tools: true,
         workspace,
         conversation: Conversation::Once,
@@ -429,12 +459,11 @@ pub async fn ai_ask(
     .map_err(|e| e.to_string())?
 }
 
-/// Stop the answer being written, if there is one: in Settings or the chat.
+/// Stop the answer being written outside the chats, if there is one: in
+/// Settings or for a writing command. A chat's has `chat_stop`.
 #[tauri::command]
 pub async fn ai_stop(ai: State<'_, AiState>) -> CmdResult<()> {
-    if let Some(stop) = ai.answering.lock().unwrap().as_ref() {
-        stop.stop();
-    }
+    ai.stop(ONCE);
     Ok(())
 }
 

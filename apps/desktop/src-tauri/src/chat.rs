@@ -4,6 +4,8 @@
 //! Each chat is a file on this device, `.docsync/chats/<id>.json`, which
 //! never syncs: the questions, the answers and what the AI did for each
 //! (`steps.rs`). The window shows one at a time and lists the earlier ones.
+//! A chat is with the Assistant or with one of the space's agents
+//! (`agents.rs`), and several can be answering at once.
 //! The provider keeps each conversation itself, so a question continues
 //! its chat's, also after a restart. What the AI changes goes straight into
 //! the pages, through the app's MCP server, like an edit from another
@@ -25,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
+use crate::agents;
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
 use crate::tree;
@@ -42,6 +45,9 @@ const RUNS_KEPT: usize = 20;
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Chat {
+    /// The agent it's with, by id; the Assistant without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    agent: Option<String>,
     /// The provider it's with, and what that calls the conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     provider: Option<String>,
@@ -98,7 +104,8 @@ impl Chat {
     }
 }
 
-/// Ids come back from the window and name files: digits only.
+/// Ids come from the window, which names a new chat by when it started,
+/// and name files: digits only.
 fn check_id(id: &str) -> CmdResult<()> {
     if !id.is_empty() && id.len() <= 20 && id.bytes().all(|b| b.is_ascii_digit()) {
         Ok(())
@@ -114,6 +121,8 @@ pub struct ChatSummary {
     id: String,
     /// What it's about: its first question, shortened.
     title: String,
+    /// The agent it's with; the Assistant without one.
+    agent: Option<String>,
     /// When its last question was asked, in milliseconds since the Unix
     /// epoch.
     asked: u64,
@@ -145,6 +154,7 @@ fn list(root: &Path) -> Vec<ChatSummary> {
                 id: id.to_string(),
                 title: title(&chat.turns.first()?.question),
                 asked: chat.turns.last()?.asked,
+                agent: chat.agent,
             })
         })
         .collect();
@@ -204,29 +214,42 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
     dir.join(format!("{asked:013}.jsonl"))
 }
 
-/// A question's turn, and the chat it's in.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Asked {
-    chat: String,
-    turn: Turn,
-}
-
-/// Ask `provider` the next question of `chat`, or the first of a new one,
-/// and keep what came of it. `page` is the one that's open.
+/// Ask `provider` the next question of `chat`, or the first of a new one
+/// with `agent` (`None`: the Assistant), and keep what came of it. A chat
+/// stays with the agent it started with; one that's gone from the space
+/// isn't asked. `page` is the one that's open.
+// Each is something else the question needs.
+#[allow(clippy::too_many_arguments)]
 fn ask(
     provider: &dyn Provider,
     root: &Path,
-    chat: Option<&str>,
+    chat_id: &str,
+    agent: Option<&str>,
     question: String,
     page: Option<&str>,
     stop: &Stop,
     on_progress: &mut dyn FnMut(Progress),
-) -> Asked {
+) -> CmdResult<Turn> {
     let ws = Workspace::new(root);
     let id = provider.about().id;
     let asked = now_ms();
-    let chat_id = chat.map_or_else(|| format!("{asked:013}"), str::to_string);
-    let chat = Chat::load(root, &chat_id);
+    let chat = Chat::load(root, chat_id);
+    let agent = if chat.turns.is_empty() {
+        agent.map(str::to_string)
+    } else {
+        chat.agent
+    };
+    let instructions = match &agent {
+        None => ai::INSTRUCTIONS.into(),
+        Some(agent) => agents::instructions(&ws, agent)
+            .ok_or("This agent isn't in the space any more.")?
+            .into(),
+    };
+    let mut turn = Turn {
+        question,
+        asked,
+        ..Turn::default()
+    };
     let open = page.and_then(|id| {
         tree::list_pages(&ws)
             .unwrap_or_default()
@@ -234,8 +257,8 @@ fn ask(
             .find(|page| page.id == id)
     });
     let request = Request {
-        prompt: prompt(&question, open.as_ref()),
-        instructions: ai::INSTRUCTIONS,
+        prompt: prompt(&turn.question, open.as_ref()),
+        instructions,
         tools: true,
         workspace: root.to_path_buf(),
         // Another provider knows nothing of what was said to this one.
@@ -246,11 +269,6 @@ fn ask(
             _ => Conversation::New,
         },
         record: Some(record_for(root, asked)),
-    };
-    let mut turn = Turn {
-        question,
-        asked,
-        ..Turn::default()
     };
     let mut conversation = None;
     // Tool calls that haven't answered yet, by id.
@@ -280,16 +298,22 @@ fn ask(
         Ended::Failed(problem) => turn.problem = Some(problem),
     }
     // Read again: only this adds to it, but be sure nothing is lost.
-    let mut chat = Chat::load(root, &chat_id);
+    let mut chat = Chat::load(root, chat_id);
+    chat.agent = agent;
     if conversation.is_some() {
         chat.conversation = conversation;
         chat.provider = Some(id.to_string());
     }
     chat.turns.push(turn.clone());
-    if let Err(e) = chat.save(root, &chat_id) {
+    if let Err(e) = chat.save(root, chat_id) {
         crate::devlog::warn("ai", format!("Couldn't keep the chat: {e}"));
     }
-    Asked { chat: chat_id, turn }
+    Ok(turn)
+}
+
+/// The place in [`AiState`] for an answer in `chat` of the space at `root`.
+fn answering(root: &Path, chat: &str) -> String {
+    format!("chat {chat} in {}", root.display())
 }
 
 /// The chats on this device, for the window.
@@ -326,10 +350,11 @@ pub async fn chat_read(state: State<'_, AppState>, workspace: PathBuf, chat: Str
     commands::blocking("chat_read", move || Ok(Chat::load(&root, &chat).turns)).await
 }
 
-/// Ask the next question of `chat`, or the first of a new chat without
-/// one. `on_progress` gets the answer as it's written; the turn comes back
-/// at the end with its chat, also when the answer failed or was stopped
-/// (`ai_stop`): it says so itself.
+/// Ask the next question of `chat`, or the first of a new chat with
+/// `agent` (`None`: the Assistant). `on_progress` gets the answer as it's
+/// written; the turn comes back at the end, also when the answer failed or
+/// was stopped (`chat_stop`): it says so itself. Other chats can be asked
+/// meanwhile.
 // A command takes its arguments one by one, as the window sends them.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
@@ -338,26 +363,26 @@ pub async fn chat_ask(
     state: State<'_, AppState>,
     workspace: PathBuf,
     ai: State<'_, AiState>,
-    chat: Option<String>,
+    chat: String,
+    agent: Option<String>,
     question: String,
     page: Option<String>,
     on_progress: Channel<Progress>,
-) -> CmdResult<Asked> {
+) -> CmdResult<Turn> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    if let Some(chat) = &chat {
-        check_id(chat)?;
-    }
+    check_id(&chat)?;
     let question = question.trim().to_string();
     if question.is_empty() {
         return Err("Type a question first.".into());
     }
     let provider = ai::connected(&commands::load_settings(&app), Use::Text).ok_or(ai::NOT_CONNECTED)?;
-    let answering = ai.begin()?;
+    let answering = ai.begin(&answering(&root, &chat))?;
     tauri::async_runtime::spawn_blocking(move || {
         ask(
             provider,
             &root,
-            chat.as_deref(),
+            &chat,
+            agent.as_deref(),
             question,
             page.as_deref(),
             &answering.stop,
@@ -366,7 +391,20 @@ pub async fn chat_ask(
         )
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?
+}
+
+/// Stop the answer being written in `chat`, if there is one.
+#[tauri::command]
+pub async fn chat_stop(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    ai: State<'_, AiState>,
+    chat: String,
+) -> CmdResult<()> {
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
+    ai.stop(&answering(&root, &chat));
+    Ok(())
 }
 
 /// Forget a chat on this device. What it changed in the pages stays.
@@ -380,7 +418,7 @@ pub async fn chat_delete(
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     check_id(&chat)?;
     // Held while the file goes, so no answer is added to it meanwhile.
-    let _answering = ai.begin()?;
+    let _answering = ai.begin(&answering(&root, &chat))?;
     match fs::remove_file(Chat::path(&root, &chat)) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),
@@ -394,12 +432,16 @@ mod tests {
     use serde_json::json;
     use std::sync::{Arc, Mutex};
 
+    /// What a provider was asked: the prompt, the conversation, the file
+    /// for its output and the instructions.
+    type Question = (String, Conversation, Option<PathBuf>, String);
+
     /// A provider that says what it's told to, and remembers what it was asked.
     #[derive(Default)]
     struct Scripted {
         events: Vec<Event>,
         result: Option<Result<Answer, String>>,
-        asked: Mutex<Vec<(String, Conversation, Option<PathBuf>)>>,
+        asked: Mutex<Vec<Question>>,
     }
 
     impl Provider for Scripted {
@@ -427,6 +469,7 @@ mod tests {
                 request.prompt.clone(),
                 request.conversation.clone(),
                 request.record.clone(),
+                request.instructions.to_string(),
             ));
             self.events.iter().cloned().for_each(on_event);
             self.result.clone().unwrap_or(Ok(Answer { text: String::new() }))
@@ -450,31 +493,32 @@ mod tests {
         Event::Text { text: text.into() }
     }
 
-    /// Ask in `chat`, or in a new one.
+    /// Ask in `chat`, new or not, with the Assistant.
     fn run_in(
         provider: &Scripted,
         root: &Path,
-        chat: Option<&str>,
+        chat: &str,
         question: &str,
         page: Option<&str>,
-    ) -> (Asked, Vec<Progress>) {
+    ) -> (Turn, Vec<Progress>) {
         let mut progress = Vec::new();
-        let asked = ask(
+        let turn = ask(
             provider,
             root,
             chat,
+            None,
             question.to_string(),
             page,
             &Stop::default(),
             &mut |p| progress.push(p),
-        );
-        (asked, progress)
+        )
+        .unwrap();
+        (turn, progress)
     }
 
     /// Ask the first question of a new chat.
     fn run(provider: &Scripted, root: &Path, question: &str, page: Option<&str>) -> (Turn, Vec<Progress>) {
-        let (asked, progress) = run_in(provider, root, None, question, page);
-        (asked.turn, progress)
+        run_in(provider, root, "900", question, page)
     }
 
     /// The only chat there is.
@@ -514,14 +558,13 @@ mod tests {
             ..Scripted::default()
         };
 
-        let (first, progress) = run_in(
+        let (turn, progress) = run_in(
             &provider,
             root,
-            None,
+            "100",
             "What does this page say?",
             Some("roadmap00001"),
         );
-        let turn = first.turn;
         let read = Step {
             did: "Read".into(),
             what: Some("Roadmap".into()),
@@ -546,8 +589,7 @@ mod tests {
             ]
         );
 
-        let (second, _) = run_in(&provider, root, Some(&first.chat), "And then?", None);
-        assert_eq!(second.chat, first.chat);
+        run_in(&provider, root, "100", "And then?", None);
         let asked = provider.asked.lock().unwrap();
         // The open page goes along; the first question starts the conversation.
         assert_eq!(
@@ -609,16 +651,60 @@ mod tests {
 
         // A new chat is one more; asking in an earlier one adds to that.
         let provider = Scripted::default();
-        let (new, _) = run_in(&provider, root, None, "Something else", None);
-        run_in(&provider, root, Some("200"), "More on this", None);
+        run_in(&provider, root, "150", "Something else", None);
+        run_in(&provider, root, "200", "More on this", None);
         let chats = list(root);
         assert_eq!(chats.len(), 3);
         assert_eq!(chats[0].id, "200");
         assert_eq!(
             (chats[1].id.as_str(), chats[1].title.as_str()),
-            (new.chat.as_str(), "Something else")
+            ("150", "Something else")
         );
         assert_eq!(Chat::load(root, "200").turns.len(), 2);
+    }
+
+    #[test]
+    fn a_chat_with_an_agent_stays_with_it() {
+        let dir = workspace();
+        let root = dir.path();
+        let ws = Workspace::new(root);
+        let coach = ws.create_agent("Script coach", "Helps write scripts.").unwrap();
+        let provider = Scripted::default();
+        let ask_in = |chat: &str, agent: Option<&str>| {
+            ask(
+                &provider,
+                root,
+                chat,
+                agent,
+                "Hi".into(),
+                None,
+                &Stop::default(),
+                &mut |_| {},
+            )
+        };
+        ask_in("100", Some(&coach)).unwrap();
+        // Asked again without an agent, it's still the agent's chat.
+        ask_in("100", None).unwrap();
+        ask_in("200", None).unwrap();
+        let asked = provider.asked.lock().unwrap();
+        let instructions = asked.iter().map(|a| a.3.as_str()).collect::<Vec<_>>();
+        assert_eq!(instructions[0], agents::instructions(&ws, &coach).unwrap());
+        assert_eq!(instructions[1], instructions[0]);
+        assert_eq!(instructions[2], ai::INSTRUCTIONS);
+        let listed = list(root);
+        let agent_of = |id: &str| listed.iter().find(|c| c.id == id).unwrap().agent.clone();
+        assert_eq!(agent_of("100"), Some(coach.clone()));
+        assert_eq!(agent_of("200"), None);
+        drop(asked);
+
+        // An agent that's gone answers no more, and nothing is asked.
+        fs::remove_dir_all(root.join("agents").join(&coach)).unwrap();
+        assert_eq!(
+            ask_in("100", None).unwrap_err(),
+            "This agent isn't in the space any more."
+        );
+        assert_eq!(provider.asked.lock().unwrap().len(), 3);
+        assert_eq!(Chat::load(root, "100").turns.len(), 2);
     }
 
     #[test]
@@ -642,7 +728,7 @@ mod tests {
             events: vec![Event::Conversation { id: "mine".into() }],
             ..Scripted::default()
         };
-        run_in(&provider, dir.path(), Some("100"), "Hello?", None);
+        run_in(&provider, dir.path(), "100", "Hello?", None);
         assert_eq!(provider.asked.lock().unwrap()[0].1, Conversation::New);
         let kept = Chat::load(dir.path(), "100");
         assert_eq!(
@@ -678,13 +764,14 @@ mod tests {
         let turn = ask(
             &provider,
             dir.path(),
+            "100",
             None,
             "Go on".into(),
             None,
             &stop,
             &mut |_| {},
         )
-        .turn;
+        .unwrap();
         assert_eq!(turn.answer, "Half an");
         assert!(turn.stopped);
         assert_eq!(turn.problem, None);

@@ -597,6 +597,7 @@ function WorkspaceView({
             onLayout={chatLayout.set}
             pages={shownPages}
             page={selectedPage}
+            spaceName={current.name}
             aiVersion={aiVersion}
             onBeforeAsk={async () => void (await page.current?.flush())}
             onOpenLink={openLink}

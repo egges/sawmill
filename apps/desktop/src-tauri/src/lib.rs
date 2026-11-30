@@ -1,6 +1,7 @@
 //! The desktop app's Rust side: opens a workspace with docsync, decides
 //! when to commit and sync, and answers the window's commands.
 
+mod agents;
 mod ai;
 mod chat;
 mod cloud;
@@ -211,7 +212,9 @@ pub fn run() {
             chat::chat_list,
             chat::chat_read,
             chat::chat_ask,
+            chat::chat_stop,
             chat::chat_delete,
+            agents::agent_list,
             commands::dev_info,
             commands::dev_log_entries,
             commands::dev_log_clear,

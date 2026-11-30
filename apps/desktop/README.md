@@ -353,11 +353,29 @@ workspace, or have a page, a database or rows made or changed. The page
 that's open goes along with each question, so "this page" works, and it's
 saved first, so the AI reads what's on screen.
 
+It's the agent panel: the name at its top picks who you talk to, the
+built-in Assistant (the chat as it always was) or one of the space's
+agents (`agents/<id>/`, [agents-design.md](../../docs/agents-design.md)),
+with a line on what each does. Another choice starts a new chat; a chat
+stays with whom it started with. An agent answers as itself: its name and
+what it does, its skills (each `SKILL.md`, title and all) and its notes go
+along as its instructions (`src-tauri/src/agents.rs`), with the same
+workspace tools as the Assistant. Running it, with its run records and its
+own folder, comes next ([roadmap](../../docs/roadmap.md)). The line above
+the message box says what the conversation is about: the open page, or the
+space when none is.
+
 It shows in one of two ways, switched with the button in its top bar and
 remembered per device: a window floating over the page (Escape closes it),
 or a panel beside the page, as high as the window.
 
-The answer is written as it arrives, and the round button stops it. Names of
+The answer is written as it arrives, and the round button stops it.
+Several chats can be answering at once, each with its own stop: ask in one,
+start another or open an earlier one, and the first carries on, also while
+another space is open. The list of chats marks those still answering, and
+the corner button has a mark while any is. The answers in the making are
+kept apart from the panel (`Answers` in `src/chat.ts`), and the Rust side
+gives each chat its own place to answer (`AiState::begin`). Names of
 pages in it are links, and asked to open a page, the AI takes the window
 there (`show_page`). Under it are the pages it made or changed, to open,
 and, folded away, what it did: "Read “Roadmap”", "Added 3 rows to “Tasks”".
@@ -404,9 +422,10 @@ It goes through the same provider as the chat (`ai_write`,
 `src-tauri/src/ai/writing.rs`), but with none of the workspace's tools: the
 AI gets the instruction and the selected text as Markdown, and can only
 answer with other text. Nothing is kept of it on this device: no chat, no
-run file, and Claude Code keeps no session. There's one answer at a time,
-so while the chat is answering, a writing command says so instead of
-starting. Without a connected AI it says where to connect one.
+run file, and Claude Code keeps no session. The writing commands have one
+answer at a time between them (and "Try it" in Settings), apart from the
+chats, which answer meanwhile. Without a connected AI it says where to
+connect one.
 
 Not yet: the block handle, table
 controls, search, signing and updates. See the [roadmap](../../docs/roadmap.md).
