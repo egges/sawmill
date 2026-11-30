@@ -9,6 +9,7 @@ about the editor. Why Milkdown, and how it compared with Tiptap and BlockNote:
 ```sh
 npm install
 npm test           # regression tests on the example pages
+npm run test:browser  # what needs real layout, in WebKit (see Tests)
 npm run typecheck
 npm run dev        # demo: edit a page and see exactly what would be saved
 ```
@@ -175,6 +176,15 @@ nothing must leave any selection on any random page as it was) and
 `test/react.test.tsx` checks the React menus: one editor under StrictMode,
 the toolbar formatting a selection, the slash menu's filtering, keyboard
 navigation and Escape, and the block handle's menu, "+" and dragging.
+
+The tests above run in jsdom, which has no layout. `browser/` holds the
+few that need it, run in WebKit (the app's engine) against the demo with
+`playwright-core`: the gap above a selected block and a selected code block's
+tint (`selection.test.ts`), and while dragging, the level picked from the
+pointer (lists, toggles, an image grabbed in its middle), where the drop line
+is drawn, the copy that follows the pointer and scrolling near the window's
+edges (`dragging.test.ts`). The first run needs WebKit:
+`npx playwright-core install webkit`.
 
 When you add a block type, add an example page that uses it. When a change to
 the output is deliberate, update the reviewed output with `npx vitest run -u`

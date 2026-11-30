@@ -159,8 +159,9 @@ Follow these whenever you work in this repo.
   `--page-accent` with `--page-accent-text`.
 - The logo, spinner, favicon, icon sources and `logoShapes.ts` all come
   from `brand/build.py`: change it and run it, never one file by hand. The
-  PNGs (brand/logo/png, brand/images) are WebKit screenshots with
-  `playwright-core@1.49.1` (`omitBackground: true` for transparent ones);
+  PNGs (brand/logo/png, brand/images) are WebKit screenshots with the
+  `playwright-core` in `packages/editor` (`omitBackground: true` for
+  transparent ones);
   give such a page `<meta charset="utf-8">` or "…" comes out garbled.
 - The window's styles are in `apps/desktop/src/styles/`, one file per part
   of the window; app.css only imports them, and their order is the cascade.
@@ -238,15 +239,25 @@ Follow these whenever you work in this repo.
 - When either finds a bug, fast-check prints a small Markdown page (and the
   steps): fix it, then add that case as an example test next to the
   feature's other tests.
-- jsdom has no layout, so menu placement is checked in a real browser:
-  run the editor demo (`npx vite demo --port 5191` in `packages/editor`)
-  and drive it with `playwright-core@1.49.1` installed in the scratchpad.
+- jsdom has no layout. What needs it (what's painted, where things are
+  while dragging) has browser tests in `packages/editor/browser/`: WebKit,
+  the app's engine, driven by `playwright-core` (a dev dependency) against
+  the demo. `npm run test:browser` runs them (first time:
+  `npx playwright-core install webkit`); CI runs them too. Add a case there
+  when an editor change depends on layout or painting and you'd otherwise
+  check it by hand: `harness.ts` opens any Markdown in the demo, finds
+  lines, drags by the grip, reads the saved page and the colours painted in
+  a rectangle. Measure from the page (a line's box), never fixed pixels:
+  CI's Linux fonts differ. To check a test catches the bug, break the fix
+  for a run.
+- For a look by hand (menu placement, screenshots), drive the demo
+  (`npx vite demo --port 5191` in `packages/editor`) with a scratchpad
+  script importing `playwright-core` from `packages/editor/node_modules`.
   The demo's AI is a pretend one (capitals, a word at a time; "Ask AI…"
   with "fail" fails), which is enough to look at the writing commands.
   Menus open with a 120 ms animation: wait for it before a screenshot.
-  That version matches the WebKit already in `~/Library/Caches/ms-playwright`
-  (`webkit-2104`), so nothing needs downloading. Keep placement logic in
-  pure functions (`placement.ts`) so it can be unit-tested.
+  Keep placement logic in pure functions (`placement.ts`) so it can be
+  unit-tested.
 - The desktop app has no browser mock, so to try one of its components
   (drag and drop, layout) mount it alone: a scratchpad `index.html` +
   `main.tsx` importing it and `app.css` by absolute path, served with
