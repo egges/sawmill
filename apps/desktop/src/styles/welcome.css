@@ -1,0 +1,371 @@
+/* The welcome screen and adding a workspace. */
+
+/* ---- welcome ---------------------------------------------------------- */
+
+.splash {
+  height: 100%;
+}
+
+.welcome-screen {
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* "Add workspace…": over the open workspace, which stays as it was. */
+.welcome-screen.over-workspace {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--bg);
+}
+
+.welcome {
+  position: relative;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 72px 24px;
+}
+
+/* Back on the left and close on the right, above each step. */
+.wizard-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: 16px;
+}
+
+.wizard-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.welcome > p.muted {
+  margin: 0 0 16px;
+}
+
+.welcome > .row,
+.welcome > form.row {
+  margin-top: 4px;
+}
+
+.welcome > p.wizard-foot {
+  margin-top: 24px;
+}
+
+/* A new workspace: its name, then where it's kept. */
+.kept-in,
+.kept-in-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kept-in-row {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The name field spans the place and the button. */
+label.kept-in-row {
+  grid-template-columns: 64px 1fr;
+}
+
+.kept-in-place {
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Under the place, past the "Kept in" label. */
+.kept-in > p.kept-in-note {
+  margin: 0 0 0 74px;
+}
+
+.places-title {
+  font-size: 15px;
+  margin: 24px 0 8px;
+}
+
+/* "In a folder" / "In a Git repository": both always visible, the chosen
+   one open. */
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.place-option {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.place-option.selected {
+  border-color: var(--accent);
+}
+
+.place-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.place-option:not(.selected) .place-head:hover {
+  background: var(--hover);
+}
+
+.place-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.radio {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.selected .radio {
+  border: 4px solid var(--accent);
+}
+
+.place-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.place-body h3 {
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+.place-body p {
+  margin: 0;
+}
+
+.place-body .recent {
+  margin: 0 -8px;
+}
+
+.divider {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 8px 0 4px;
+}
+
+/* The options on a step: one big button each. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--shadow-soft);
+  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.choice:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.choice-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--muted);
+  background: var(--hover);
+}
+
+.tint-accent {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tint-warm {
+  color: var(--warm);
+  background: var(--warm-soft);
+}
+
+.tint-green {
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+.tint-blue {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.choice-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choice-title {
+  font-weight: 500;
+}
+
+/* "Tip: to have it on all your devices, ..." */
+.kept-in > p.tip {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+
+
+.recent {
+  list-style: none;
+  margin: 4px -8px 0;
+  padding: 0;
+}
+
+.recent-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+  border-radius: 6px;
+}
+
+.recent-row:hover {
+  background: var(--hover);
+}
+
+.recent-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-name {
+  font-weight: 500;
+}
+
+.recent-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-row.missing .recent-name {
+  color: var(--muted);
+}
+
+.welcome h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.wordmark {
+  display: block;
+  margin-bottom: 28px;
+}
+
+/* The logo files' two versions (Graphics.tsx): one for each theme. */
+:root:not([data-theme="dark"]) .logo-on-dark,
+:root[data-theme="dark"] .logo-on-light {
+  display: none;
+}
+
+.wordmark-text {
+  fill: #14213d; /* Ink */
+}
+
+:root[data-theme="dark"] .wordmark-text {
+  fill: #f7f7f2; /* Paper */
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sidebar-bg);
+  padding: 16px 18px;
+  margin-top: 20px;
+}
+
+.card h2 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.card h2 + .recent {
+  margin-top: 8px;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 2px;
+  color: var(--accent);
+  border: 1px solid currentColor;
+}
+
+.card p {
+  margin: 0 0 12px;
+}
+
+.link:disabled {
+  opacity: 0.5;
+  cursor: default;
+  text-decoration: none;
+}

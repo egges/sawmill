@@ -125,7 +125,7 @@ export function ChatPanel(props: ChatPanelProps) {
     if (el && following.current) el.scrollTop = el.scrollHeight;
   }, [turns, writing, hidden, listing, layout]);
 
-  // As tall as what's typed, up to a few lines (app.css has the limit).
+  // As tall as what's typed, up to a few lines (styles/chat.css has the limit).
   useEffect(() => {
     const el = input.current;
     if (!el) return;

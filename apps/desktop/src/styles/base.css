@@ -1,0 +1,309 @@
+/* Colours, fonts and themes, and the controls used everywhere (buttons, inputs, links). */
+
+:root {
+  /*
+   * Sawmill's palette (brand/README.md): Ink text and buttons on White
+   * and Paper, with Amber for the selected item and agent activity.
+   */
+  --bg: #ffffff; /* White */
+  --sidebar-bg: #f7f7f2; /* Paper */
+  --text: #14213d; /* Ink */
+  --muted: #5f6b85; /* Slate 500 */
+  --border: #e4e4dd; /* Mist 200 */
+  --hover: #eeeee7; /* Mist 100 */
+  --selected: #fff2d9; /* Amber 100 */
+  --accent: #14213d; /* Ink */
+  --accent-hover: #25324f; /* Ink 700 */
+  --accent-soft: #fff2d9; /* Amber 100 */
+  --accent-text: #ffffff;
+  /* Links: Ink would look like the text around them. */
+  --link: #255f9c; /* Info */
+  /* Amber itself, for highlights only: too faint to be text on light. */
+  --brand: #fca311;
+  /* Friendly extra colours, for icon badges and drawings. */
+  --warm: #9a5600; /* Amber 700 */
+  --warm-soft: #fff2d9;
+  --green: #1b6b43;
+  --green-soft: #e0f2e7;
+  --blue: #255f9c;
+  --blue-soft: #e3edf8;
+  --ok: #1b6b43;
+  --warn: #9a5600;
+  --danger: #b42f25;
+  --warn-bg: #fff2d9;
+  --error: #b42f25;
+  --error-bg: #fbe6e3;
+  /* Conflicts are a warning: Amber 700 on Amber 100. */
+  --conflict: #9a5600;
+  --conflict-bg: #fff2d9;
+  --shadow-soft: 0 1px 2px rgb(20 33 61 / 0.06), 0 4px 14px rgb(20 33 61 / 0.06);
+
+  /*
+   * The fonts ship with the app (main.tsx). The app itself is in Inter;
+   * pages are in whichever face this device chose (pageFont.ts).
+   */
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Literata Variable", Charter, Georgia, serif;
+  --font-rounded: "Nunito Variable", ui-rounded, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font: var(--font-sans);
+  --font-code: var(--font-mono);
+  --page-font-choice: var(--font-sans);
+  color-scheme: light;
+}
+
+:root[data-page-font="serif"] {
+  --page-font-choice: var(--font-serif);
+}
+
+:root[data-page-font="rounded"] {
+  --page-font-choice: var(--font-rounded);
+}
+
+:root[data-page-font="mono"] {
+  --page-font-choice: var(--font-mono);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1426; /* Ink 900 */
+  --sidebar-bg: #14213d; /* Ink */
+  --text: #f1f1ea;
+  --muted: #9aa3b8;
+  --border: #2e3b5a;
+  --hover: #1d2b4a;
+  --selected: #2a3350;
+  --accent: #fca311; /* Amber */
+  --accent-hover: #fdb43e;
+  --accent-soft: #2a3350;
+  --accent-text: #14213d; /* Ink: text on Amber is never white */
+  --link: #fca311;
+  --brand: #fca311;
+  --warm: #fca311;
+  --warm-soft: #3a2b14;
+  --green: #5fd39a;
+  --green-soft: #16352b;
+  --blue: #7fb4f0;
+  --blue-soft: #17294a;
+  --ok: #5fd39a;
+  --warn: #fca311;
+  --danger: #ff8a7a;
+  --warn-bg: #3a2b14;
+  --error: #ff8a7a;
+  --error-bg: #3a1e1f;
+  --conflict: #fca311;
+  --conflict-bg: #3a2b14;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+/*
+ * The editor follows the app's fonts and colours, in either theme (as
+ * specific as the editor's own dark colours, and later, so it wins).
+ */
+:root[data-theme] .page-editor {
+  --page-text: var(--text);
+  --page-font: var(--page-font-choice);
+  --page-font-ui: var(--font);
+  --page-font-code: var(--font-code);
+  --page-accent: var(--accent);
+  --page-accent-text: var(--accent-text);
+  --page-accent-hover: var(--accent-hover);
+  --page-link: var(--link);
+  --page-muted: var(--muted);
+  --page-border: var(--border);
+  --page-code-bg: var(--sidebar-bg);
+  --page-menu-bg: var(--bg);
+  --page-menu-hover: var(--hover);
+  --page-conflict: var(--conflict);
+  --page-conflict-bg: var(--conflict-bg);
+}
+
+/*
+ * Page text size: the page's own setting (--page-scale, see .page) times the
+ * font's base size. Mono reads larger than Inter at the same size.
+ */
+:root {
+  --page-base: 16px;
+  --page-title-base: 34px;
+}
+
+:root[data-page-font="mono"] {
+  --page-base: 15px;
+  --page-title-base: 30px;
+}
+
+.page-editor {
+  font-size: calc(var(--page-base) * var(--page-scale, 1));
+}
+
+:root[data-page-font="serif"] .page-editor {
+  line-height: 1.7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* No rubber-band bounce of the whole window at the top or bottom of a scroll. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--font);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.error {
+  color: var(--error);
+  white-space: pre-wrap;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.link.danger:hover {
+  color: var(--error);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 0;
+  background: none;
+  border-radius: 5px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.icon-button.danger:hover {
+  color: var(--error);
+}
+
+.icon-button.done {
+  color: var(--ok);
+}
+
+.spacer {
+  flex: 1;
+}
+
+kbd {
+  font: 11px/1 var(--font);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 2px 5px;
+  background: var(--bg);
+}

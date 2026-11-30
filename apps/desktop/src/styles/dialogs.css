@@ -1,0 +1,342 @@
+/* Dialogs (search, shortcuts, sync setup) and the page font menu. */
+
+/* ---- dialogs: search, shortcuts --------------------------------------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.25);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 14vh;
+  z-index: 30;
+}
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  /* Never past the bottom of the window: the overlay starts it 14vh down. */
+  max-height: calc(86vh - 24px);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.3);
+  overflow: hidden;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search-field-icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 14px 16px 14px 10px;
+  font-size: 16px;
+}
+
+.search-input:focus {
+  outline: none;
+}
+
+.search-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 6px 6px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.search-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-section {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.search-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.search-result svg {
+  color: var(--muted);
+  flex: none;
+  margin-top: 3px;
+}
+
+.search-result.active {
+  background: var(--selected);
+}
+
+.search-result-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-result-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.search-result-title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result .untitled {
+  color: var(--muted);
+}
+
+.search-detail {
+  margin-left: auto;
+  flex: none;
+  max-width: 50%;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-snippet {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-list mark {
+  background: none;
+  color: inherit;
+  font-weight: 600;
+}
+
+.search-snippet mark {
+  color: var(--text);
+}
+
+.search-empty {
+  padding: 6px 10px;
+  color: var(--muted);
+  cursor: default;
+}
+
+.shortcuts {
+  padding: 18px 20px;
+}
+
+.shortcuts h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+
+.dialog-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.shortcuts h3 {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 16px 0 4px;
+}
+
+.shortcuts dl {
+  margin: 0;
+}
+
+.shortcuts {
+  overflow-y: auto;
+}
+
+.whats-new ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.whats-new li {
+  padding: 3px 0;
+  line-height: 1.45;
+}
+
+.whats-new-date {
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-row:last-child {
+  border-bottom: 0;
+}
+
+.shortcut-row dd {
+  margin: 0;
+  color: var(--muted);
+  display: flex;
+  gap: 4px;
+}
+
+/* ---- Sync setup -------------------------------------------------------- */
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+.sync-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.sync-warning .button {
+  align-self: flex-start;
+}
+
+/* ---- page font (FontMenu.tsx) ----------------------------------------------- */
+
+.font-menu-root {
+  position: relative;
+  display: flex;
+}
+
+.font-menu {
+  top: calc(100% + 6px);
+  right: 0;
+  width: 292px;
+  padding: 10px;
+}
+
+.font-menu-title {
+  margin: 0 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.font-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.font-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.font-choice:hover,
+.font-choice:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.font-choice.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.font-sample {
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-serif {
+  font-family: var(--font-serif);
+}
+
+.font-rounded {
+  font-family: var(--font-rounded);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-size: 21px;
+}
+
+.font-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.font-choice.selected .font-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.font-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--accent);
+}

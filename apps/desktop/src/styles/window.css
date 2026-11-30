@@ -1,0 +1,601 @@
+/* The window's frame: layout, title bar, and the sidebar with its workspace switcher, menus and page tree. */
+
+/* ---- layout ------------------------------------------------------------ */
+
+.layout {
+  --slide: 220ms cubic-bezier(0.2, 0, 0, 1);
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100%;
+  transition: grid-template-columns var(--slide);
+}
+
+/* Following the pointer while resizing, not easing after it. */
+body.resizing .layout {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout,
+  .layout * {
+    transition-duration: 0s !important;
+  }
+}
+
+/*
+ * Hiding the sidebar shrinks its column to nothing. Its content keeps its
+ * width and is cut off on the right, so it slides away instead of squashing.
+ */
+.sidebar {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sidebar-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  transition: border-color var(--slide);
+}
+
+.sidebar-hidden .sidebar-clip {
+  border-right-color: transparent;
+}
+
+.sidebar-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sidebar-hidden .sidebar .resizer {
+  display: none;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px 6px 14px;
+}
+
+/* ---- title bar (TitleBar.tsx) ---------------------------------------------- */
+
+/*
+ * On macOS the window's close, minimise and zoom buttons sit over the bar
+ * (see windowChrome.ts), centred 22 points from the top
+ * (tauri.macos.conf.json). They never zoom or move, so the bar keeps the
+ * same height and the same room for them on screen at any zoom, and the
+ * icons and text in it, which do zoom, stay centred on them. --chrome-zoom
+ * (set by zoom.ts) turns screen sizes into page sizes.
+ */
+:root {
+  --bar-height: calc(44px * var(--chrome-zoom, 1));
+  /* Zooms, but never taller than the bar. */
+  --bar-button: min(26px, calc(40px * var(--chrome-zoom, 1)));
+  --window-buttons: 0px;
+}
+
+:root.overlay-titlebar:not(.fullscreen) {
+  --window-buttons: calc(72px * var(--chrome-zoom, 1));
+}
+
+.titlebar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--bar-height);
+  padding: 0 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.titlebar .icon-button,
+.sidebar-toggle {
+  width: var(--bar-button);
+  height: var(--bar-button);
+  color: var(--muted);
+}
+
+.titlebar .icon-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/*
+ * Shows and hides the sidebar. Always in the same spot, right of the
+ * window's buttons, over whichever strip is leftmost.
+ */
+.sidebar-toggle {
+  position: fixed;
+  z-index: 6;
+  top: calc((var(--bar-height) - var(--bar-button)) / 2);
+  left: calc(8px + var(--window-buttons));
+}
+
+.titlebar-page {
+  transition: padding-left var(--slide);
+}
+
+/* With the sidebar hidden, the page's strip starts after the toggle. */
+.sidebar-hidden .titlebar-page {
+  padding-left: calc(8px + var(--window-buttons) + var(--bar-button) + 4px);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 4px;
+}
+
+.breadcrumb-item {
+  flex: 0 1 auto;
+  min-width: 2.5em;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  padding: 2px 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.breadcrumb-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* The open page keeps its whole title before its ancestors do. */
+.breadcrumb-item.current {
+  flex-shrink: 0;
+  max-width: 360px;
+  color: var(--text);
+}
+
+.breadcrumb-sep {
+  flex: none;
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* The top of the window moves it on the welcome screen too. */
+.window-drag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--bar-height);
+}
+
+/* Over a panel's border (Resizer.tsx), a little wider than it, so it's easy to grab. */
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 2;
+}
+
+.resizer-right {
+  right: -4px;
+}
+
+.resizer-left {
+  left: -4px;
+}
+
+.resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.12s;
+}
+
+.resizer:hover::after,
+.resizer:focus-visible::after,
+.resizer.dragging::after {
+  background: var(--accent);
+}
+
+.resizer:focus-visible {
+  outline: none;
+}
+
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* ---- workspace switcher (WorkspaceSwitcher.tsx) ---------------------------- */
+
+.switcher {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.workspace-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  padding: 2px 6px;
+  margin-left: -7px;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.workspace-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  padding: 3px 6px;
+}
+
+.workspace-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Each workspace gets one of Sawmill's soft colours (toneOf in Graphics.tsx). */
+.workspace-avatar.tone-0 { color: #9a5600; background: #fff2d9; }
+.workspace-avatar.tone-1 { color: #14213d; background: #e3e6ee; }
+.workspace-avatar.tone-2 { color: #255f9c; background: #e3edf8; }
+.workspace-avatar.tone-3 { color: #1b6b43; background: #e0f2e7; }
+.workspace-avatar.tone-4 { color: #b42f25; background: #fbe6e3; }
+
+:root[data-theme="dark"] .workspace-avatar.tone-0 { color: #fca311; background: #3a2b14; }
+:root[data-theme="dark"] .workspace-avatar.tone-1 { color: #f1f1ea; background: #2e3b5a; }
+:root[data-theme="dark"] .workspace-avatar.tone-2 { color: #7fb4f0; background: #17294a; }
+:root[data-theme="dark"] .workspace-avatar.tone-3 { color: #5fd39a; background: #16352b; }
+:root[data-theme="dark"] .workspace-avatar.tone-4 { color: #ff8a7a; background: #3a1e1f; }
+
+.menu-item .workspace-avatar {
+  margin-left: -2px;
+}
+
+button.workspace-name:hover,
+button.workspace-name[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.workspace-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspace-name-chevron {
+  flex: none;
+  color: var(--muted);
+}
+
+/*
+ * Over the header's "+" button too, but inside the sidebar, which cuts off
+ * anything wider (the header's right padding and the button: 10 + 26 + 2).
+ */
+.switcher-menu {
+  top: calc(100% + 4px);
+  left: -7px;
+  width: calc(100% + 7px + 30px);
+}
+
+.switcher-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.switcher-row.missing .menu-label {
+  color: var(--muted);
+}
+
+/* ---- pop-up menus ---------------------------------------------------------- */
+
+.menu {
+  position: absolute;
+  z-index: 20;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible,
+.menu .icon-button:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.menu-check {
+  display: inline-flex;
+  justify-content: center;
+  width: 18px;
+  flex: none;
+  color: var(--muted);
+}
+
+.menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-note {
+  font-size: 12px;
+  color: var(--warn);
+}
+
+/* In a row (with buttons beside it) the item fills it; in the menu's column it keeps its height. */
+.menu > .menu-item {
+  flex: none;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+.workspace-name.editing {
+  cursor: text;
+  border-color: var(--border);
+  background: var(--bg);
+  outline: none;
+}
+
+.sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 2px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+
+.sidebar-search:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.sidebar-search span {
+  flex: 1;
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* "Restart to update" and "What's new": something to look at. */
+.sidebar-footer .notice {
+  color: var(--accent);
+}
+
+.tree {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 6px 12px;
+}
+
+.tree-level {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding-right: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tree-row:hover {
+  background: var(--hover);
+}
+
+/* A press on a page may start a drag, never a text selection. */
+.tree-row {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tree-row.dragging {
+  opacity: 0.4;
+}
+
+/* The page a dragged one would go inside. */
+.tree-row.drop-target,
+.tree-row.drop-target:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+/* While a page is dragged, rows don't light up under the pointer. */
+body.dragging-page .tree-row:not(.drop-target):hover {
+  background: none;
+}
+
+body.dragging-page .tree-row.selected:not(.drop-target) {
+  background: var(--selected);
+}
+
+body.dragging-page,
+body.dragging-page * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.dragging-page .tree-row .add-child {
+  visibility: hidden;
+}
+
+/* Where a dragged page would go between two others. */
+.tree-drop {
+  position: absolute;
+  right: 6px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.tree-ghost {
+  position: fixed;
+  z-index: 50;
+  max-width: 220px;
+  padding: 4px 9px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tree-row.selected {
+  background: var(--selected);
+  font-weight: 550;
+}
+
+.tree-row.selected .tree-icon {
+  color: var(--accent);
+}
+
+.tree-icon {
+  display: inline-flex;
+  flex: none;
+  margin: 0 5px 0 1px;
+  color: var(--muted);
+}
+
+/* "+ New page" under the tree. */
+.tree-new {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 28px;
+  margin-top: 2px;
+  padding: 0 8px 0 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tree-new:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.import {
+  position: relative;
+}
+
+.import-menu {
+  top: calc(100% + 2px);
+  left: 18px;
+  width: max-content;
+}
+
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  width: 16px;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.tree-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-title.untitled {
+  color: var(--muted);
+}
+
+.add-child {
+  visibility: hidden;
+  width: 22px;
+  height: 22px;
+}
+
+.tree-row:hover .add-child {
+  visibility: visible;
+}

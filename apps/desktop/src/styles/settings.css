@@ -1,0 +1,537 @@
+/* Settings, switches and segmented buttons, the page style menu and the sync popup. */
+
+/* ---- settings (Settings.tsx) ------------------------------------------------ */
+
+.overlay.centered {
+  align-items: center;
+  padding: 24px;
+}
+
+.dialog.settings {
+  display: grid;
+  grid-template-columns: 196px 1fr;
+  width: min(820px, calc(100vw - 48px));
+  height: min(600px, calc(100vh - 48px));
+  max-height: none;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 16px 8px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+}
+
+.settings-nav-title {
+  padding: 2px 10px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-nav-item:hover {
+  background: var(--hover);
+}
+
+.settings-nav-item.selected {
+  background: var(--selected);
+  font-weight: 550;
+}
+
+.settings-nav-icon {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.settings-nav-item.selected .settings-nav-icon {
+  color: var(--accent);
+}
+
+.settings-body {
+  position: relative;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 26px 32px 32px;
+}
+
+.settings-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.settings-body h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.settings-intro {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+.settings-subtitle {
+  margin: 28px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-row:last-child {
+  border-bottom: 0;
+}
+
+.settings-row.wide {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.settings-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-row-label {
+  font-weight: 550;
+}
+
+.settings-row-hint {
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settings-row-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 60%;
+}
+
+.settings-row.wide .settings-row-control {
+  max-width: none;
+}
+
+.settings-row.wide .settings-row-control > * {
+  width: 100%;
+}
+
+.settings-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.settings-path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  font-size: 11px;
+}
+
+.settings-input {
+  width: 240px;
+  flex: none;
+}
+
+.button.danger-outline {
+  color: var(--danger);
+}
+
+.button.danger-outline:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--error-bg);
+}
+
+.settings-row.wide .font-choices {
+  max-width: 420px;
+}
+
+/* Theme: little windows in each theme's colours. */
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  max-width: 420px;
+}
+
+.theme-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.theme-choice:hover {
+  background: var(--hover);
+}
+
+.theme-choice.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.theme-preview {
+  --p-bg: #ffffff;
+  --p-side: #f7f7f2;
+  --p-ink: #c3c8d4;
+  --p-title: var(--accent);
+  display: flex;
+  width: 100%;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 7px;
+  border: 1px solid rgb(0 0 0 / 0.1);
+  background: var(--p-bg);
+}
+
+.theme-preview-dark {
+  --p-bg: #0c1426;
+  --p-side: #14213d;
+  --p-ink: #2e3b5a;
+  --p-title: var(--accent);
+}
+
+/* System: light on the left, dark on the right. */
+.theme-preview-system {
+  background: linear-gradient(135deg, #ffffff 50%, #0c1426 50%);
+}
+
+.theme-preview-system .theme-preview-sidebar {
+  background: #f7f7f2;
+}
+
+.theme-preview-system .theme-preview-page > span {
+  background: #8f98ad;
+  opacity: 0.6;
+}
+
+.theme-preview-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 30%;
+  padding: 8px 6px;
+  background: var(--p-side);
+}
+
+.theme-preview-sidebar > span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--p-ink);
+}
+
+.theme-preview-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 10px;
+}
+
+.theme-preview-page > span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--p-ink);
+}
+
+.theme-preview-page > span:last-child {
+  width: 70%;
+}
+
+.theme-preview-page > .theme-preview-title {
+  width: 55%;
+  height: 7px;
+  margin-bottom: 2px;
+  background: var(--p-title);
+}
+
+/* Zoom: − 100% + */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.stepper-value {
+  min-width: 54px;
+  border: 0;
+  background: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sidebar-bg);
+}
+
+.account-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-name {
+  font-weight: 600;
+}
+
+/* Settings › AI: a card per provider, with the answer to "Try it" under it. */
+.ai-provider + .ai-provider {
+  margin-top: 12px;
+}
+
+.ai-provider .account-card {
+  align-items: flex-start;
+}
+
+.ai-status.good {
+  color: var(--green);
+}
+
+.ai-status.problem {
+  color: var(--error);
+}
+
+.ai-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.ai-trial {
+  margin-top: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  white-space: pre-wrap;
+}
+
+.about-head {
+  margin-bottom: 16px;
+}
+
+/* The full logo stands in for the heading. */
+.about-head h2 {
+  margin: 0 0 6px;
+  line-height: 0;
+}
+
+.about-head .wordmark {
+  margin: 0;
+}
+
+.button kbd {
+  margin-left: 2px;
+}
+
+/* ---- switches and segmented buttons ---------------------------------------- */
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch.on {
+  background: var(--accent);
+}
+
+.switch:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+
+.switch.on .switch-thumb {
+  transform: translateX(14px);
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+
+.segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.segment:hover:not(:disabled),
+.segment:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.segment.selected {
+  background: var(--bg);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+/* ---- page style menu (PageStyleMenu.tsx) ------------------------------------ */
+
+.style-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  padding: 0 2px;
+}
+
+.font-menu .menu-separator {
+  margin: 8px 0 10px;
+}
+
+.font-menu-scope {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ---- sync popup (SyncStatusBar.tsx) ---------------------------------------- */
+
+.sync-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sync-badge {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+}
+
+.sync-badge .sync-icon {
+  color: var(--accent);
+}
+
+.sync-badge.warn {
+  background: var(--warn-bg);
+}
+
+.sync-badge.warn .sync-icon {
+  color: var(--warn);
+}
+
+.sync-summary-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.sync-summary-label {
+  font-weight: 600;
+}
+
+/* Sync now and Settings: side by side, the same size. */
+.sync-actions {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.button.small {
+  padding: 4px 10px;
+  font-size: 13px;
+}

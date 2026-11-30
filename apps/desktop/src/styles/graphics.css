@@ -1,0 +1,107 @@
+/* The spinning saw and the drawings (Graphics.tsx). */
+
+/* ---- the spinning saw (Graphics.tsx, brand/spinner) ----------------------- */
+
+.saw-spinner {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.15em;
+  color: var(--brand);
+  animation: saw-spin 3s linear infinite;
+}
+
+.saw-spinner-inherit {
+  color: inherit;
+}
+
+/* Ink ring and sparkles on light; cut out of the blade on dark and in the text's colour. */
+:root[data-theme="dark"] .saw-spinner-details,
+.saw-spinner-inherit .saw-spinner-details {
+  display: none;
+}
+
+@keyframes saw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saw-spinner {
+    animation-duration: 8s;
+  }
+}
+
+/* ---- drawings (Graphics.tsx) ---------------------------------------------- */
+
+.art-blob {
+  fill: var(--accent-soft);
+}
+
+.art-page {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+/* The raw material: a page still in draft. */
+.art-page-rough {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
+
+.art-line {
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* The bench the work moves along. */
+.art-link {
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.4;
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+.art-check {
+  fill: var(--green);
+}
+
+.art-check-mark {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .art {
+    animation: art-float 6s ease-in-out infinite;
+  }
+  .art-spark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: art-twinkle 3s ease-in-out infinite;
+  }
+  .art-spark + .art-spark {
+    animation-delay: 1.4s;
+  }
+}
+
+@keyframes art-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes art-twinkle {
+  50% {
+    transform: scale(0.7);
+    opacity: 0.6;
+  }
+}
