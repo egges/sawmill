@@ -53,6 +53,5 @@ export function useMenuPlacement(menu: RefObject<HTMLElement | null>, anchor: ((
       window.removeEventListener("resize", apply);
     };
     // `apply` reads the latest anchor itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

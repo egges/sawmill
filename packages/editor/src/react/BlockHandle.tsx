@@ -157,7 +157,7 @@ export function BlockHandle({ editor, container }: {
   // The doc changed under a remembered block (or it's gone): close the menu.
   useEffect(() => {
     if (!block && menuOpen) setMenuOpen(false);
-  }, [block === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [block === null]);
 
   // Scroll while dragging near the top or bottom of the page.
   useEffect(() => {

@@ -69,13 +69,13 @@ export function SelectionToolbar({ editor, container, writer }: {
   // The block's own kind is marked in the menu: keep it in view when the menu scrolls.
   useEffect(() => {
     if (turnIntoOpen) showRow(turnIntoMenu.current, turnIntoMenu.current?.querySelector(".active"));
-  }, [turnIntoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [turnIntoOpen]);
   useEffect(() => {
     if (linkDraft !== null) linkInput.current?.focus();
-  }, [linkDraft !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linkDraft !== null]);
   useEffect(() => {
     if (askDraft !== null) askInput.current?.focus();
-  }, [askDraft !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [askDraft !== null]);
 
   // Inside the window: below the selection when there's no room above it,
   // and the Turn into menu above its button when there's none below.

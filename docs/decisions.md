@@ -113,7 +113,8 @@ works, with agents doing much of the work
   tested foundation ([sync-design.md](sync-design.md)).
 - **Windows** behaviour is covered by CI (nightly).
 - **Milkdown as the editor.** Tiptap, BlockNote and Milkdown were compared
-  on 12 example pages ([spikes/editor-roundtrip](../spikes/editor-roundtrip)).
+  on 12 example pages (the comparison itself was removed on 2026-11-30;
+  it is in the history as `spikes/editor-roundtrip`).
   Milkdown, with remark set to `-` bullets and unpadded tables, keeps raw
   HTML and footnotes, and after a page's first save a one-word edit changes
   one line. Crepe, Milkdown's ready-made editor, was ruled out because it
