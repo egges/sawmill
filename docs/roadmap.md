@@ -97,7 +97,7 @@ decided on 2026-11-30
 
 Right after step 4 and in this order, so both can be used daily.
 
-- [x] **Agent format.** (#157) `agents/<id>/` in the docsync crate, an
+- [x] **Agent format.** (#157, #160) `agents/<id>/` in the docsync crate, an
       entity in sync; its tables are databases that name it.
 - [ ] **Agent panel.** The AI chat becomes the place to talk to any agent:
       a picker with the built-in Assistant (the chat as it is now) and the
