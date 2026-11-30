@@ -1,7 +1,7 @@
 # Product design: a workspace for a company's people and agents
 
-**Status: being designed.** Pages and sync are built
-([sync-design.md](sync-design.md)); nothing else here is. This records the
+**Status: being designed.** Pages, sync ([sync-design.md](sync-design.md))
+and a first AI chat are built; nothing else here is. This records the
 direction, what has been decided, the design proposed to go with it, and the
 questions still open, so the discussion can continue later.
 
@@ -48,13 +48,30 @@ Decided on 2026-11-25:
 - **Internal first, and cheap.** The first version is for our own team. It
   may open to the public later, with a paid subscription.
 
+Decided on 2026-11-30, when the window was worked out for agents:
+
+- **Three columns, each with one job:** where things are, the thing itself,
+  and the conversation about it ([The window](#the-window)).
+- **Inbox and Agents above the page tree, and every space listed below
+  them,** all open at once. No switching between spaces.
+- **One conversation with any agent.** The AI chat becomes the agent panel,
+  and what it is today becomes a built-in agent, the Assistant.
+- **An Inbox early,** for what agents need from you and what they did.
+- **An agent lives in one space and can read others**
+  ([Access across spaces](#access-across-spaces)).
+
+What was decided about agents themselves that day (skills as buttons, notes
+for feedback, schedules on one device, workflows) is in
+[agents-design.md](agents-design.md#in-the-window).
+
 Decided earlier and still standing: the app always owns syncing
 ([sync-design.md](sync-design.md)), credentials are never synced, and agents
 run on the user's own Claude Code or Codex rather than an agent we ship
 ([agents-design.md](agents-design.md#decided-so-far)).
 
-The rest of this document is the design proposed alongside those decisions.
-It hasn't been confirmed point by point.
+The rest of this document is the design that goes with those decisions.
+Apart from the parts named above, it is proposed and hasn't been confirmed
+point by point.
 
 ## The model
 
@@ -65,11 +82,13 @@ Three nouns:
   threads, a comment on a page is a thread, and a task is a thread with an
   owner and a status. Mention an agent in a thread and it does the work,
   then posts its changes for review in that same thread.
-- **Agents:** teammates with a profile, defined by files in a space: their
-  instructions (skills, and ordinary pages they should follow), their
-  connections, what they do alone and what they ask first
-  ([agents-design.md](agents-design.md)). Which harness runs an agent is a
-  setting on it; the app enforces the rules, not the harness.
+- **Agents:** teammates with a page of their own, defined by files in a
+  space: their instructions (skills, and ordinary pages they should follow),
+  their connections, what they do alone and what they ask first
+  ([agents-design.md](agents-design.md)). A **skill** is one job an agent
+  can do, such as "Check the hook": a Markdown file to read, and the button
+  that starts it. Which harness runs an agent is a setting on it; the app
+  enforces the rules, not the harness.
 
 The thread is what the three products share. In Slack it's a conversation,
 in T3 Code it's a conversation with an agent that ends in a pull request,
@@ -77,6 +96,10 @@ and in Notion it's the comments on a page. One kind of thread, which people
 and agents both take part in and which can end in changes to review, covers
 all three. Chat, comments and agent runs are then views of the same thing
 rather than three products side by side.
+
+Threads between people come with step 7. Until then the conversation with an
+agent is the chat in the side panel ([The window](#the-window)), which is
+what a thread with an agent will look like.
 
 ## The words people see
 
@@ -102,8 +125,7 @@ access per repository, so a space is also a list of who may see it.
 - **A space is an access list, not a department.** If the same people may
   see video production and marketing, those are two sections of one space.
   A separate space is only for a different list of people: Finance, or
-  Video production if freelance editors work in it and shouldn't see the
-  rest.
+  Content if freelance editors work in it and shouldn't see the rest.
 - **Everyone has a private space,** synced only between their own devices,
   for personal notes and personal agents.
 - **On GitHub the company is an organization,** and its spaces are the
@@ -121,10 +143,10 @@ layers:
 
 1. **Fewer spaces.** Most of the need disappears when sections that the
    same people may see share a space.
-2. **People belong to several spaces.** Marketing gets access to Video
-   production, and each person's app holds every space they belong to, so
-   search covers all of them. Marketing's pages then refer to things
-   instead of holding them:
+2. **People belong to several spaces.** Marketing gets access to Content,
+   the space for video work, and each person's app holds every space they
+   belong to, so search covers all of them. Marketing's pages then refer to
+   things instead of holding them:
    - A **link** stores the space's id and the page's id, so it always opens
      the current version. Someone without access sees where the page lives,
      not its content.
@@ -132,27 +154,55 @@ layers:
      The rows stay where they are.
    - **Files** such as thumbnails are linked the same way, and the bytes
      are stored once.
-3. **Agents have a home and a reading list.** An agent's drafts land in its
-   home space, and it can be allowed to read others. It runs with the
-   access of whoever started it, so it never reads more than that person
-   can.
+3. **An agent lives in one space and can read others** (decided on
+   2026-11-30). It writes only in the space it lives in, and its reading
+   list names the spaces it may read. It runs with the access of whoever
+   started it, so it never reads more than that person can.
 
 The example, set up this way:
 
-| | Video production | Marketing |
+| | Content | Marketing |
 |---|---|---|
 | Holds | A Videos table, the scripts, the thumbnails its agents generate | A Social posts table and campaign pages |
 | People | The video team and freelance editors; Marketing can open it | The marketing team |
-| Agents | Script and thumbnail agents | A Social agent that reads Video production |
+| Agents | Script and thumbnail agents | A Social agent that reads Content |
 
 Marketing's week page shows a view of the videos about to publish. The
-Social agent reads a video's script and thumbnails in Video production, and
-drafts posts in Marketing that link to the thumbnail.
+Social agent reads a video's script and thumbnails in Content, and writes
+posts in Marketing that link to the thumbnail. Nothing in Content changes.
+
+The Social agent's skills also show on the pages it can only read, since the
+moment to ask for posts is while looking at the script. On a video's page in
+Content, "Write social posts" is there, marked with where the result goes:
+
+```text
+| Content / Videos / Ep. 42      | Social                  v |
+|                                | About: Ep. 42             |
+| # Git worktrees explained      |                           |
+|                                | [Write social posts]      |
+|                                |   adds to Marketing       |
+```
+
+The posts arrive as an Inbox item labelled Marketing. From Marketing the
+same skill starts the other way round, by picking the video.
 
 Rules that go with it:
 
-- **Part of a space.** If Marketing may see only part of Video production,
-  that part moves to a space both can read. It is a move, not a copy.
+- **One space to write in.** A run then stays one change, with one review
+  and one undo, and what an agent can change fits in a sentence ("changes
+  Marketing only"). If a video's page should show whether it has posts, it
+  gets a view of Marketing's table for that video; the rows stay in
+  Marketing.
+- **Who sees the agent.** Someone who is only in Content never sees the
+  button: the agent's files aren't on their device. Someone who is only in
+  Marketing sees the agent, which says it needs access to Content.
+- **Changing pages outside its own space: not yet.** A personal agent that
+  works on shared pages would need it. The idea for it: an agent acts alone
+  only in its own space, and anywhere else it can read it only proposes,
+  as suggestions on the page that the person accepts. Set aside on
+  2026-11-30 until a real case needs it.
+- **Part of a space.** If Marketing may see only part of Content, that part
+  moves to a space both can read. It is a move, not a copy.
 - **Leaving a restricted space.** An agent that reads a restricted space
   and writes to a wider one always needs review, so a person approves what
   leaves.
@@ -171,7 +221,9 @@ Limits:
 
 What this adds to the build: the app opens several spaces at once (today
 one), every space gets a stable id, and links, views and agent runs carry
-that id ([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
+that id. The workspace's tools for the AI (the MCP server) serve several
+spaces too: reading for the spaces on an agent's list, writing only where
+it lives ([roadmap step 5](roadmap.md#5-agents-as-files)).
 
 ## Drafts and review
 
@@ -181,11 +233,12 @@ An agent never works in the files people are editing. Each run gets a
 
 - **Nothing changes for anyone else until the draft is applied.** Several
   agents can work at once, and a bad run is discarded without a trace.
-- **A run ends with changes to review,** in the thread it was started from.
-  Review shows outcomes: the agent's own summary first, then each page with
-  its changes marked, the rows added to a table, the emails that will go
-  out. Never file paths or diffs.
-- **Three answers.** Ask for changes is a reply in the thread, and the
+- **A run ends with changes to review,** which reach the person through
+  the Inbox. Review shows outcomes in the main area, with the run's
+  conversation beside it: the agent's own summary first, then each page
+  with its changes marked, the rows added to a table, the emails that will
+  go out. Never file paths or diffs.
+- **Three answers.** Ask for changes is a reply in the conversation, and the
   agent continues on the same draft. Apply makes the changes real, merged
   with the same rules as a sync. Discard drops them. An applied change can
   be undone from History.
@@ -201,48 +254,113 @@ An agent never works in the files people are editing. Each run gets a
 
 ## The window
 
+Decided on 2026-11-30. Each of the three columns has one job:
+
+- **Left: where things are.** Search, Inbox and Agents, then every space
+  with its page tree.
+- **Middle: the thing itself.** One at a time: a page, a database, the
+  Inbox, an agent.
+- **Right: the conversation about it.** A conversation with an agent, in the
+  panel that is the AI chat today.
+
+What is open in the middle decides what the conversation is about. With a
+script open, the agent works on that script. With an agent open, the
+conversation changes how that agent works. The message box says which:
+"About: Ep. 42" or "Improving: Script coach".
+
 ```text
-+---------------+----------------------------------+-------------------+
-| Acme        v | # marketing                      | Review            |
-| Search or ask |                                  |                   |
-|               | Anna    The launch moved to      | Q1 launch plan    |
-| Inbox       3 |         12 March. @Writer can    |   5 March         |
-| Tasks         |         you update the plan?     |   -> 12 March     |
-| Agents        |                                  |                   |
-|               | Writer  Done. I moved the dates  | Newsletter    new |
-| SPACES        |         and drafted the          |                   |
-| v Company     |         newsletter.              | Content calendar  |
-|   # general   |         [Changes to review]      |   + 3 rows        |
-|   Handbook    |                                  |                   |
-| v Marketing   |                                  |                   |
-|   # marketing |                                  |                   |
-|   Q1 plan     |                                  | [Apply]           |
-| > Finance     |                                  | [Ask for changes] |
-| > Private     | Message #marketing               | [Discard]         |
-| DIRECT        |                                  |                   |
-|   Anna        |                                  |                   |
-|   Writer      |                                  |                   |
-| Synced        |                                  |                   |
-+---------------+----------------------------------+-------------------+
++--------------+--------------------------------+---------------------+
+| Search       | Content / Videos / Ep. 42      | Script coach      v |
+| Inbox      3 |                                | About: Ep. 42       |
+| Agents     * | # Git worktrees explained      |                     |
+|              |                                | [Check the hook]    |
+| v Private    | Hook                           | [Tighten the intro] |
+|     Journal  | Most developers have never...  | [Title ideas]       |
+| v Content    |                                |                     |
+|     Videos   |                                |                     |
+|       Ep. 42 |                                |                     |
+| > Marketing  |                                | Ask Script coach... |
+| Synced       |                                |                     |
++--------------+--------------------------------+---------------------+
 ```
 
-- **Sidebar.** Search, which also takes a question, then Inbox, Tasks and
-  Agents. Below them the spaces, each with its channels and its page tree,
-  then direct conversations with people and agents. The sync status stays
-  where it is, and stays calm.
-- **Main area.** One thing at a time: a page, a channel, a task, a board, an
-  agent's profile.
-- **Side panel.** The thread that belongs to what's in the main area, or
-  the review of a draft.
-- **One message box everywhere,** with `@` for a person or an agent and
-  `[[` for a page. Work starts by writing to someone.
-- **Inbox is home.** Changes waiting for your approval, agents waiting for
-  an answer, mentions and replies, and what agents did without you. Where
-  agents do the routine work, approving and answering is most of what
-  people do, so this is the screen to get right.
-- **An agent's profile** says in plain words what it may do: its
-  instructions, connections, what it does alone, what it asks first, when
-  it starts and where it runs, with its recent activity.
+### The sidebar
+
+- **Inbox and Agents are single rows above the spaces,** and cover all of
+  them: one Inbox with one count, and one list of agents grouped by space.
+  There is no "Agents" row inside each space, which would add a row per
+  space to the tree.
+- **Every space is listed, one below the other,** each with its page tree,
+  all open and syncing at once. Nobody switches between spaces. The Inbox
+  needs this: with one space open at a time it could only show that space's
+  items, and a scheduled run in another space would go unseen. (Today the
+  app opens one space at a time; what its switcher does, making, opening
+  and locating a space, moves to this list.)
+- **Agents' files stay out of the page tree.** The `agents/` folders never
+  show in it, and neither do an agent's own tables, which are on the
+  agent's page.
+- **The sync status stays one calm line.** A space with a problem gets a
+  mark on its own row.
+- **Later:** Tasks joins Inbox and Agents when people do (step 7), and each
+  space's channels and the direct conversations come with chat (step 8).
+
+### The agent panel
+
+- **Today's AI chat, with a picker for who you're talking to.** On a page,
+  the picker lists the agents that live in the page's space or can read it.
+- **The Assistant** is built in and is what the chat is today. It belongs
+  to no space and works in the space of whatever is open.
+- **Skills show as buttons.** On the pages an agent says it works on, its
+  skills are buttons in the panel, and one click starts the job on that
+  page. Elsewhere the agent is picked in the panel or with `@`
+  ([agents-design.md](agents-design.md#skills)).
+- **One message box,** with `@` for an agent (later a person) and `[[` for a
+  page. Work starts by writing to someone.
+- **Several conversations at once.** A run carries on when you go to
+  another page, and the Agents row shows a mark while one is working.
+
+### The Inbox
+
+One Inbox for every space, with each item labelled with its space. A run
+that needs a person, or that finished, becomes one item:
+
+- an action waiting for approval, such as emails to send;
+- an agent waiting for an answer, which is given on the device the run is
+  on;
+- a run that finished, with what it did in plain words, including what it
+  did without asking;
+- a run that failed.
+
+Opening an item puts what it is about in the middle and the run's
+conversation beside it: the queue of emails to approve
+([agents-design.md](agents-design.md#runs-and-the-inbox)), or the page with
+its changes marked. Handled items leave the Inbox and stay in the agent's
+activity. Both are made from the record every run leaves, which syncs, so
+they show the same on each device, whichever one the run was on, and an
+item handled on one device leaves the Inbox on the others.
+
+In a shared space everyone sees every item. Later an agent can give an item
+to one person, and then only that person has it in their Inbox.
+
+Where agents do the routine work, approving and answering is most of what
+people do, so this is the screen to get right. When people join (step 7) it
+also takes mentions, replies, changes to pages you follow and what others
+ask you to approve.
+
+### An agent's page
+
+"Agents" opens the list of agents, and each agent opens as a page in the
+middle. It says in plain words what the agent may do: what it does alone,
+what it asks first, its connections, when it starts and where it runs, with
+its skills, its recent activity and the feedback it was given
+([agents-design.md](agents-design.md#the-agent-page)).
+
+### Developer mode
+
+Off by default. It adds a Files tab to an agent's page (the agent's folder,
+with a view of the code) and shows the raw commands and file changes in the
+conversation. With the files in the middle and the conversation beside
+them, that is the layout T3 Code has, for whoever builds the agents.
 
 ## Chat
 
@@ -315,9 +433,12 @@ The real costs are elsewhere:
 ## Where agents run
 
 - **This computer,** with the person's own agent login, for work they
-  start. This is all there is until triggers.
+  start and for schedules, each tied to one computer that runs it while
+  the app is open there ([agents-design.md](agents-design.md#schedules)). This is all there
+  is until runners.
 - **A team runner:** the app's core without a window, on an always-on
-  machine the team owns, for schedules and triggers. It needs agent
+  machine the team owns, for schedules that must run while laptops are
+  closed and for triggers. It needs agent
   credentials the company owns rather than someone's personal subscription,
   and a place to keep shared connections.
 - **A hosted runner:** the same, run for the team, with a public release.
@@ -338,8 +459,8 @@ The real costs are elsewhere:
 ## Order
 
 The build order is in the [roadmap](roadmap.md), steps 4 to 10. It starts
-with asking an agent from a page: one person, one space, Claude Code on this
-computer, no server. That is the smallest thing that tests the core claim,
+with asking an agent from a page: one person, Claude Code on this computer,
+no server. That is the smallest thing that tests the core claim,
 that someone who has never heard of Git can hand real work to an agent and
 approve the result. Our own team is the first customer, replacing its Slack
 and Notion use one step at a time.

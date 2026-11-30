@@ -9,6 +9,35 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-11-30: The window for agents, and several spaces sooner
+
+How agents show in the window was worked out before building them
+([product-design.md](product-design.md#the-window),
+[agents-design.md](agents-design.md#in-the-window)): Inbox and Agents above
+the page tree with every space listed below, the AI chat as the panel for
+talking to any agent, skills as buttons, and feedback kept in an agent's
+notes. Three things moved because of it:
+
+- **A first Inbox, from step 7 to step 5.** Twice a day the email agent has
+  some twenty emails to approve, which needs a queue rather than cards in a
+  conversation. Mentions and replies stay in step 7.
+- **Schedules on one device, from step 9 to step 5.** "Do my email twice a
+  day" only needs the app to run it on the computer the schedule is tied
+  to, while the app is open there, with no runner. Events, and schedules that run while laptops are
+  closed, stay in step 9.
+- **Several spaces at once, and reading across them, from step 7 to
+  step 5.** One Inbox can only cover every space if all of them are open,
+  and the first agent that needs two is already there: one that reads
+  scripts and thumbnails in Content and writes posts in Marketing. An
+  agent lives in one space and can read others; changing pages outside its
+  own space was set aside until a case needs it.
+
+Step 5 was split into three parts to show the order: the email agent and
+the video pipeline first, then more than one space, then drafts and the
+rest. "Agent profile" became the agent page and moved into the first part,
+and workflows (a database whose Status options are the steps) were added to
+the last.
+
 ## 2026-11-29: Permission requests wait for agents
 
 The harness adapter was finished for the chat (#85) without permission

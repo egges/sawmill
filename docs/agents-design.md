@@ -1,7 +1,8 @@
 # Agents: doing work in a space
 
-**Status: being designed.** Nothing here is built yet. This records the
-format of an agent, what has been decided so far, and the questions still
+**Status: being designed.** Of what is here, only the AI chat that agents
+will run through is built. This records the format of an agent, how agents
+show in the window, what has been decided so far, and the questions still
 open, so the discussion can continue later. The direction it belongs to is
 in [product-design.md](product-design.md).
 
@@ -18,7 +19,8 @@ business' finances, track a team's KPIs.
 The unit for that is an **agent**: a teammate with a profile, defined by
 files in a space, that bundles
 
-- instructions: skills, and links to the ordinary pages it should follow;
+- instructions: skills, notes with the feedback it was given, and links to
+  the ordinary pages it should follow;
 - rules: what it does alone and what it asks first;
 - connections to outside services;
 - a UI, mostly built from standard components the app supplies;
@@ -27,9 +29,10 @@ files in a space, that bundles
 A harness (the user's own Claude Code or Codex) runs the agent and develops
 it further.
 
-The app provides the structure, so agents fit into the interface: a
-profile, a block on a page, a quick view of the skills that were developed,
-and a lower-level view of the agent's files.
+The app provides the structure, so agents fit into the interface: a page
+per agent, its skills as buttons beside the pages it works on, an Inbox for
+what needs a person, and a lower-level view of the agent's files in
+developer mode ([In the window](#in-the-window)).
 
 ## Decided so far
 
@@ -39,24 +42,45 @@ and a lower-level view of the agent's files.
   [Drafts](#drafts).) Real software projects stay in their own repos,
   outside the spaces (see "Docs in code repos" in the
   [roadmap](roadmap.md#later)).
-- **An agent lives in one space,** the one the user puts it in, and
+- **An agent lives in one space and can read others** (the reading was
+  decided on 2026-11-30). It lives in the space the user puts it in, and
   everyone with access to that space sees it, its files and its synced data
   (a space is the unit of sharing, see
   [product-design.md](product-design.md#spaces)). A personal agent lives in
-  the person's private space.
+  the person's private space. It writes only where it lives, and nothing is
+  published or copied between spaces: what it makes links to what it read
+  ([product-design.md](product-design.md#access-across-spaces)).
 - **Credentials are never synced.** They stay in the system keychain, per
   person and device. An agent that needs credentials the user doesn't have
   shows that it can't run for them and offers to connect; everything else
   about the agent still works.
-- **Nothing is published or copied between spaces.** An agent writes only
-  to its own space. Reading another space is wanted since 2026-11-25
-  (marketing needs what video production makes), and the proposal for it is
-  a reading list per agent
-  ([product-design.md](product-design.md#access-across-spaces)). Before
-  that, an agent couldn't read another space either.
-- **No scheduled triggers yet.** Every run starts from a person: a button
-  in the agent's block or a message that mentions it. Schedules come with
-  runners ([roadmap step 9](roadmap.md#9-triggers-and-runners)).
+- **Schedules start small** (changed on 2026-11-30; before, every run
+  started from a person until runners existed). A run starts from a person,
+  with a skill's button or a message to the agent, or on a schedule. A
+  schedule is tied to one device, runs only while that device is on with
+  the app open, and every device shows which one it is
+  ([Schedules](#schedules)).
+  Events, and runs while every laptop is closed, come with runners
+  ([roadmap step 9](roadmap.md#9-triggers-and-runners)).
+- **A skill is both the instruction and the button** (2026-11-30): a
+  Markdown file to read, and what starts the job. It has an id that never
+  changes and a title, which is the label used everywhere
+  ([Skills](#skills)).
+- **Every run leaves a record that syncs** (2026-11-30), so each device
+  shows what happened, not only the one the run was on, and the Inbox is
+  the same on all of them. How long records are kept is a setting, and one
+  can be deleted by hand. A run finishes on the device it started on, and
+  any device can cancel it
+  ([Runs and the Inbox](#runs-and-the-inbox)).
+- **Feedback goes into the agent's notes** (2026-11-30), which it reads at
+  the start of every run, so it works from the next run. Folding the notes
+  into the skills happens later, with the person ([Notes](#notes)).
+- **One conversation with any agent** (2026-11-30). The AI chat becomes the
+  agent panel, and what it is today becomes the built-in Assistant
+  ([product-design.md](product-design.md#the-agent-panel)).
+- **Workflows are databases** (2026-11-30, to build later): the options of
+  a Status column are the steps, and a step can have a skill attached
+  ([Workflows](#workflows)).
 - **Agents run on the user's own Claude Code or Codex**, connected the way
   T3 Code does it, not an agent we ship. Which harness runs an agent is a
   setting on it, so others can follow.
@@ -86,7 +110,9 @@ reuse that.
 ```text
 agents/<agent-id>/
   agent.json                     manifest
-  skills/<name>/SKILL.md         agent instructions
+  skills/<skill-id>/SKILL.md     agent instructions, one job each
+  notes.md                       feedback, read at the start of every run
+  runs/<run-id>.json             what each run did, one file per run
   ui/                            optional custom UI: HTML/JS in a sandboxed iframe
   scripts/
   assets/
@@ -94,8 +120,8 @@ agents/<agent-id>/
   databases/<db>/rows/<row>.json
 ```
 
-Device-only state (caches, run logs, temp files, downloaded mail) goes in
-`.docsync/`, which never syncs.
+Device-only state (caches, a run's raw output, temp files, downloaded mail)
+goes in `.docsync/`, which never syncs.
 
 The manifest for the email agent, as a sketch:
 
@@ -115,7 +141,16 @@ The manifest for the email agent, as a sketch:
   "description": "Triages the inbox and drafts replies",
   "harness": "claude-code",
   "instructions": ["../../pages/<page-id>/page.md"],
+  "keep_runs": "90d",
   "name": "Email",
+  "schedule": [
+    {
+      "days": "weekdays",
+      "device": "<device-id>",
+      "skill": "triage",
+      "times": ["08:00", "16:00"]
+    }
+  ],
   "views": [
     {"database": "drafts", "filter": {"status": "draft"}, "type": "approval-queue"},
     {"database": "inbox", "type": "table"}
@@ -127,19 +162,26 @@ What the parts are for:
 
 | Part | Purpose |
 |---|---|
-| `name`, `description` | The agent's profile, with a picture in `assets/` |
+| `name`, `description` | Who the agent is, with a picture in `assets/` |
 | `harness` | Which harness runs it: `claude-code` or `codex` |
 | `instructions` | Ordinary pages the agent must follow, as links. A handbook page on refunds is then documentation for people and an instruction for the agent at once |
-| skills | `SKILL.md` files in the open Agent Skills format, so they also work in Claude Code and Codex outside the app |
+| skills | `SKILL.md` files in the open Agent Skills format, so they also work in Claude Code and Codex outside the app. Each is one job, with an id and a title, and shows as a button ([Skills](#skills)) |
+| notes | `notes.md`, the feedback people gave, in plain Markdown ([Notes](#notes)) |
+| runs | A record of each run, written by the device it ran on ([Runs and the Inbox](#runs-and-the-inbox)) |
 | `connections` | External services and the scopes the agent may use. MCP servers are the likely mechanism. Credentials live in the keychain, never here |
 | `databases` | The agent's data, each with a sync setting: `space` (synced) or `device` (this device only) |
 | `actions` | Anything with side effects, with whether it needs approval |
 | `changes` | Whether the agent's changes to the space apply themselves (`apply`) or wait for a person (`review`), see [Drafts](#drafts) |
 | `reads` | Other spaces the agent may read, by id. Not used by this one |
+| `keep_runs` | How long run records are kept: `7d`, `30d`, `90d`, `1y` or `always` ([Runs and the Inbox](#runs-and-the-inbox)) |
+| `schedule` | When it starts by itself: a skill by its id, days and times, and the device that runs it ([Schedules](#schedules)) |
+| `works_on` | The pages and databases where its skills show as buttons, in its own space or one it reads. Not used by this one |
 | `views` | Standard components bound to the agent's databases; `ui/` for anything custom |
 
 `harness`, `instructions`, `changes` and `reads` were added on 2026-11-25
-with the profile, the rules and the reading list, and are the least settled.
+with the profile, the rules and the reading list, and `keep_runs`,
+`schedule` and `works_on` on 2026-11-30 with the window. All seven are
+sketches, and the least settled.
 
 ### Three kinds of content
 
@@ -147,36 +189,265 @@ This split decides whether sync stays invisible:
 
 | | What | Synced? | How it merges |
 |---|---|---|---|
-| **Definition** | manifest, skills, UI, scripts, settings, template assets | Yes | Line merge for text; agent edits reviewable |
-| **Data** | what the agent produces and works on: drafts, recommendations, KPIs | Yes, as database rows | Field by field, one file per row |
-| **Runtime** | caches, run logs, temp files, downloaded inputs | No, in `.docsync/` | Never merged |
+| **Definition** | manifest, skills, notes, UI, scripts, settings, template assets | Yes | Line merge for text; agent edits reviewable |
+| **Data** | what the agent produces and works on: drafts, recommendations, KPIs, and a record of each run | Yes, as database rows; a run's record is one small file | Field by field, one file per row or run |
+| **Runtime** | caches, a run's raw output, temp files, downloaded inputs | No, in `.docsync/` | Never merged |
 
 Without it, runs write logs and output into the agent's folder, which means
 churn and conflicts on every run. Data that can be fetched again (the inbox,
-raw YouTube stats, Moneybird figures) is runtime, not data.
+raw YouTube stats, Moneybird figures) is runtime, not data. A run's record
+is data, but small and written by one device, so it adds one file per run
+and nothing to merge.
 
-### Where an agent is shown
+## In the window
 
-- **A profile** that says in plain words what the agent may do: its
-  instructions, connections, what it does alone, what it asks first, and
-  its recent activity ([product-design.md](product-design.md#the-window)).
-- **In threads.** An agent can be mentioned in any thread and written to
-  directly, like a person.
-- **A block on a page** refers to an agent by id plus a little per-block
-  configuration; it doesn't contain the agent. One agent can appear on
-  several pages, can be duplicated into a variant, and the skills view
-  lists agents rather than blocks.
+Decided on 2026-11-30. The window as a whole is in
+[product-design.md](product-design.md#the-window): where things are on the
+left, the thing itself in the middle, the conversation about it on the
+right. This is the agent's part of it.
+
+### Skills
+
+A skill is one job, such as "Check the hook". It is a Markdown file, and it
+is also what shows as a button.
+
+- **An id and a title.** The id is the skill's folder name (`check-hook`),
+  made when the skill is and never changed, so a schedule or a workflow
+  step that names the skill keeps working. The title ("Check the hook") is
+  the label used everywhere: on the button, in the agent's page, the
+  activity and the Inbox. Changing it changes nothing else.
+- **Reading one.** A skill opens in the page editor like any page, from the
+  agent's page.
+- **Changing one.** By hand, or by asking the agent while its page is open.
+  What the agent changes shows as a suggestion to accept or discard, the
+  way a writing command's result does.
+- **Starting one.** An agent says where it works (`works_on`: the Videos
+  database, say). On those pages its skills are buttons in the panel, and
+  one click starts the job on the open page. Anywhere else the agent is
+  picked in the panel or with `@`, and asked in words. A schedule or a
+  workflow step starts a skill too.
+- **From another space.** An agent that only reads the open page's space
+  shows its skills there too, marked with where the result goes ("adds to
+  Marketing"), since it can't change that page
+  ([product-design.md](product-design.md#access-across-spaces)).
+
+The top of a skill's file:
+
+```markdown
+---
+name: check-hook
+description: Checks whether a script's first lines make someone keep
+  watching. Use on a video's script.
+metadata:
+  title: Check the hook
+---
+```
+
+The title can't be the format's own `name`. The
+[open format](https://agentskills.io/specification) requires `name` to
+equal the folder's name, in lowercase letters, digits and hyphens, and has
+no field for a label. It does give `metadata` to an app for properties of
+its own, so the title goes there and the file still works in other tools. A
+skill without a title shows its id, made readable ("Check hook").
+
+### The agent page
+
+"Agents" in the sidebar opens the list, grouped by space: each agent's name,
+one line on what it does, its next scheduled run with the device it runs
+on, and its state. The states
+are idle, working, needs you, and can't run, with the reason: mail isn't
+connected, or it needs access to a space.
+
+An agent opens as a page in the middle:
+
+```text
+| Agents / Email                                     [Run v]  [...]  |
+| Overview   Skills   Activity   Notes   Data                        |
+|                                                                    |
+| Lives in      Private                                              |
+| Does alone    Archives newsletters, labels, drafts replies         |
+| Asks first    Sending an email                                     |
+| Connections   Gmail, connected on this Mac                         |
+| Runs          Weekdays 8:00 and 16:00                              |
+|               on Anna's Mac mini                         [Change]  |
+|                                                                    |
+| Today 8:00    23 new: 14 archived, 6 drafts, 3 for you   Needs you |
+| Yesterday     17 new: 12 archived, 5 sent                Done      |
+```
+
+| Tab | What it shows |
+|---|---|
+| **Overview** | In plain words: where it lives and what it can read, what it does alone, what it asks first, its connections and whether they work on this device, its schedule, and the latest runs |
+| **Skills** | Its skills, each opening in the page editor |
+| **Activity** | Every run, on whichever device it ran: when and where, what started it, what it did in plain words, how it ended. Opening one shows its record, and its conversation on the device it ran on |
+| **Notes** | The feedback it was given ([Notes](#notes)) |
+| **Data** | Its own tables, such as drafts, in the standard views. A view of one can be put on any page; the tables aren't in the page tree |
+| **Files** | Developer mode only: the agent's folder, with a view of the code |
+
+- **Adding an agent** is a conversation, not a form. "New agent" asks which
+  space it lives in (the one you're in by default) and what it should do,
+  then writes the first skill and asks for the connections it needs.
+- **Removing one.** Pause (its schedules stop), Duplicate and Delete are in
+  the `...` menu. Delete asks first, and the history keeps the files; it
+  goes to the Trash once there is one.
+
+### Runs and the Inbox
+
+A run is one piece of work by an agent: a conversation, and what it changed.
+
+- **Started from a page,** it shows in the panel beside that page, and
+  carries on when you go elsewhere.
+- **Every run leaves a record,** a small file in the agent's folder that
+  syncs, so every device shows what happened, not only the one the run was
+  on. The device it runs on writes it when the run starts, and again when
+  it ends or stops to wait for a person. So the other devices also show a
+  run that is still going: "Working, on Anna's Mac mini".
+
+| In the record | |
+|---|---|
+| When and where | Start and end, and the device it ran on |
+| What started it | A person, or a schedule; and the skill, or what was asked |
+| Where it stands | Working, needs you, done, failed, stopped or cancelled |
+| What it did | A line to show in lists ("23 new: 14 archived, 6 drafts, 3 for you"), the steps in plain words, and the agent's closing answer |
+| What it changed | The pages and rows, as links |
+| Whether it's handled | Set when a person has dealt with it, on any device |
+
+- **A run finishes on the device it started on.** The conversation as it
+  went, the provider's raw output and the harness's own session stay
+  there: they hold far more text than the record, and the session can't be
+  carried on elsewhere. An agent's question is answered on that device;
+  another device shows the record and says where to answer.
+- **Any device can cancel a run that hasn't finished,** for when its
+  device is gone for good or the run is stuck. Cancel is written on the
+  record and the item leaves the Inbox everywhere. If the device does come
+  back, it stops the run when it sees the record. What the run already
+  changed stays.
+- **The Inbox and an agent's activity are made from the records** and the
+  agent's synced tables, so they are the same on every device. The emails
+  waiting in the queue are rows, so they can be approved on any device
+  where mail is connected.
+- **The Inbox syncs.** An item leaves it when nothing in it waits any more
+  or the person marks it done. That is written on the record, so it leaves
+  the Inbox on the other devices with the next sync. Sync merges a record
+  field by field, so the device that ran it and the device that handled it
+  never conflict ([sync-design.md](sync-design.md#conflict-rules)).
+- **How long records are kept is a setting on the agent,** on its Activity
+  tab: the last 7 days, 30 days, 90 days, a year, or never clear. It
+  syncs, so every device clears the same records. Without a choice it is
+  90 days. A record of a run that hasn't finished is never cleared;
+  cancelling it ends that.
+- **A record can be deleted by hand,** from its `...` menu in the activity.
+  It goes on every device, with the conversation on the device that ran
+  it. What the run changed stays: the pages, the rows, the emails sent.
+- **Cleared and deleted records are gone from the app, not from the
+  history,** which keeps every file a space ever had. So clearing keeps
+  the lists short; it doesn't erase anything for good or make the space
+  smaller.
+- **In a shared space everyone can read the records,** and sees every
+  Inbox item. Limits come later: an agent could give an item to one
+  person, and then only that person has it in their Inbox.
+- **The Assistant leaves no record.** It has no folder; its chats stay on
+  the device, as today.
+- **A run that needs a person, or that finished, becomes an Inbox item**
+  ([product-design.md](product-design.md#the-inbox)). Opening it puts what
+  it is about in the middle, with the conversation beside it.
+- **Actions that wait for approval show as a queue,** the first standard
+  view to build. For the email agent:
+
+```text
+| Inbox / Email, today 8:00        23 new: 14 archived, 6 drafts     |
+|                                                                    |
+| Anna de Vries · Sponsorship Q1                                     |
+| Asks whether the March slot is still open.                         |
+| Reply: "Hi Anna, yes, 12 March is still free. ..."                 |
+| [Send]  [Edit]  [Skip]                    Not right? Tell it why   |
+| ------------------------------------------------------------------ |
+| [Send all 6]                           Archived by itself: 14  v   |
+```
+
+- **Each item has its answers on it** (send, edit, skip), there is one
+  button for all of them, and the keyboard goes through the queue. What the
+  agent did without asking is folded away below, to check when wanted.
+- **Until drafts exist,** a run's changes to pages go straight in, as the
+  chat's do, and only actions with an effect outside the space wait in the
+  queue ([Drafts](#drafts)).
+
+### Notes
+
+"Tell it why", on any item in a queue or any run, adds a line to the
+agent's notes: "Don't draft replies to recruiters, archive them."
+
+- **Notes work from the next run.** `notes.md` is a Markdown page the agent
+  reads at the start of every run. Nothing is reviewed and no skill is
+  rewritten for it.
+- **Tidy up, later.** A skill doesn't change by itself, so a long list of
+  notes grows beside skills that no longer say what the agent does. "Tidy
+  up" on the Notes tab asks the agent to fold the notes into its skills,
+  as suggestions the person accepts, and clears the ones it folded in.
+- **Notes can be read and edited** like any page, so a wrong one is simply
+  removed.
+
+### Schedules
+
+A schedule names a skill, days and times, and the device that runs it. It is
+in the manifest, so it syncs and every device knows it.
+
+- **A schedule is tied to one device.** It runs only while that device is
+  on with the app open, so a scheduled run never happens once per device.
+  A new schedule belongs to the device it is made on.
+- **Every device shows which one.** The agent's page and the list of agents
+  say it with each schedule: "Weekdays 8:00 and 16:00, on Anna's Mac
+  mini", or "on this Mac" on that device itself. The device is recorded by
+  the id sync already gives it, so renaming it changes the name shown and
+  nothing else ([sync-design.md](sync-design.md#conflict-rules)).
+- **Moving one.** "Run on this device instead" on any device moves the
+  schedule there, which also covers a device that is gone for good.
+- **A missed time is caught up once.** When the app opens after one or
+  more scheduled times passed, the skill runs once, not once per time
+  missed.
+- **A run that didn't happen shows everywhere.** The other devices see from
+  the records that there is none for 8:00, and say so with the device that
+  should have run it, instead of showing nothing.
+- **The result is an Inbox item,** like any run's, on every device.
+- **Pausing the agent** stops its schedules.
+- **The limit:** nothing runs while that device is off or the app is
+  closed, and it runs on that person's own AI login and keychain. A runner
+  lifts both ([roadmap step 9](roadmap.md#9-triggers-and-runners)).
+
+### Workflows
+
+To build later. A workflow, such as the video pipeline, is a database whose
+Status options are the steps. Each step can have a skill attached, or be a
+person's to do.
+
+- **Where everything is:** the board view, with a column per step.
+- **Moving on:** a row's page gets a step bar with the current step's
+  action.
+
+```text
+Idea ✓ · Script ✓ · Hook check ● · Record · Edit · Thumbnail · Publish
+Hook check: Script coach is ready         [Check the hook]  [Skip step]
+```
+
+- **A finished step moves the row on:** when the person says so, or by the
+  agent itself where its rules allow.
+- **No separate builder.** Steps are set in the Status column's menu: which
+  agent and skill go with an option.
+
+Until then the video pipeline works with skill buttons on the videos'
+pages.
 
 ## Harnesses: Claude Code and Codex
 
 The app runs the user's installed `claude` or `codex` with their own login
-and subscription, and shows the session in the thread it was started from.
+and subscription, and shows the session as a conversation in the agent
+panel.
 
 - **One adapter per tool, over stdio, in the Rust backend.** Codex has
   `codex app-server` (JSON-RPC). Claude Code has `--input-format stream-json
   --output-format stream-json`, which the Agent SDK is built on, so no Node
   runtime is needed. Both stream messages, tool calls and permission
-  requests, which the thread shows as a conversation with the steps folded
+  requests, which the panel shows as a conversation with the steps folded
   away. Claude Code's was checked against version 2.1 and is in use for
   the chat (`apps/desktop/src-tauri/src/ai/claude_code.rs`): each question
   starts `claude --print --output-format stream-json` and resumes the
@@ -194,9 +465,18 @@ and subscription, and shows the session in the thread it was started from.
 - **The working directory is a draft of the agent's space** (below), with
   the agent's own folder in it. The harness writes skills, scripts and
   assets there. Access to pages and databases goes through the app's own
-  MCP server ([roadmap step 4](roadmap.md#4-release-for-daily-use-and-an-ai-chat)),
+  MCP server ([roadmap step 4](roadmap.md#4-release-for-daily-use-and-an-ai-chat--done)),
   passed to the session, along with the agent's declared actions. Spaces on
-  its reading list are there to read only.
+  its reading list are there to read only: the server then serves several
+  spaces, with tools that read for those on the list and tools that write
+  only for the space the agent lives in.
+- **The Assistant is the chat as it is today:** the workspace's tools and
+  nothing else, with no folder, skills or notes. It belongs to no space and
+  works in the space of the open page.
+- **Several runs at once.** Today there is one answer at a time, shared by
+  the chat and the writing commands. Agents need runs side by side: a
+  scheduled run while the person asks the Assistant something, a run that
+  carries on while they open another page.
 - **The app enforces approval, not the harness.** The MCP `send` tool never
   sends: it creates a draft and returns "awaiting approval". Only the
   approve button sends. Approval then holds whatever the harness does and
@@ -215,9 +495,9 @@ are editing.
   see a half-finished run.
 - **Several agents can run at once,** each in its own draft, and a run that
   went wrong is discarded without a trace.
-- **A run ends with changes to review** in its thread
-  ([product-design.md](product-design.md#drafts-and-review)). A reply that
-  asks for changes continues the same draft.
+- **A run ends with changes to review,** which reach the person through
+  the Inbox ([product-design.md](product-design.md#drafts-and-review)). A
+  reply that asks for changes continues the same draft.
 - **Applying is a merge with the sync engine's rules**
   ([sync-design.md](sync-design.md#conflict-rules)), so pages that changed
   while the agent worked merge the way two devices' edits do. It shows in
@@ -269,10 +549,22 @@ work as they are. What assumes notes:
   agent lives in the person's private space, which only their devices sync
   ([product-design.md](product-design.md#spaces)). Git has no per-file
   permissions, so an agent can only be private by living outside the shared
-  repo, not by being hidden in the UI. Still open: whether a private agent
-  can appear on a shared page, visible only to its owner, and a shared
-  definition with personal data (a team email assistant where everyone
-  connects their own mailbox).
+  repo, not by being hidden in the UI. Still open: a private agent that
+  works on shared pages, which means changing pages outside its own space
+  (set aside on 2026-11-30, with the idea that it only proposes there, see
+  [product-design.md](product-design.md#access-across-spaces)), and a
+  shared definition with personal data (a team email assistant where
+  everyone connects their own mailbox).
+- **Where a skill shows.** `works_on` is per agent, so all of an agent's
+  skills show on the same pages; whether a skill needs a place of its own
+  isn't settled.
+- **Who sees a record or an Inbox item.** For now everyone in the space.
+  Later an agent can give an Inbox item to one person. That decides whose
+  Inbox shows it, not who can read it: the record is still a file in a
+  space everyone there syncs, and what only some may read belongs in
+  another space. Whether "handled" then becomes per person isn't settled.
+- **Notes in a shared space.** Everyone's notes steer the same agent, and
+  two people can give it opposite ones.
 - **Values from one agent in another.** The team KPI dashboard wants
   revenue from Moneybird and subscribers from YouTube. A view can show
   another agent's table, from another space too if the viewer can read it
@@ -282,7 +574,7 @@ work as they are. What assumes notes:
 - **How fine the rules are.** `changes` is one switch for the whole space.
   Real rules are finer: an agent's own tables apply themselves while pages
   wait, or a refund over €50 asks first. How they're written down, and how
-  the profile says them in plain words, isn't settled.
+  the agent's page says them in plain words, isn't settled.
 - **Files or tools in a draft.** Nothing else writes a draft's files, so
   the harness could edit pages there as plain files, which is what
   harnesses are best at. But new pages and rows need ids and the exact JSON
@@ -292,15 +584,16 @@ work as they are. What assumes notes:
   reach their device, so its branch has to sync too. With one person on
   one device it stays local.
 - **Sending exactly once.** Sync is asynchronous, so an approved draft
-  reaches every device. Without schedules, sending happens only on the
-  device where the user presses approve. With schedules, an action needs one
+  reaches every device. Sending happens only on the device where the user
+  presses approve. A scheduled action that sends by itself needs the one
   device that runs it, and must survive a crash: mark the draft "sending"
   with its Message-ID first, and check the Sent folder for that ID before
   retrying.
-- **Scheduled triggers.** On the roadmap, not now
-  ([step 9](roadmap.md#9-triggers-and-runners)). They need something that
-  runs while the app is closed (a runner on an always-on machine, later a
-  hosted one) and a rule for which machine runs them.
+- **Triggers while the app is closed.** A schedule on one device with the
+  app open comes first ([Schedules](#schedules)). Events, and schedules
+  that must run regardless, need something that runs while the app is
+  closed (a runner on an always-on machine, later a hosted one,
+  [step 9](roadmap.md#9-triggers-and-runners)).
 - **Team credentials.** A schedule on a runner needs agent credentials and
   connections the company owns, not one person's subscription and
   keychain. Where they're kept isn't settled.
@@ -315,7 +608,8 @@ work as they are. What assumes notes:
   own sandbox is enough isn't settled.
 - **Synced data is visible to everyone in the space.** An agent in a shared
   space that syncs sensitive data (financial figures, email drafts) shows
-  it to everyone with access, in the history too. For now that's the user's
+  it to everyone with access, in the history too. That goes for its run
+  records as well, which say what it did and to what. For now that's the user's
   responsibility; the app should at least say so when an agent with `space`
   databases sits in a shared space.
 - **Where the agent's output goes.** Rows in the agent's databases, pages,
