@@ -445,7 +445,7 @@ function makeSpaceApi(workspace: string) {
     deleteRow: (db: string, row: string) => call<void>("delete_row", { db, row }),
   };
   /**
-   * Chats with the Assistant or the space's agents, kept on this device
+   * Chats with Sawyer or the space's agents, kept on this device
    * (src-tauri/src/chat.rs). Several can be answering at once.
    */
   const chatApi = {
@@ -454,7 +454,7 @@ function makeSpaceApi(workspace: string) {
     read: (chat: string) => call<ChatTurn[]>("chat_read", { chat }),
     /**
      * Ask the next question of `chat`, or the first of a new one with
-     * `agent` (null: the Assistant); a new chat is named by when it started
+     * `agent` (null: Sawyer); a new chat is named by when it started
      * (`newChatId`). `page` is the one that's open. The turn comes back at
      * the end, also when the answer failed or was stopped (`stop`): it says
      * so itself.
@@ -667,7 +667,7 @@ export interface ChatSummary {
   title: string;
   /** When its last question was asked, in milliseconds since the Unix epoch. */
   asked: number;
-  /** The agent it's with, by id; null: the Assistant. */
+  /** The agent it's with, by id; null: Sawyer. */
   agent: string | null;
 }
 

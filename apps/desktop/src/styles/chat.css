@@ -234,7 +234,7 @@
   font-weight: 600;
 }
 
-/* Who the conversation is with, in the title bar: a menu of the Assistant and the space's agents. */
+/* Who the conversation is with, in the title bar: a menu of Sawyer and the space's agents. */
 .chat-picker {
   display: inline-flex;
   align-items: center;

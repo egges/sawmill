@@ -82,7 +82,7 @@ pub enum Status {
 /// Something to ask a provider.
 pub struct Request {
     pub prompt: String,
-    /// Who it is and how it answers: [`INSTRUCTIONS`] for the Assistant.
+    /// Who it is and how it answers: [`INSTRUCTIONS`] for Sawyer.
     pub instructions: Cow<'static, str>,
     /// Whether it gets the workspace's tools (the app's MCP server,
     /// `mcp.rs`). Without them it can only answer.
@@ -134,7 +134,7 @@ pub struct Answer {
     pub text: String,
 }
 
-/// How every agent answers, the Assistant included, for every provider.
+/// How every agent answers, Sawyer included, for every provider.
 /// The rules for a page's text come with the MCP server
 /// (`mcp::instructions`).
 macro_rules! rules {
@@ -149,10 +149,10 @@ macro_rules! rules {
 
 pub const RULES: &str = rules!();
 
-/// Who the Assistant is: the AI chat's own agent, which belongs to no
+/// Who Sawyer is: the built-in assistant, which belongs to no
 /// space.
 pub const INSTRUCTIONS: &str = concat!(
-    "You are the AI assistant in Sawmill, an app where a team keeps its pages and databases. ",
+    "You are Sawyer, the built-in AI assistant in Sawmill, an app where a team keeps its pages and databases. ",
     rules!()
 );
 

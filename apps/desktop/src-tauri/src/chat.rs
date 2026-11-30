@@ -4,7 +4,7 @@
 //! Each chat is a file on this device, `.docsync/chats/<id>.json`, which
 //! never syncs: the questions, the answers and what the AI did for each
 //! (`steps.rs`). The window shows one at a time and lists the earlier ones.
-//! A chat is with the Assistant or with one of the space's agents
+//! A chat is with Sawyer or with one of the space's agents
 //! (`agents.rs`), and several can be answering at once.
 //! The provider keeps each conversation itself, so a question continues
 //! its chat's, also after a restart. What the AI changes goes straight into
@@ -45,7 +45,7 @@ const RUNS_KEPT: usize = 20;
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Chat {
-    /// The agent it's with, by id; the Assistant without one.
+    /// The agent it's with, by id; Sawyer without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     agent: Option<String>,
     /// The provider it's with, and what that calls the conversation.
@@ -121,7 +121,7 @@ pub struct ChatSummary {
     id: String,
     /// What it's about: its first question, shortened.
     title: String,
-    /// The agent it's with; the Assistant without one.
+    /// The agent it's with; Sawyer without one.
     agent: Option<String>,
     /// When its last question was asked, in milliseconds since the Unix
     /// epoch.
@@ -215,7 +215,7 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 }
 
 /// Ask `provider` the next question of `chat`, or the first of a new one
-/// with `agent` (`None`: the Assistant), and keep what came of it. A chat
+/// with `agent` (`None`: Sawyer), and keep what came of it. A chat
 /// stays with the agent it started with; one that's gone from the space
 /// isn't asked. `page` is the one that's open.
 // Each is something else the question needs.
@@ -351,7 +351,7 @@ pub async fn chat_read(state: State<'_, AppState>, workspace: PathBuf, chat: Str
 }
 
 /// Ask the next question of `chat`, or the first of a new chat with
-/// `agent` (`None`: the Assistant). `on_progress` gets the answer as it's
+/// `agent` (`None`: Sawyer). `on_progress` gets the answer as it's
 /// written; the turn comes back at the end, also when the answer failed or
 /// was stopped (`chat_stop`): it says so itself. Other chats can be asked
 /// meanwhile.
@@ -493,7 +493,7 @@ mod tests {
         Event::Text { text: text.into() }
     }
 
-    /// Ask in `chat`, new or not, with the Assistant.
+    /// Ask in `chat`, new or not, with Sawyer.
     fn run_in(
         provider: &Scripted,
         root: &Path,

@@ -1,5 +1,5 @@
-// The agent panel, the AI chat: talk to the built-in Assistant or one of
-// the space's agents about what's open, or have pages, databases and rows
+// The agent panel, the AI chat: talk to Sawyer, the built-in assistant, or
+// one of the space's agents about what's open, or have pages, databases and rows
 // made or changed. It opens from a round button in the window's corner
 // (ChatButton), as a window floating over the page or a panel beside it,
 // whichever the person chose. Chats are kept on this device by the Rust
@@ -43,6 +43,9 @@ import { CHAT_WIDTH } from "./sidebarLayout.ts";
 import { ChatTitleBar } from "./TitleBar.tsx";
 
 /** The answers being written, in every space and chat. */
+// The built-in assistant, named for who runs the saw in a mill.
+const ASSISTANT = "Sawyer";
+
 export const answers = new Answers();
 
 /** Every answer being written, as it changes. */
@@ -99,13 +102,13 @@ export function ChatPanel(props: ChatPanelProps) {
   // Every chat, the one asked in last first; null until they've been listed.
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [ai, setAi] = useState<string | null>(null);
-  // The space's agents, to talk to besides the Assistant.
+  // The space's agents, to talk to besides Sawyer.
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   // The chat that's showing; null for a new one, which starts with its first question.
   const [chat, setChat] = useState<string | null>(null);
   const showing = useRef(chat);
   showing.current = chat;
-  // Who it's with: an agent's id, or null for the Assistant.
+  // Who it's with: an agent's id, or null for Sawyer.
   const [agent, setAgent] = useState<string | null>(null);
   // Its questions and answers; null while they're read.
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
@@ -238,7 +241,7 @@ export function ChatPanel(props: ChatPanelProps) {
   const shown = [...(turns ?? []), ...(writing ? [writing] : [])];
   const listed = chatsWithAnswers(chats ?? [], allWriting, workspace);
   const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? "An agent";
-  const who = agent ? agentName(agent) : "Assistant";
+  const who = agent ? agentName(agent) : ASSISTANT;
   const about = page ? props.pages.find((p) => p.id === page)?.title || "Untitled" : props.spaceName;
 
   return (
@@ -283,8 +286,8 @@ export function ChatPanel(props: ChatPanelProps) {
                   {(close) => (
                     <>
                       <PickerItem
-                        name="Assistant"
-                        line="Works with any page"
+                        name={ASSISTANT}
+                        line="The general assistant, works with any page"
                         icon={<Sparkles size={14} />}
                         selected={agent === null}
                         onPick={() => {
@@ -357,7 +360,7 @@ export function ChatPanel(props: ChatPanelProps) {
                     <span className="chat-list-title">{c.title}</span>
                     <span className="chat-list-line muted small">
                       {c.answering && <SawSpinner size={12} />}
-                      {[c.agent ? agentName(c.agent) : "Assistant", c.answering ? "Answering" : chatWhen(c.asked)].join(" · ")}
+                      {[c.agent ? agentName(c.agent) : ASSISTANT, c.answering ? "Answering" : chatWhen(c.asked)].join(" · ")}
                     </span>
                   </button>
                   <button
@@ -429,7 +432,7 @@ export function ChatPanel(props: ChatPanelProps) {
               ref={input}
               rows={1}
               value={draft}
-              placeholder={ai ? `Ask ${agent ? who : "the Assistant"}…` : "Connect an AI to ask"}
+              placeholder={ai ? `Ask ${who}…` : "Connect an AI to ask"}
               aria-label="Your question"
               disabled={!ai}
               onChange={(e) => setDraft(e.target.value)}

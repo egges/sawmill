@@ -75,7 +75,7 @@ export function newChatId(now = Date.now()): string {
 export interface Answering {
   workspace: string;
   chat: string;
-  /** The agent the chat is with; null: the Assistant. */
+  /** The agent the chat is with; null: Sawyer. */
   agent: string | null;
   turn: ChatTurn;
 }

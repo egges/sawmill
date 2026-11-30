@@ -354,13 +354,13 @@ that's open goes along with each question, so "this page" works, and it's
 saved first, so the AI reads what's on screen.
 
 It's the agent panel: the name at its top picks who you talk to, the
-built-in Assistant (the chat as it always was) or one of the space's
+built-in assistant, Sawyer (the chat as it always was), or one of the space's
 agents (`agents/<id>/`, [agents-design.md](../../docs/agents-design.md)),
 with a line on what each does. Another choice starts a new chat; a chat
 stays with whom it started with. An agent answers as itself: its name and
 what it does, its skills (each `SKILL.md`, title and all) and its notes go
 along as its instructions (`src-tauri/src/agents.rs`), with the same
-workspace tools as the Assistant. Running it, with its run records and its
+workspace tools as Sawyer. Running it, with its run records and its
 own folder, comes next ([roadmap](../../docs/roadmap.md)). The line above
 the message box says what the conversation is about: the open page, or the
 space when none is.
