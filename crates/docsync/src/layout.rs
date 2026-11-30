@@ -1,7 +1,7 @@
 //! How a workspace is laid out on disk.
 //!
 //! ```text
-//! workspace.json                      workspace settings: {"format", "name", "kept_in"}
+//! workspace.json                      workspace settings: {"format", "id", "name", "kept_in"}
 //! pages/<page-id>/meta.json           name, parent, properties (+ their types), display, database, row
 //! pages/<page-id>/page.md             page body
 //! pages/<page-id>/assets/...          attachments
@@ -20,6 +20,8 @@ use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 pub const PAGES_DIR: &str = "pages";
 pub const DATABASES_DIR: &str = "databases";
 pub const WORKSPACE_FILE: &str = "workspace.json";
+/// The field of [`WORKSPACE_FILE`] that holds the workspace's id.
+pub const WORKSPACE_ID: &str = "id";
 pub const PAGE_META: &str = "meta.json";
 pub const PAGE_BODY: &str = "page.md";
 pub const PAGE_ASSETS: &str = "assets";

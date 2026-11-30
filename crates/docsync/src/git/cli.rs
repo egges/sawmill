@@ -644,6 +644,16 @@ impl GitBackend for CliGit {
         }
     }
 
+    fn root_commits(&self, repo: &Path, commit: &Oid) -> Result<Vec<(Oid, String)>> {
+        let args = ["log", "--max-parents=0", "--format=%H%x00%B%x1e", commit.as_str()];
+        let out = String::from_utf8_lossy(&self.run(Some(repo), &args, None, &[])?).into_owned();
+        Ok(out
+            .split('\x1e')
+            .filter_map(|record| record.trim_start().split_once('\0'))
+            .map(|(oid, message)| (Oid::new(oid), message.to_string()))
+            .collect())
+    }
+
     fn merge_trees(&self, repo: &Path, ours: &Oid, theirs: &Oid) -> Result<MergeTreeResult> {
         let args = [
             "merge-tree",

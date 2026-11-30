@@ -23,7 +23,7 @@ use serde_json::Value;
 
 use crate::git::{BlobRef, CommitInfo, ConflictEntry, GitBackend, Oid, TreeEdit, TreeEntry};
 use crate::json_merge::{self, Side};
-use crate::layout::{self, FileKind};
+use crate::layout::{self, FileKind, WORKSPACE_ID};
 use crate::text_merge::{VersionLabel, Writer};
 use crate::{Result, text_merge};
 
@@ -229,12 +229,27 @@ impl Merger<'_> {
             (None, None) => return self.keep_newest_with_copy(&c.path, ours, theirs),
         };
 
-        let (merged, fields) = {
+        // Two workspace ids meet only after two devices started one
+        // workspace at once: the smaller wins, on both, and quietly, as
+        // nobody chose either (see `SyncEngine::give_id`).
+        let (merged, mut fields) = {
             let this = &*self;
-            let mut pick =
-                |key_path: &[String]| this.newest_side(&c.path, &|blob| this.json_probe(blob, key_path));
+            let mut pick = |key_path: &[String]| {
+                if c.path == layout::WORKSPACE_FILE && key_path == [WORKSPACE_ID] {
+                    let id = |v: &Value| v.get(WORKSPACE_ID).and_then(Value::as_str).map(str::to_owned);
+                    return Ok(if id(&ours_value) <= id(&theirs_value) {
+                        Side::Ours
+                    } else {
+                        Side::Theirs
+                    });
+                }
+                this.newest_side(&c.path, &|blob| this.json_probe(blob, key_path))
+            };
             json_merge::merge(base.as_ref(), &ours_value, &theirs_value, &mut pick)?
         };
+        if c.path == layout::WORKSPACE_FILE {
+            fields.retain(|field| field != WORKSPACE_ID);
+        }
         let oid = self
             .git
             .write_blob(self.repo, &json_merge::to_canonical_bytes(&merged))?;

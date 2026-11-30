@@ -214,6 +214,9 @@ pub trait GitBackend: Send + Sync {
 
     fn is_ancestor(&self, repo: &Path, ancestor: &Oid, descendant: &Oid) -> Result<bool>;
     fn merge_base(&self, repo: &Path, a: &Oid, b: &Oid) -> Result<Option<Oid>>;
+    /// The commits without parents that `commit` descends from, with their
+    /// messages: one, or more after a merge of unrelated histories.
+    fn root_commits(&self, repo: &Path, commit: &Oid) -> Result<Vec<(Oid, String)>>;
     /// Merge two commits entirely in the object database.
     fn merge_trees(&self, repo: &Path, ours: &Oid, theirs: &Oid) -> Result<MergeTreeResult>;
     /// Three-way merge of three blobs. Conflict markers use `marker_size`

@@ -30,6 +30,9 @@ pub const OTHER_CHANGES_LABEL: &str = "Changed elsewhere";
 ///   property ([`crate::Workspace::give_databases_titles`]).
 pub const WORKSPACE_FORMAT: u32 = 3;
 
+/// How a workspace's first commit names its id: a line of its message.
+const ROOT_ID_PREFIX: &str = "Workspace ";
+
 /// Where device refs live in a folder remote.
 pub const DEVICE_REFS: &str = "refs/heads/devices/";
 
@@ -239,16 +242,7 @@ impl SyncEngine {
         fs::create_dir_all(&root).at(&root)?;
         git.init(&root, &config.branch)?;
         let engine = Self::new(git, root, config, clock);
-        engine.write_initial_files()?;
-        // The id makes every workspace's first commit unique, even two
-        // made on one device in the same second, so they're never taken
-        // for the same workspace. In the message, so no file differs: two
-        // devices starting one workspace on an empty remote still merge
-        // without a conflict.
-        engine.commit_local(&format!(
-            "Create workspace\n\nWorkspace {}",
-            crate::workspace::new_id()
-        ))?;
+        engine.start_workspace()?;
         Ok(engine)
     }
 
@@ -295,18 +289,7 @@ impl SyncEngine {
                     .update_ref(&engine.root, &engine.branch_ref(), &remote, None)?;
                 engine.upgrade()?;
             }
-            None => {
-                engine.write_initial_files()?;
-                // The id makes every workspace's first commit unique, even two
-                // made on one device in the same second, so they're never taken
-                // for the same workspace. In the message, so no file differs: two
-                // devices starting one workspace on an empty remote still merge
-                // without a conflict.
-                engine.commit_local(&format!(
-                    "Create workspace\n\nWorkspace {}",
-                    crate::workspace::new_id()
-                ))?;
-            }
+            None => engine.start_workspace()?,
         }
         Ok(engine)
     }
@@ -332,17 +315,31 @@ impl SyncEngine {
             Some(head) => engine.check_format(&head)?,
             None => return Err(Error::InvalidState(format!("{expected} has no commits"))),
         }
-        // The upgrade reads every page, so only when the format is behind.
-        // Old-layout files that arrive later come with a sync, which
-        // upgrades them.
-        if Workspace::new(&engine.root).format() < WORKSPACE_FORMAT {
+        // The upgrade reads every page, so only when the format is behind
+        // or the workspace has no id yet. Old-layout files that arrive
+        // later come with a sync, which upgrades them.
+        let workspace = Workspace::new(&engine.root);
+        if workspace.format() < WORKSPACE_FORMAT || workspace.id().is_none() {
             engine.upgrade()?;
         }
         Ok(engine)
     }
 
+    /// Write the first files of a new workspace and commit them.
+    fn start_workspace(&self) -> Result<()> {
+        let id = crate::workspace::new_id();
+        self.write_initial_files(&id)?;
+        // The id in the message too makes every workspace's first commit
+        // unique, even two made on one device in the same second, so
+        // they're never taken for the same workspace. It's where
+        // `give_id` finds it again.
+        self.commit_local(&format!("Create workspace\n\n{ROOT_ID_PREFIX}{id}"))?;
+        Ok(())
+    }
+
     /// Move the files of a workspace in an older format to the current one
-    /// ([`WORKSPACE_FORMAT`]), and commit that.
+    /// ([`WORKSPACE_FORMAT`]), give it an id if it has none, and commit
+    /// that.
     fn upgrade(&self) -> Result<()> {
         let _lock = self.lock()?;
         self.upgrade_locked()
@@ -355,6 +352,7 @@ impl SyncEngine {
         let mut changed = workspace.move_rows_into_pages()? > 0;
         changed |= workspace.rename_title_fields()? > 0;
         changed |= workspace.give_databases_titles()? > 0;
+        changed |= self.give_id(&workspace)?;
         if workspace.format() < WORKSPACE_FORMAT {
             workspace.set_format(WORKSPACE_FORMAT)?;
             changed = true;
@@ -363,6 +361,39 @@ impl SyncEngine {
             self.commit_locked("Upgrade the workspace")?;
         }
         Ok(())
+    }
+
+    /// Give the workspace its id ([`Workspace::id`]) if it has none (one
+    /// made before workspaces had ids): the one its first commit's message
+    /// names, or that commit's own id for a workspace older still. So every
+    /// device that does this finds the same one, and their changes merge
+    /// without a conflict. After two devices started one workspace on an
+    /// empty remote there are two first commits, and two ids until the
+    /// first merge keeps the smaller (in [`crate::merge`]); the smaller is
+    /// taken here too. Whether it wrote one.
+    fn give_id(&self, workspace: &Workspace) -> Result<bool> {
+        if workspace.id().is_some() {
+            return Ok(false);
+        }
+        let Some(head) = self.head()? else {
+            return Ok(false);
+        };
+        let first_ids = self
+            .git
+            .root_commits(&self.root, &head)?
+            .into_iter()
+            .map(|(oid, message)| {
+                message
+                    .lines()
+                    .find_map(|line| line.strip_prefix(ROOT_ID_PREFIX))
+                    .map(|id| id.trim().to_string())
+                    .unwrap_or_else(|| oid.as_str()[..12].to_string())
+            });
+        let Some(id) = first_ids.min() else {
+            return Ok(false);
+        };
+        workspace.set_id(&id)?;
+        Ok(true)
     }
 
     pub fn root(&self) -> &Path {
@@ -1028,13 +1059,11 @@ impl SyncEngine {
             .update_ref(&self.root, &self.branch_ref(), to, Some(from))
     }
 
-    fn write_initial_files(&self) -> Result<()> {
+    fn write_initial_files(&self, id: &str) -> Result<()> {
+        let settings = json!({ "format": WORKSPACE_FORMAT, layout::WORKSPACE_ID: id });
         let files: [(&str, Vec<u8>); 2] = [
             (".gitignore", layout::GITIGNORE.as_bytes().to_vec()),
-            (
-                layout::WORKSPACE_FILE,
-                json_merge::to_canonical_bytes(&json!({ "format": WORKSPACE_FORMAT })),
-            ),
+            (layout::WORKSPACE_FILE, json_merge::to_canonical_bytes(&settings)),
         ];
         for (name, content) in files {
             let path = self.root.join(name);
