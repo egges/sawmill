@@ -1,6 +1,6 @@
 ---
 name: housekeeping
-description: Review and tidy code before finishing development work in the Sawmill repo — simplicity, performance, unused code and dependencies, design (coupling, cohesion, DRY, KISS, YAGNI, single responsibility). Run the short pass before finishing any change (before saying it's done, committing or opening a PR); run the full pass when asked for housekeeping or a cleanup.
+description: Review and tidy code before finishing development work in the Sawmill repo — simplicity, performance, unused code and dependencies, design (coupling, cohesion, DRY, KISS, YAGNI, single responsibility), security. Run the short pass before finishing any change (before saying it's done, committing or opening a PR); run the full pass when asked for housekeeping or a cleanup: it also checks for updates, known vulnerabilities, stale suppressions and stale skills.
 ---
 
 # Housekeeping
@@ -14,7 +14,7 @@ skill instead of keeping their own.
   done, committing, or opening a PR. Look at the change (`git diff main`)
   and the code right around it, not the whole repo.
 - **Full pass:** when asked for housekeeping or a cleanup. Same questions,
-  over a folder, a module or the whole repo.
+  over a folder, a module or the whole repo, and then "Upkeep" below.
 
 Fix what you find as part of the work when it's small and clearly better.
 Something bigger or out of scope becomes an issue (see "Tracking work in
@@ -58,6 +58,67 @@ something to show: "nothing to tidy" is a fine answer.
    a test for the case just fixed, or a gotcha added to a skill save the
    next person time? Do the docs (READMEs, `docs/*-design.md`) still match
    the code?
+7. **Security.** Does the code touch one of these? Then read it as someone
+   who wants to misuse it would. Otherwise there is nothing to do here.
+   - **A path or content from a page, a file or a repository:** can it
+     read or write outside the workspace, or end up being run?
+   - **A command the app starts** (git, `claude`, `codex`): can anything
+     from a page or a repository get into its arguments, its environment
+     or its config?
+   - **The GitHub token or another credential:** can it reach a page, the
+     log, a commit or another program?
+   - **What an agent or an MCP tool may reach:** still no more than it was
+     started with?
+   - **The window's rights:** are the Tauri capabilities
+     (`src-tauri/capabilities/`) and the CSP (`tauri.conf.json`) still no
+     wider than what the window uses?
+   - **Updates and releases:** the update files, their signing, and the
+     secrets and actions in `.github/workflows/`.
+
+   `SECURITY.md` says what counts as a security problem here. One you
+   can't fix in this change does not get a public issue: describe it in
+   your summary, so the maintainer decides where it goes.
+
+## Upkeep
+
+Only in the full pass, and always for the whole repo, even when the pass
+is about one folder: these checks need the network and aren't about one
+piece of code.
+
+1. **Updates.** What has a newer version?
+   - Frontend: `npm outdated </dev/null` in `apps/desktop` and
+     `packages/editor`.
+   - Rust: `cargo update --dry-run --verbose` at the root and in
+     `apps/desktop/src-tauri`. It lists what a plain `cargo update` would
+     take and what is behind a newer major version.
+   - What no tool reports: the Git that ships with the app
+     (`apps/desktop/git.json`, which says how to update it), the actions
+     in `.github/workflows/`, and the Rust and Node versions CI uses.
+     `@types/node` follows that Node version, not the newest.
+
+   Updates are done by hand, here: take the patch and minor ones together
+   in one PR, with every check under "Checks" run. A major version, or an
+   update that breaks something, gets its own issue.
+2. **Known vulnerabilities.** `npm audit </dev/null` in both frontend
+   folders, and the open Dependabot alerts (they cover the Rust side):
+
+   ```sh
+   gh api 'repos/egges/sawmill/dependabot/alerts?state=open' --jq '.[] |
+     "\(.security_advisory.severity)  \(.dependency.package.name)  \(.dependency.manifest_path)  \(.security_advisory.summary)"'
+   ```
+
+   Fix each one by updating. One that can't be fixed yet (the fixed
+   version is one a dependency of ours can't use, or the code isn't in
+   what ships) gets an issue that says so. These advisories are public
+   already, so an issue is fine.
+3. **Suppressions.** Is every `#[allow(...)]`, lint-disable comment,
+   `@ts-expect-error` and skipped or ignored test still needed? Take it
+   out and run the checks: if they pass, it stays out.
+4. **Skills.** Is every gotcha in `.claude/skills/` still true? Does the
+   file, function or setting it names still exist? Fix or remove the ones
+   that aren't, and merge the ones that say the same thing.
+5. **The repo.** Close issues whose work is done and tick their roadmap
+   items. Delete branches that are merged.
 
 ## Checks
 
@@ -74,3 +135,5 @@ Run the ones for the parts you touched. CI runs them too.
 
 In the summary of the work, say in a line or two what housekeeping changed,
 or that it found nothing. Mention anything left for later with its issue.
+After a full pass, also say what upkeep found: what was updated, what is
+waiting for a major version, and which alerts are open.
