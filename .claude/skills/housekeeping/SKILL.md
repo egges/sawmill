@@ -1,6 +1,6 @@
 ---
 name: housekeeping
-description: Review and tidy code before finishing development work in the Sawmill repo — simplicity, performance, unused code and dependencies, design (coupling, cohesion, DRY, KISS, YAGNI, single responsibility), security. Run the short pass before finishing any change (before saying it's done, committing or opening a PR); run the full pass when asked for housekeeping or a cleanup: it also checks for updates, known vulnerabilities, stale suppressions and stale skills.
+description: Review and tidy code before finishing development work in the Sawmill repo — simplicity, performance, unused code and dependencies, design (coupling, cohesion, DRY, KISS, YAGNI, single responsibility), security, one consistent look in the UI (shared controls, colours, sizes, states, wording). Run the short pass before finishing any change (before saying it's done, committing or opening a PR); run the full pass when asked for housekeeping or a cleanup: it also checks for updates, known vulnerabilities, stale suppressions and stale skills.
 ---
 
 # Housekeeping
@@ -78,6 +78,57 @@ something to show: "nothing to tidy" is a fine answer.
    `SECURITY.md` says what counts as a security problem here. One you
    can't fix in this change does not get a public issue: describe it in
    your summary, so the maintainer decides where it goes.
+8. **One look.** Does the change touch what a person sees (a stylesheet,
+   a component, a label)? Then compare it with the nearest thing of the
+   same kind: another menu, dialog, row or button. Otherwise there is
+   nothing to do here.
+   - **A control that exists already:** `.button`, `.button.primary`,
+     `.input`, `.icon-button`, `.link`, `.muted`, `.small`, `.row` and
+     `kbd` (styles/base.css), `.menu` and `.menu-item` (styles/window.css),
+     `.dialog` (styles/dialogs.css), `.page-menu` in the editor. Does new
+     CSS style again what one of these does? Use the class.
+   - **Colours:** a variable from styles/base.css (in the editor a
+     `--page-*` one), never a hex or `rgb()` value in a rule. A shadow is
+     a colour too. `brand/README.md` says which colour is for what.
+   - **The same kind of thing, the same values:** corner radius, font
+     size and weight, padding and gaps, shadow, how long a transition
+     takes, icon size. There is no list of allowed values: the one most
+     used for that kind of thing is the standard, and a value of its own
+     (7px between 6px and 8px, 0.15s beside 0.12s) needs a reason.
+   - **States:** hover, keyboard focus (`outline: 2px solid var(--accent)`
+     on `:focus-visible`), disabled and selected, as its neighbours have
+     them.
+   - **Both themes:** does it read in light and in dark? A value that
+     only suits one of them is a variable missing.
+   - **Words:** labels in sentence case, "…" as one character, and the
+     same word for the same thing everywhere.
+
+   A diff shows values, not how they look together. When the change is
+   about looks, look at it, in both themes ("Testing the editor" in
+   sawmill-guidelines says how to mount a part of the window).
+
+   In the full pass, count what the stylesheets use and read the tail of
+   each list, where the odd ones are:
+
+   ```sh
+   for p in font-size font-weight border-radius box-shadow transition outline z-index; do
+     echo "== $p"
+     grep -ohE "$p: [^;]+" apps/desktop/src/styles/*.css packages/editor/src/style.css |
+       sort | uniq -c | sort -rn
+   done
+   # Colours outside a variable's definition
+   grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(' apps/desktop/src/styles/*.css packages/editor/src/style.css |
+     grep -vE ':[0-9]+:\s*--'
+   # Icon sizes
+   grep -rohE 'size=\{[0-9]+\}' apps/desktop/src packages/editor/src --include='*.tsx' |
+     sort | uniq -c | sort -rn
+   ```
+
+   Look at where a value is used before changing it: some are meant (a
+   chat bubble's corners, a round avatar). Bring a stray one in line as
+   part of the pass. Moving a whole kind of value to a shared variable,
+   or anything that changes how a screen looks at a glance, is an issue,
+   for the maintainer to look at first.
 
 ## Upkeep
 
@@ -142,4 +193,5 @@ Run the ones for the parts you touched. CI runs them too.
 In the summary of the work, say in a line or two what housekeeping changed,
 or that it found nothing. Mention anything left for later with its issue.
 After a full pass, also say what upkeep found: what was updated, what is
-waiting for a major version, and which alerts are open.
+waiting for a major version, and which alerts are open. And say which
+differences in the UI's look were brought in line and which are left.

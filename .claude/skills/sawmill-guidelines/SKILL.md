@@ -11,8 +11,8 @@ Follow these whenever you work in this repo.
 
 - The rules for simple, well-designed code (shortest solution, KISS, YAGNI,
   DRY, cohesion, coupling, structure, unused code and dependencies,
-  security) are in the `housekeeping` skill. Write code with them in mind
-  from the start.
+  security, one consistent look in the UI) are in the `housekeeping`
+  skill. Write code with them in mind from the start.
 - Updating dependencies and checking for known vulnerabilities happen in
   that skill's full pass ("Upkeep"), by hand: there are no automatic
   update PRs.
