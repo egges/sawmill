@@ -234,6 +234,9 @@ impl GitBackend for FaultyGit {
                 .publish_to_folder(repo, folder, commit, exclude, refname)
         )
     }
+    fn root_commits(&self, repo: &Path, commit: &Oid) -> Result<Vec<(Oid, String)>> {
+        self.inner.root_commits(repo, commit)
+    }
     fn is_ancestor(&self, repo: &Path, ancestor: &Oid, descendant: &Oid) -> Result<bool> {
         wrap!(
             self,

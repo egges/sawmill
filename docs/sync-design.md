@@ -12,7 +12,7 @@ its own.
 ## On-disk format
 
 ```text
-workspace.json                      workspace settings: {"format", "name"}
+workspace.json                      workspace settings: {"format", "id", "name", "kept_in"}
 pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "properties": {...}, "display": {...}, "row"?: {...}}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
@@ -317,7 +317,23 @@ rename from another device shows up after the next sync.
 Still to build: a check that offers a safe setup when the chosen location
 is inside a cloud folder.
 
-### The workspace list
+### The workspace's id
+
+Folders and names change, so whatever has to name a workspace for good
+(links and views across spaces) uses the `id` field in `workspace.json`: 12
+characters, the same on every device, across moves and renames.
+
+It has to be made once, without two devices making different ones. A new
+workspace writes it in its first commit, whose message also says
+`Workspace <id>`. A workspace made before ids gets one when it's opened,
+joined or synced, taken from that line of its first commit (or, older still,
+from that commit's own id): every device that does this finds the same id,
+so their changes merge without a conflict. Only two devices starting one
+workspace at once on an empty remote make two; the first merge keeps the
+smaller on both, without reporting it as a conflict (merge.rs). Nothing
+refers to the id yet at that point.
+
+
 
 Each device keeps a list of the workspaces it has opened in the app's
 `settings.json` (never synced), with each one's name as last seen, so a

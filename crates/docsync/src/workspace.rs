@@ -70,6 +70,26 @@ impl Workspace {
         })
     }
 
+    /// The workspace's id, from `workspace.json`: it stays the same on every
+    /// device and across moves and renames, so links and views can name the
+    /// workspace by it. `None` until [`crate::SyncEngine`] has given it one.
+    pub fn id(&self) -> Option<String> {
+        let value = self.read_json(&self.root.join(layout::WORKSPACE_FILE)).ok()?;
+        let id = value.get(layout::WORKSPACE_ID)?.as_str()?.trim();
+        (!id.is_empty()).then(|| id.to_string())
+    }
+
+    /// Record the workspace's id. Doesn't commit.
+    pub(crate) fn set_id(&self, id: &str) -> Result<()> {
+        let path = self.root.join(layout::WORKSPACE_FILE);
+        if self.read_json(&path).is_err() {
+            return self.write_json(&path, &json!({ layout::WORKSPACE_ID: id }));
+        }
+        self.update_json(&path, |settings| {
+            settings.insert(layout::WORKSPACE_ID.into(), id.into());
+        })
+    }
+
     /// The workspace format of the files on disk: the `format` field of
     /// `workspace.json`, or 1 when it's missing (see
     /// [`crate::WORKSPACE_FORMAT`]).
