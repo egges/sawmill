@@ -1,11 +1,8 @@
 name: Editor
 
-# Typecheck and regression tests for packages/editor. Separate from ci.yml,
-# which skips Markdown-only changes: the editor's test pages are Markdown.
+# Typecheck and regression tests for packages/editor. Not on pushes to main:
+# a PR's run already tests the result of merging it.
 on:
-  push:
-    branches: [main]
-    paths: ["packages/editor/**", ".github/workflows/editor.yml"]
   pull_request:
     paths: ["packages/editor/**", ".github/workflows/editor.yml"]
   workflow_dispatch:

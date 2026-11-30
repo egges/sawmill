@@ -1,14 +1,20 @@
 name: CI
 
-# Runs on every PR and every push to main, on Linux only: Linux minutes are
-# the cheapest (Windows counts 2x and macOS 10x against the private-repo
-# quota). Windows is covered by the nightly workflow.
+# docsync, the root Cargo workspace. Runs on PRs that change it, on Linux
+# only: Linux minutes are the cheapest (Windows counts 2x and macOS 10x
+# against the private-repo quota). Windows is covered by the nightly
+# workflow.
+#
+# Not on pushes to main: a PR's run already tests the result of merging it,
+# and the nightly tests docsync on main again.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["**.md", "docs/**", "assets/**"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "assets/**"]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rustfmt.toml"
+      - ".github/workflows/ci.yml"
   workflow_dispatch:
 
 concurrency:
