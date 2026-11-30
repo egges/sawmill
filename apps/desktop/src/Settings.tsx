@@ -138,7 +138,7 @@ function DeviceName({ workspace, onWorkspaceChange }: Pick<SettingsProps, "works
     <>
       <Row
         label="Device name"
-        hint="Shown next to your name when the same text was edited in two places, so you can tell your devices apart. Clear it to use the computer's own name."
+        hint="Shown next to your name when the same text was edited in two places, so you can tell your devices apart. Clear it to use the device's own name."
       >
         <input
           className="input settings-input"
@@ -167,7 +167,7 @@ function Preferences(props: Pick<SettingsProps, "workspace" | "onWorkspaceChange
     <>
       <h2>Preferences</h2>
       <p className="settings-intro">How Sawmill looks and works on this device. Your other devices keep their own.</p>
-      <Row label="Theme" hint="System follows your computer's light and dark mode." wide>
+      <Row label="Theme" hint="System follows your device's light and dark mode." wide>
         <div className="theme-choices" role="radiogroup" aria-label="Theme">
           {THEMES.map((t) => (
             <button
@@ -205,7 +205,7 @@ function Preferences(props: Pick<SettingsProps, "workspace" | "onWorkspaceChange
       </Row>
 
       <h3 className="settings-subtitle">Writing</h3>
-      <Row label="Check spelling" hint="Underlines misspelled words as you type, with your computer's own dictionaries.">
+      <Row label="Check spelling" hint="Underlines misspelled words as you type, with your device's own dictionaries.">
         <Switch label="Check spelling" checked={spelling === "on"} onChange={(on) => spellcheck.set(on ? "on" : "off")} />
       </Row>
 
@@ -286,7 +286,7 @@ function WorkspaceSettings({
       {problem && <p className="error small">{problem}</p>}
       <Row label="Kept in" hint="Where it syncs to reach your other devices.">
         <span className="settings-value" title={workspace.remote ?? undefined}>
-          {workspace.keptIn ?? "On this computer"}
+          {workspace.keptIn ?? "On this device"}
         </span>
         <button className="button" onClick={() => setChanging(true)}>
           Change…

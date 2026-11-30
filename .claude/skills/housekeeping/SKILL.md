@@ -89,19 +89,34 @@ something to show: "nothing to tidy" is a fine answer.
      CSS style again what one of these does? Use the class.
    - **Colours:** a variable from styles/base.css (in the editor a
      `--page-*` one), never a hex or `rgb()` value in a rule. A shadow is
-     a colour too. `brand/README.md` says which colour is for what.
+     a colour too: take `--shadow-control`, `-soft`, `-menu`, `-lifted` or
+     `-dialog` by how far the thing is off the page, and `--scrim` behind
+     a dialog. `brand/README.md` says which colour is for what.
    - **The same kind of thing, the same values:** corner radius, font
      size and weight, padding and gaps, shadow, how long a transition
-     takes, icon size. There is no list of allowed values: the one most
-     used for that kind of thing is the standard, and a value of its own
-     (7px between 6px and 8px, 0.15s beside 0.12s) needs a reason.
-   - **States:** hover, keyboard focus (`outline: 2px solid var(--accent)`
-     on `:focus-visible`), disabled and selected, as its neighbours have
-     them.
+     takes, icon size. `brand/README.md` ("Typography", "Sizes in the
+     app") lists the weights, heading sizes, corners and icon sizes. For
+     what it doesn't list, the value most used for that kind of thing is
+     the standard, and a value of its own (0.15s beside 0.12s) needs a
+     reason.
+   - **States:** hover, keyboard focus, disabled and selected, as its
+     neighbours have them. The focus ring comes from one rule in
+     styles/base.css (`:where(:focus-visible)`): a control only writes its
+     own when it shows focus another way, and then `outline: none` needs
+     something in its place. The editor has no such rule of its own, so
+     its controls set `outline: 2px solid var(--page-accent)`.
+   - **Motion:** a panel that shows and hides slides, in the time
+     `--slide` gives (220ms), never pops. One beside the page keeps its
+     column in `.layout`'s grid and the column's width goes to 0, with
+     its content at a fixed width inside a clip (the sidebar, the AI
+     chat). One over the window takes the class `slides-up` and
+     `useSlide` (slide.ts), which keeps it in the page while it leaves
+     (the developer panel). A control changing state takes 0.12s.
    - **Both themes:** does it read in light and in dark? A value that
      only suits one of them is a variable missing.
    - **Words:** labels in sentence case, "…" as one character, and the
-     same word for the same thing everywhere.
+     same word for the same thing everywhere. Where the app runs is
+     "this device", never "this computer".
 
    A diff shows values, not how they look together. When the change is
    about looks, look at it, in both themes ("Testing the editor" in

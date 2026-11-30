@@ -52,7 +52,7 @@ and [markdown.md](markdown.md).
 The smallest thing that tests the core claim of
 [product-design.md](product-design.md): someone who has never heard of git
 asks an AI about their pages and has it do real work in them. One person,
-one space, Claude Code on this computer, no server.
+one space, Claude Code on this device, no server.
 
 ### Release for one person — done
 

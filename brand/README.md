@@ -193,8 +193,8 @@ Body text needs a contrast of at least 4.5 to 1. These pairs were measured:
 - **Fraunces** in the wordmark is weight 600 at optical size 14, with
   tracking of −2%. Use the same settings for headlines. It is never used for
   body text or inside the app.
-- **Inter** already ships with the app. Titles are weight 700, headings and
-  buttons 600, labels 500 and body text 400.
+- **Inter** already ships with the app. Titles are weight 700, headings 600,
+  buttons and labels 500 and body text 400. No weights in between.
 - The fonts a person can choose for their own pages (serif, rounded,
   monospace) are a setting in the app, not part of the brand, and stay as
   they are.
@@ -235,7 +235,7 @@ when it rotates, so keep the small sparkle off the centre.
 | Empty-state drawing | `PagesArt` in `Graphics.tsx` |
 | Mark and logo | `Logo` and `Wordmark` in `apps/desktop/src/Graphics.tsx`, drawn from the shapes in `src/logoShapes.ts`. Both draw the light and the dark version and `app.css` shows the one for the theme |
 | Spinning saw | `SawSpinner` in `Graphics.tsx`: the spinner's drawing, turned by `app.css` |
-| Colours | The variables at the top of `apps/desktop/src/app.css` |
+| Colours | The variables at the top of `apps/desktop/src/styles/base.css` |
 | Fonts | Inter, which the app already ships. The wordmark is outlined, so Fraunces is not shipped |
 
 To change the mark, change the measures at the top of `build.py` and run
@@ -275,9 +275,40 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
   like the text around them. Pages' links follow it too.
 - **No accent setting.** The app used to let a person pick an accent colour
   (violet by default). It is gone: the app is always Ink and Amber.
+- **Shadows** are Ink on a light background and black on a dark one. There
+  is one for each height a thing floats at (`--shadow-control`, `-soft`,
+  `-menu`, `-lifted`, `-dialog`), and `--scrim` dims the window behind a
+  dialog.
 - **Everything else follows the palette too:** conflicts use the warning
   colours (Amber 700 on Amber 100), database option colours, workspace
   avatars, the developer log and code highlighting in pages all draw from
   the status colours and neutrals above, so no purple or off-brand hue is
   left. The empty-state drawing (`PagesArt`) shows the idea of the brand: a
   rough page goes into the blade and a finished page comes out.
+
+### Sizes in the app
+
+| What | Value |
+|---|---|
+| Title of a screen (`h1`) | 28px, weight 700 |
+| Large heading: a settings section, an empty window, a database's name | 18px, weight 600 |
+| Heading in a dialog, card or panel (`h2`) | 15px, weight 600 |
+| Small heading (`h3`) | 13px, weight 600 |
+| Label over a group ("THIS DEVICE") | 12px, weight 600, capitals, muted |
+| Text | 14px; 13px and 12px for smaller parts, 11px for the smallest |
+| Corners | 4px inside text (code, a pill), 6px for rows and small controls, 8px for buttons, inputs and menus, 10px for panels, 12px for dialogs and cards |
+| Motion | 120ms for a control changing state and a menu appearing, 160ms for the floating chat window, 220ms for a panel sliding in or out (`--slide`) |
+| Icons | 14px beside a label (rows, menus), 13px beside smaller text, 15px in an icon button, 16px in the title bar, settings and the editor's own buttons, 12px in the smallest controls, 18px or 20px in an icon badge |
+
+- `h1` to `h4` get their weight and `h2` and `h3` their size from
+  styles/base.css, so a new heading is right without a rule of its own. A
+  page's own headings are the editor's and follow the page's text size.
+- Every panel that shows and hides slides, the same way: quick off the
+  mark, then settling (`--slide`). The larger the thing that moves, the
+  longer it takes, and nothing takes longer than a panel. For people who
+  asked their system for less motion, panels appear at once.
+- An X is drawn smaller than other icons, so a close button's is one step
+  larger than the icons beside it.
+- **Shortcut hints:** a key in running text or beside a label is a boxed
+  `kbd`. At the end of a row in the editor's menus it is plain muted text in
+  the code font, as it is also what you would type ("##").

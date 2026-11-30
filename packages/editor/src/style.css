@@ -15,6 +15,8 @@
   --page-menu-bg: #ffffff;
   --page-menu-hover: #eeeee7;
   --page-menu-shadow: 0 1px 3px rgb(20 33 61 / 0.12), 0 6px 20px rgb(20 33 61 / 0.12);
+  /* What the crop dialog dims the window with. */
+  --page-scrim: rgb(12 20 38 / 0.45);
   /* Conflict blocks: where two devices edited the same text. */
   --page-conflict: #9a5600;
   --page-conflict-bg: #fff2d9;
@@ -143,7 +145,7 @@
 .page-editor .ProseMirror .page-table { margin-top: 1.1em; margin-bottom: 1.5em; }
 .page-editor .ProseMirror > :is(h1, h2, h3, h4) + .page-table { margin-top: 0.6em; }
 .page-editor .ProseMirror > :first-child { margin-top: 0; }
-.page-editor .ProseMirror :is(h1, h2, h3, h4) { line-height: 1.3; }
+.page-editor .ProseMirror :is(h1, h2, h3, h4) { line-height: 1.3; font-weight: 700; }
 .page-editor .ProseMirror li + li,
 .page-editor .ProseMirror li > * + * { margin-top: 0.15em; }
 .page-editor .ProseMirror blockquote > * + * { margin-top: 0.4em; }
@@ -236,7 +238,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--page-text);
   cursor: pointer;
 }
@@ -320,7 +322,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--page-text);
   cursor: pointer;
 }
@@ -414,7 +416,7 @@
   border-top: 0.3em solid transparent;
   border-bottom: 0.3em solid transparent;
   transform: rotate(90deg);
-  transition: transform 0.12s ease;
+  transition: transform 120ms;
 }
 .page-editor .ProseMirror .page-toggle-closed > .page-toggle-arrow::before { transform: none; }
 .page-editor .ProseMirror .page-toggle-empty {
@@ -561,7 +563,7 @@
   color: var(--page-text);
   background: none;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
 }
 .page-image-viewer-group button:hover:not(:disabled) { background: var(--page-menu-hover); }
@@ -569,7 +571,7 @@
 .page-image-viewer-group button:focus-visible { outline: 2px solid var(--page-accent); outline-offset: 1px; }
 .page-image-viewer-group .page-image-viewer-zoom { min-width: 52px; padding: 0 6px; }
 /* The crop panel, as in Notion: a header (shape menu, title, Cancel, Save) over the image. */
-.page-image-cropper { background: rgb(12 20 38 / 0.45); padding: 24px; color: var(--page-text); }
+.page-image-cropper { background: var(--page-scrim); padding: 24px; color: var(--page-text); }
 .page-image-crop-panel {
   display: flex;
   flex-direction: column;
@@ -577,7 +579,7 @@
   max-height: 100%;
   background: var(--page-menu-bg);
   border: 1px solid var(--page-border);
-  border-radius: 14px;
+  border-radius: 12px;
   box-shadow: var(--page-menu-shadow);
 }
 .page-image-crop-header {
@@ -692,7 +694,7 @@
   color: var(--page-text);
   background: none;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -727,7 +729,7 @@
   color: var(--page-text);
   background: var(--page-code-bg);
   border: 1px solid var(--page-border);
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 4px 8px;
 }
 .page-toolbar-link button { padding: 0 10px; height: 30px; }
@@ -821,7 +823,7 @@
   color: var(--page-text);
   background: var(--page-code-bg);
   border: 1px solid var(--page-border);
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 4px 8px;
 }
 .page-link-form-actions { display: flex; justify-content: space-between; margin-top: 2px; }
@@ -855,7 +857,7 @@
   height: 26px;
   flex: none;
   border: 1px solid var(--page-border);
-  border-radius: 5px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   color: var(--page-muted);
@@ -1000,7 +1002,7 @@
 @media (prefers-reduced-motion: reduce) { .page-table-ui > button { animation: none; } }
 .page-table-ui > button:hover,
 .page-table-ui > button[aria-expanded="true"] { color: var(--page-text); background: var(--page-menu-hover); }
-.page-table-grip { width: 10px; height: 22px; border-radius: 5px; cursor: grab; touch-action: none; }
+.page-table-grip { width: 10px; height: 22px; border-radius: 999px; cursor: grab; touch-action: none; }
 .page-table-grip.fixed { cursor: pointer; }
 .page-table-grip.dragging { cursor: grabbing; color: var(--page-text); background: var(--page-menu-hover); }
 .page-table-grip.column { width: 22px; height: 10px; }

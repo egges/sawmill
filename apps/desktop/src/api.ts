@@ -575,9 +575,9 @@ export const devApi = {
   showLogFile: () => invoke<void>("show_log_file"),
 };
 
-/** Whether an AI provider can work on this computer right now. */
+/** Whether an AI provider can work on this device right now. */
 export type AiStatus =
-  /** It isn't on this computer. */
+  /** It isn't on this device. */
   | { state: "missing" }
   /** It's here, but not signed in. */
   | { state: "signedOut"; version: string }
@@ -592,7 +592,7 @@ export interface AiProvider {
   name: string;
   /** One sentence: what it is and whose account it uses. */
   description: string;
-  /** Where to get it when it isn't on this computer. */
+  /** Where to get it when it isn't on this device. */
   getUrl: string;
   status: AiStatus;
   /** The person said the app may use it, on this device. */
@@ -688,7 +688,7 @@ export const events = {
   onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listen("open-settings", () => handler()),
   /** "What's New…" in the app menu (macOS). */
   onOpenWhatsNew: (handler: () => void): Promise<UnlistenFn> => listen("open-whats-new", () => handler()),
-  /** "Restart Now" in the dialog after "Check for Updates…" installed one. */
+  /** "Restart now" in the dialog after "Check for Updates…" installed one. */
   onRestartToUpdate: (handler: () => void): Promise<UnlistenFn> => listen("restart-to-update", () => handler()),
   onDevLog: (handler: (entry: LogEntry) => void): Promise<UnlistenFn> =>
     listen<LogEntry>("dev-log", (e) => handler(e.payload)),

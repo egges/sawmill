@@ -432,8 +432,8 @@ The real costs are elsewhere:
 
 ## Where agents run
 
-- **This computer,** with the person's own agent login, for work they
-  start and for schedules, each tied to one computer that runs it while
+- **This device,** with the person's own agent login, for work they
+  start and for schedules, each tied to one device that runs it while
   the app is open there ([agents-design.md](agents-design.md#schedules)). This is all there
   is until runners.
 - **A team runner:** the app's core without a window, on an always-on
@@ -459,7 +459,7 @@ The real costs are elsewhere:
 ## Order
 
 The build order is in the [roadmap](roadmap.md), steps 4 to 10. It starts
-with asking an agent from a page: one person, Claude Code on this computer,
+with asking an agent from a page: one person, Claude Code on this device,
 no server. That is the smallest thing that tests the core claim,
 that someone who has never heard of Git can hand real work to an agent and
 approve the result. Our own team is the first customer, replacing its Slack
@@ -487,7 +487,7 @@ and Notion use one step at a time.
   attached to a selection in a page
   ([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
 - **Sandboxing.** How an agent's commands and file access are confined on a
-  person's computer (the harness's own sandbox, or one of ours), so that
+  person's device (the harness's own sandbox, or one of ours), so that
   nobody has to judge a command.
 - **Team credentials.** Where a runner keeps the credentials and
   connections the company owns, since the keychain is per person and

@@ -89,7 +89,7 @@ both. Universal macOS builds aren't supported yet. On Linux, install
   the agent.
 - **Onboarding.** "Add a workspace" (`src/Welcome.tsx`): start a new
   workspace or join one. A workspace is kept in a folder ("On this
-  computer" by default, or any folder you choose, such as one in Dropbox,
+  device" by default, or any folder you choose, such as one in Dropbox,
   OneDrive or iCloud Drive) or in a Git repository (GitHub or any URL),
   shown as two blocks. A new one is a single screen: the name, then the
   blocks. "Add workspace…" at the end of the sidebar's list opens it, and "Change…" in the
@@ -308,7 +308,7 @@ this device, with your own account. For now that is **Claude**, through
 [Claude Code](https://claude.com/claude-code).
 
 The card shows where it stands and the next step: "Get Claude" when Claude
-Code isn't on this computer, "Sign in" when it isn't signed in (Claude Code
+Code isn't on this device, "Sign in" when it isn't signed in (Claude Code
 opens its own sign-in page in the browser), then "Connect". "Try it" asks
 Claude how many pages the workspace has, which shows the whole chain works.
 Connecting is per device, kept in the app's `settings.json`; "Disconnect"
@@ -332,7 +332,7 @@ found when the app is started from the Finder.
 **Adding a provider** (Codex for ChatGPT, a local open-weight model, an
 image model): implement `Provider` in a file of its own in
 `src-tauri/src/ai/` and add it to `PROVIDERS` in `src-tauri/src/ai.rs`.
-A provider says what it is (`about`), whether it can work on this computer
+A provider says what it is (`about`), whether it can work on this device
 right now (`status`: missing, signed out, ready or broken), and answers
 (`ask`); Settings lists whatever is there, and `src/ai.ts` decides what each
 state offers. While it answers it reports the text as it's written, each

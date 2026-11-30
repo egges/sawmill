@@ -404,7 +404,7 @@ function NoGroupColumn({ actions, onGroupBy }: { actions: DatabaseActions; onGro
   const [busy, setBusy] = useState(false);
   return (
     <div className="board-empty">
-      <Columns3 size={22} aria-hidden />
+      <Columns3 size={20} aria-hidden />
       <p>A board shows rows as cards, in a lane for each choice of a select column. This database has none yet.</p>
       <button
         className="button primary"

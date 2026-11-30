@@ -4,7 +4,7 @@
 // buttons always use the sans-serif face.
 //
 // The fonts ship with the app (see main.tsx), so they look the same on every
-// computer and need no connection. styles/base.css maps each choice to its fonts
+// device and need no connection. styles/base.css maps each choice to its fonts
 // with `:root[data-page-font=…]`.
 import { devicePref } from "./devicePref.ts";
 

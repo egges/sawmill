@@ -80,7 +80,7 @@ pub fn check_now<R: Runtime>(app: &AppHandle<R>) {
                     .message(format!("{name} {version} is installed. Restart to use it."))
                     .title("Update ready")
                     .buttons(MessageDialogButtons::OkCancelCustom(
-                        "Restart Now".into(),
+                        "Restart now".into(),
                         "Later".into(),
                     ))
                     .blocking_show();

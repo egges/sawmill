@@ -143,12 +143,12 @@ export function SyncStatusBar({
         <div className="sync-panel">
           <div className="sync-summary">
             <span className={"sync-badge " + tone} aria-hidden>
-              <SyncIcon status={status} workspace={workspace} tone={tone} size={17} />
+              <SyncIcon status={status} workspace={workspace} tone={tone} size={16} />
             </span>
             <div className="sync-summary-text">
               <span className="sync-summary-label">{label}</span>
               <span className="muted small">
-                {workspace.keptIn ? `Kept in ${workspace.keptIn}` : "Kept on this computer only"}
+                {workspace.keptIn ? `Kept in ${workspace.keptIn}` : "Kept on this device only"}
               </span>
             </div>
           </div>
@@ -199,7 +199,7 @@ export function SyncStatusBar({
               </p>
               {workspace.movedTo.folder ? (
                 <>
-                  <p className="small">If that folder is on this computer, show Sawmill where.</p>
+                  <p className="small">If that folder is on this device, show Sawmill where.</p>
                   <button className="button" onClick={() => void locate(workspace.name)}>
                     Locate…
                   </button>

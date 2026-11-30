@@ -11,8 +11,8 @@ import { type WorkspaceInfo, api } from "./api.ts";
 async function trusts(path: string): Promise<boolean> {
   if (!(await api.workspaceAsksTrust(path))) return true;
   return ask(
-    `Opening a workspace runs Git in its folder, with the Git settings the folder came with. Those settings can start programs on your computer.\n\nOpen it only if you trust where it came from:\n${path}`,
-    { title: "Trust this folder?", kind: "warning", okLabel: "Trust and Open" },
+    `Opening a workspace runs Git in its folder, with the Git settings the folder came with. Those settings can start programs on your device.\n\nOpen it only if you trust where it came from:\n${path}`,
+    { title: "Trust this folder?", kind: "warning", okLabel: "Trust and open" },
   );
 }
 

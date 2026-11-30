@@ -38,7 +38,7 @@ export function Search({
     <div className="overlay" onMouseDown={onClose}>
       <div className="dialog search" role="dialog" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
         <div className="search-field">
-        <SearchIcon size={17} className="search-field-icon" aria-hidden />
+        <SearchIcon size={16} className="search-field-icon" aria-hidden />
         <input
           autoFocus
           className="search-input"

@@ -36,7 +36,34 @@
   /* Conflicts are a warning: Amber 700 on Amber 100. */
   --conflict: #9a5600;
   --conflict-bg: #fff2d9;
+  /* Soft colours with their text, for database options (pills, board lanes)
+     and workspace avatars: Mist, Danger, Amber, Success, Info, Slate. */
+  --tone-1: #eeeee7;
+  --tone-1-text: #3b4865;
+  --tone-2: #fbe6e3;
+  --tone-2-text: #b42f25;
+  --tone-3: #fff2d9;
+  --tone-3-text: #9a5600;
+  --tone-4: #e0f2e7;
+  --tone-4-text: #1b6b43;
+  --tone-5: #e3edf8;
+  --tone-5-text: #255f9c;
+  --tone-6: #e3e6ee;
+  --tone-6-text: #14213d;
+  /*
+   * Shadows, by how far a thing is off the page: the lit part of a switch or
+   * segmented control, a card, a menu or panel, something lifted (dragged, or
+   * the chat window), a dialog. Ink on light, black on dark.
+   */
+  --shadow-control: 0 1px 2px rgb(20 33 61 / 0.16);
   --shadow-soft: 0 1px 2px rgb(20 33 61 / 0.06), 0 4px 14px rgb(20 33 61 / 0.06);
+  --shadow-menu: 0 1px 3px rgb(20 33 61 / 0.12), 0 6px 20px rgb(20 33 61 / 0.12);
+  --shadow-lifted: 0 2px 6px rgb(20 33 61 / 0.1), 0 12px 32px rgb(20 33 61 / 0.2);
+  --shadow-dialog: 0 4px 12px rgb(20 33 61 / 0.1), 0 20px 60px rgb(20 33 61 / 0.28);
+  /* What a dialog dims the window with. */
+  --scrim: rgb(12 20 38 / 0.3);
+  /* How a panel slides in and out: quick off the mark, then settling. */
+  --slide: 220ms cubic-bezier(0.2, 0, 0, 1);
 
   /*
    * The fonts ship with the app (main.tsx). The app itself is in Inter;
@@ -93,7 +120,24 @@
   --error-bg: #3a1e1f;
   --conflict: #fca311;
   --conflict-bg: #3a2b14;
+  --tone-1: #25324f;
+  --tone-1-text: #c3c8d4;
+  --tone-2: #3a1e1f;
+  --tone-2-text: #ff8a7a;
+  --tone-3: #3a2b14;
+  --tone-3-text: #fca311;
+  --tone-4: #16352b;
+  --tone-4-text: #5fd39a;
+  --tone-5: #17294a;
+  --tone-5-text: #7fb4f0;
+  --tone-6: #2e3b5a;
+  --tone-6-text: #f1f1ea;
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
+  --shadow-menu: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
+  --shadow-lifted: 0 2px 6px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-dialog: 0 4px 12px rgb(0 0 0 / 0.4), 0 20px 60px rgb(0 0 0 / 0.6);
+  --scrim: rgb(0 0 0 / 0.5);
 }
 
 /*
@@ -114,6 +158,8 @@
   --page-code-bg: var(--sidebar-bg);
   --page-menu-bg: var(--bg);
   --page-menu-hover: var(--hover);
+  --page-menu-shadow: var(--shadow-menu);
+  --page-scrim: var(--scrim);
   --page-conflict: var(--conflict);
   --page-conflict-bg: var(--conflict-bg);
 }
@@ -169,6 +215,30 @@ button,
 input {
   font: inherit;
   color: inherit;
+}
+
+/* Keyboard focus looks the same on every control. Without specificity, so
+   a control that shows focus in its own way only has to say so. */
+:where(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Headings in the window (brand/README.md, "Sizes in the app"). A title or
+   large heading sets its own size; a page's headings are the editor's. */
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+}
+
+h2 {
+  font-size: 15px;
+}
+
+h3 {
+  font-size: 13px;
 }
 
 .muted {
@@ -268,7 +338,7 @@ input {
   flex: none;
   border: 0;
   background: none;
-  border-radius: 5px;
+  border-radius: 6px;
   width: 26px;
   height: 26px;
   padding: 0;

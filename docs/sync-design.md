@@ -527,7 +527,7 @@ To the user, a workspace is kept in one of two kinds of place. Its pages
 and their whole history always live in the app's data folder
 ([The local copy](#the-local-copy)); the choice is where a second copy goes:
 
-1. **A folder.** The default is "On this computer", which means no remote
+1. **A folder.** The default is "On this device", which means no remote
    at all. "Change…" picks any folder, which gets a `<name>.docsync` folder
    remote. A folder in iCloud Drive, Dropbox or OneDrive puts the workspace
    on every device; a network drive or USB stick works the same way. The
@@ -544,7 +544,7 @@ the sidebar already. (The welcome screen, shown when none is open, also
 lists the ones that didn't open, to locate or try again.) Each screen shows the two places as blocks, "In a
 folder" and "In a Git repository", with the chosen one open.
 - **New** is one screen: the name, then the blocks. The folder block holds
-  "Kept in On this computer [Change…]" and Create; the Git block holds
+  "Kept in On this device [Change…]" and Create; the Git block holds
   GitHub and a URL field.
 - **Join** uses the same two blocks.
   - "In a folder" lists the `*.docsync` folders found in the cloud
@@ -553,9 +553,9 @@ folder" and "In a Git repository", with the chosen one open.
   - "In a Git repository" lists the workspaces on GitHub this device
     doesn't have yet, or takes a URL.
 
-The sync panel shows "Kept in On this computer", "Kept in Dropbox › Work"
+The sync panel shows "Kept in On this device", "Kept in Dropbox › Work"
 or "Kept in GitHub". Its "Change…" shows the same two blocks; going back
-to "On this computer" stops syncing and leaves the old copy where it is.
+to "On this device" stops syncing and leaves the old copy where it is.
 The local repo has the whole history, so a new place gets all of it on the
 next sync (`switching_where_it_syncs_takes_the_history_along`). The other
 devices follow on their own: see [Following a move](#following-a-move).
@@ -586,7 +586,7 @@ them by hand. The code is in `apps/desktop/src-tauri/src/session.rs`
   That last sync is how the note reaches devices that still sync there,
   and it works the same for folders and Git hosts. If the old place
   can't be reached, those devices switch by hand; nothing is lost. Going
-  back to "On this computer" leaves no note: it stops syncing on this
+  back to "On this device" leaves no note: it stops syncing on this
   device only.
 - **Following.** After every sync (and when offline, since the old place
   may be gone once everyone has moved), a device whose remote isn't the
@@ -609,7 +609,7 @@ them by hand. The code is in `apps/desktop/src-tauri/src/session.rs`
   other until one of them is switched by hand. That's rare, and nothing
   is lost, since the histories merge.
 - **Tested on real cloud folders:** `real_cloud_folders_follow_a_move` in
-  `session.rs` runs the whole scenario through this computer's Dropbox and
+  `session.rs` runs the whole scenario through this device's Dropbox and
   OneDrive (`cargo test --lib real_cloud -- --ignored --nocapture`). It
   found the old-place problem above. It waits before deleting its folders,
   since Dropbox puts back a folder deleted while it's still uploading.
@@ -661,7 +661,7 @@ Since the folder can be anywhere, these are handled, with tests in
   right now. Two devices that each start a workspace on the same empty
   remote still merge, as before. The check runs under the sync lock, and
   the app runs it without holding the session, since it fetches.
-- **A copied workspace folder.** A folder copied to another computer, or
+- **A copied workspace folder.** A folder copied to another device, or
   next to itself, or restored from a backup, takes `.docsync/app.json` and
   its device id along. Two copies writing one device ref would overwrite
   each other, so the id records which copy it was made for: a random id

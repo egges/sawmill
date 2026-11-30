@@ -16,7 +16,7 @@ export function aiCard({ status, connected }: AiProvider): AiCard {
   const leave: AiAction[] = connected ? ["disconnect"] : [];
   switch (status.state) {
     case "missing":
-      return { line: "Not on this computer yet.", tone: "muted", actions: ["get", "check", ...leave] };
+      return { line: "Not on this device yet.", tone: "muted", actions: ["get", "check", ...leave] };
     case "signedOut":
       return { line: "Installed, but not signed in.", tone: "muted", actions: ["signIn", ...leave] };
     case "broken":

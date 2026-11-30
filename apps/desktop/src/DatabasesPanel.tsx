@@ -204,7 +204,7 @@ function CopyText({ label, text }: { label: string; text: string }) {
         });
       }}
     >
-      {label} {copied ? <Check size={11} aria-hidden /> : <Copy size={11} aria-hidden />}
+      {label} {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
     </button>
   );
 }

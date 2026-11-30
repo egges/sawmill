@@ -2,8 +2,9 @@
  * Sawmill brand colours and fonts as CSS variables.
  *
  * This file is the reference copy of the palette in README.md. The app does
- * not import it: apps/desktop/src/app.css sets its own variables from these
- * values, and README.md ("Colours in the app") says which is which.
+ * not import it: apps/desktop/src/styles/base.css sets its own variables
+ * from these values, and README.md ("Colours in the app") says which is
+ * which.
  */
 
 :root {

@@ -8,7 +8,7 @@
 //! is there. A provider for something other than text gets a new [`Use`],
 //! and a method on the trait for it beside [`Provider::ask`].
 //!
-//! Finding a provider on this computer isn't enough for the app to use it:
+//! Finding a provider on this device isn't enough for the app to use it:
 //! the person connects it in Settings, which is kept per device in the
 //! app's `settings.json`. A provider's own sign-in stays its own; the app
 //! never sees or stores it.
@@ -51,15 +51,15 @@ pub struct About {
     /// One sentence for Settings: what it is and whose account it uses.
     pub description: &'static str,
     pub uses: &'static [Use],
-    /// Where to get it when it isn't on this computer.
+    /// Where to get it when it isn't on this device.
     pub get_url: &'static str,
 }
 
-/// Whether a provider can work on this computer right now.
+/// Whether a provider can work on this device right now.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum Status {
-    /// It isn't on this computer.
+    /// It isn't on this device.
     Missing,
     /// It's here, but not signed in.
     #[serde(rename_all = "camelCase")]
@@ -144,7 +144,7 @@ pub const INSTRUCTIONS: &str = "You are the AI assistant in Sawmill, an app wher
 pub trait Provider: Send + Sync {
     fn about(&self) -> About;
 
-    /// Look at this computer. Quick enough to do whenever Settings opens.
+    /// Look at this device. Quick enough to do whenever Settings opens.
     fn status(&self) -> Status;
 
     /// Sign in to the provider's own account, in the browser. Returns when
@@ -292,7 +292,7 @@ pub(crate) fn ask(
     }
 }
 
-/// Every provider, with whether it can work on this computer right now.
+/// Every provider, with whether it can work on this device right now.
 #[tauri::command]
 pub async fn ai_providers(app: AppHandle) -> CmdResult<Vec<ProviderState>> {
     blocking("ai_providers", move || {
