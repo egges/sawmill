@@ -12,8 +12,10 @@ use std::path::{Path, PathBuf};
 /// The name used when the user leaves it empty.
 pub const DEFAULT_NAME: &str = "My Notes";
 
-/// `name` as a folder name that works on every platform. The folder name is
-/// also the workspace's name in the sidebar, so keep it readable.
+/// `name` as a folder name that works on every platform. Keep it readable:
+/// people see it in Finder, agents work in it, and a workspace made before
+/// names were stored in `workspace.json` shows it in the sidebar. Renames
+/// leave it as it is, and links use the workspace's id, not its folder.
 pub fn folder_name(name: &str) -> String {
     let cleaned: String = name
         .chars()
