@@ -10,8 +10,12 @@ Follow these whenever you work in this repo.
 ## Code quality: the housekeeping skill
 
 - The rules for simple, well-designed code (shortest solution, KISS, YAGNI,
-  DRY, cohesion, coupling, structure, unused code and dependencies) are in
-  the `housekeeping` skill. Write code with them in mind from the start.
+  DRY, cohesion, coupling, structure, unused code and dependencies,
+  security) are in the `housekeeping` skill. Write code with them in mind
+  from the start.
+- Updating dependencies and checking for known vulnerabilities happen in
+  that skill's full pass ("Upkeep"), by hand: there are no automatic
+  update PRs.
 - **Before finishing any development work** (saying it's done, committing,
   opening a PR), run the housekeeping skill's short pass.
 
