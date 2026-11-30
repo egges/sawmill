@@ -10,5 +10,6 @@
 @import "./styles/page.css";
 @import "./styles/dev-panel.css";
 @import "./styles/databases.css";
+@import "./styles/peek.css";
 @import "./styles/dialogs.css";
 @import "./styles/settings.css";

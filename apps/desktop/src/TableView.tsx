@@ -3,15 +3,21 @@
 // choices, sort, move, delete). Sorting never changes the stored order: it
 // belongs to this window, or to the page's view when one passes `sort`.
 //
+// A row opens as a page: beside the table from "Open" after its name, or in
+// place of it with ⌘-click (Ctrl-click) anywhere in the row.
+//
 // It edits nothing itself: every change goes to `actions`, which saves it
 // and passes the database back in.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Plus, Trash2, X } from "lucide-react";
+import type { MouseEvent } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, PanelRight, Plus, Trash2, X } from "lucide-react";
 import type { Column, Database } from "./api.ts";
 import { ColumnMenu, MenuItem } from "./ColumnMenu.tsx";
 import { Cell, TYPE_ICONS } from "./DatabaseCell.tsx";
-import { type Sort, movedPosition, sortRows, typeLabel } from "./databases.ts";
+import { titleColumn } from "./boards.ts";
+import { type OpenMode, type Sort, movedPosition, sortRows, typeLabel } from "./databases.ts";
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
+import { keysLabel, modHeld } from "./shortcuts.ts";
 import type { DatabaseActions } from "./useDatabase.ts";
 
 type TableActions = DatabaseActions;
@@ -30,7 +36,7 @@ export function TableView({
   sort?: Sort | null;
   onSort?: (sort: Sort | null) => void;
   /** Open a row as a page; without it, rows can't be opened (the developer panel). */
-  onOpenRow?: (row: string) => void;
+  onOpenRow?: (row: string, mode: OpenMode) => void;
 }) {
   const [ownSort, setOwnSort] = useState<Sort | null>(null);
   const sort = onSort ? (viewSort ?? null) : ownSort;
@@ -67,6 +73,23 @@ export function TableView({
     if (id) setMenu(id);
   };
 
+  // The "Open" button sits after the row's name, as in Notion.
+  const openIn = (titleColumn(database.columns) ?? database.columns[0])?.id;
+
+  /**
+   * ⌘-click anywhere in a row opens its page instead of editing the cell:
+   * caught before the cell takes focus (mousedown), and before a checkbox
+   * ticks or a link opens (click).
+   */
+  const openOnModClick = (row: string) =>
+    onOpenRow &&
+    ((e: MouseEvent) => {
+      if (e.button !== 0 || !modHeld(e) || (e.target as Element).closest(".db-gutter")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === "click") onOpenRow(row, "page");
+    });
+
   /** Enter moves down a row in the same column, as in a spreadsheet. */
   const moveDown = (from: HTMLElement) => {
     const cell = from.closest("td");
@@ -78,7 +101,7 @@ export function TableView({
 
   return (
     <div className="db-table-wrap">
-      <table className={"db-table" + (onOpenRow ? " openable" : "")} ref={table}>
+      <table className="db-table" ref={table}>
         <thead>
           <tr>
             <th className="db-gutter" aria-label="Row" />
@@ -104,19 +127,14 @@ export function TableView({
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={row.id} data-row={row.id}>
+            <tr
+              key={row.id}
+              data-row={row.id}
+              onMouseDownCapture={openOnModClick(row.id)}
+              onClickCapture={openOnModClick(row.id)}
+            >
               <td className="db-gutter">
                 <span className="db-row-number">{index + 1}</span>
-                {onOpenRow && (
-                  <button
-                    className="icon-button db-row-open"
-                    title="Open as a page"
-                    aria-label={`Open row ${index + 1}`}
-                    onClick={() => onOpenRow(row.id)}
-                  >
-                    <Maximize2 size={13} />
-                  </button>
-                )}
                 <button
                   className="icon-button danger db-row-delete"
                   title="Delete this row"
@@ -135,6 +153,22 @@ export function TableView({
                     onError={actions.onError}
                     onEnter={moveDown}
                   />
+                  {onOpenRow && column.id === openIn && (
+                    <button
+                      className="db-row-open"
+                      title={`Open beside the table (${keysLabel("mod")}-click the row to open it in place)`}
+                      aria-label={`Open row ${index + 1}`}
+                      onClick={() => onOpenRow(row.id, "peek")}
+                    >
+                      {/* With ⌘ held, a click anywhere in the row opens the full page: the button says so. */}
+                      <span className="db-row-open-peek">
+                        <PanelRight size={13} aria-hidden /> Open
+                      </span>
+                      <span className="db-row-open-full">
+                        <Maximize2 size={13} aria-hidden /> Full page
+                      </span>
+                    </button>
+                  )}
                 </td>
               ))}
               <td className="db-filler" />

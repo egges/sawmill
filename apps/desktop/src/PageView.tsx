@@ -41,6 +41,8 @@ interface PageViewProps {
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
+  /** Open a database's row beside its database page (a side peek); without it, rows open in place. */
+  onPeekPage?: (id: string) => void;
   /** Who is reading: their own versions in a conflict block say "You". */
   reader: Reader;
   ref?: Ref<PageViewHandle>;
