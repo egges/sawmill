@@ -3,7 +3,8 @@
 //!
 //! ```text
 //! databases/<db>/schema.json
-//!   {"id", "name", "columns": {"<col>": {"name", "type", "position", "options"?}}}
+//!   {"id", "name", "columns": {"<col>": {"name", "type", "position", "options"?}},
+//!    "agent"?: "<agent-id>"}
 //! pages/<row>/meta.json
 //!   {"id", "name", "properties": {"<col>": value},
 //!    "row": {"database": "<db>", "position"?, "positions"?: {"<view>": n}}, ...}
@@ -27,6 +28,10 @@
 //! restored together: a database deleted on one device while one of its rows
 //! is edited or added on another comes back with all its rows
 //! ([`crate::merge`]).
+//!
+//! A database with an `agent` field is that agent's own table, such as the
+//! email agent's drafts ([`crate::agent`]): an ordinary database in every
+//! other way.
 //!
 //! Columns are an object keyed by column id, not a list, so two devices that
 //! add, rename or retype different columns change different fields and merge
@@ -163,6 +168,9 @@ pub struct Schema {
     pub name: String,
     /// In display order.
     pub columns: Vec<Column>,
+    /// The agent whose own table this is (`"agent"` in schema.json), if
+    /// any: its data, shown on its page rather than in the page tree.
+    pub agent: Option<String>,
 }
 
 impl Schema {
@@ -182,6 +190,7 @@ impl Schema {
             id: id.to_string(),
             name: value["name"].as_str().unwrap_or_default().to_string(),
             columns,
+            agent: value["agent"].as_str().map(String::from),
         }
     }
 

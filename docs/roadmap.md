@@ -97,10 +97,8 @@ decided on 2026-11-30
 
 Right after step 4 and in this order, so both can be used daily.
 
-- [ ] **Agent format.** `agents/<id>/` with `agent.json`, skills (each
-      with an id and a title), notes, a record per run, scripts, databases
-      and an optional `ui/`; device-only state in `.docsync/`. Agents are
-      entities in the sync engine, like pages and databases.
+- [x] **Agent format.** (#157, #160) `agents/<id>/` in the docsync crate, an
+      entity in sync; its tables are databases that name it.
 - [ ] **Agent panel.** The AI chat becomes the place to talk to any agent:
       a picker with the built-in Assistant (the chat as it is now) and the
       space's agents, a line above the message box that says what the

@@ -1,7 +1,8 @@
 # Agents: doing work in a space
 
-**Status: being designed.** Of what is here, only the AI chat that agents
-will run through is built. This records the format of an agent, how agents
+**Status: being designed.** Of what is here, the AI chat that agents will
+run through and the files an agent is made of ([The format](#the-format))
+are built. This records the format of an agent, how agents
 show in the window, what has been decided so far, and the questions still
 open, so the discussion can continue later. The direction it belongs to is
 in [product-design.md](product-design.md).
@@ -105,7 +106,11 @@ The first one to build is **email**: it forces connections, an action that
 needs approval, device-only data and a standard view early. The others mostly
 reuse that.
 
-## The format (draft)
+## The format
+
+Built on 2026-11-30 in the `docsync` crate (`crates/docsync/src/agent.rs`):
+reading and writing agents, skills, notes and run records. The window and
+the harness don't use it yet.
 
 ```text
 agents/<agent-id>/
@@ -113,17 +118,55 @@ agents/<agent-id>/
   skills/<skill-id>/SKILL.md     agent instructions, one job each
   notes.md                       feedback, read at the start of every run
   runs/<run-id>.json             what each run did, one file per run
-  ui/                            optional custom UI: HTML/JS in a sandboxed iframe
-  scripts/
-  assets/
-  databases/<db>/schema.json     the agent's own data, one file per row
-  databases/<db>/rows/<row>.json
+  scripts/  assets/  ui/         the agent's own; ui/ is an optional custom
+                                 UI, HTML/JS in a sandboxed iframe
+databases/<db-id>/schema.json    its own tables: "agent": "<agent-id>"
+.docsync/agents/<agent-id>/      this device's own, never synced
 ```
 
-Device-only state (caches, a run's raw output, temp files, downloaded mail)
-goes in `.docsync/`, which never syncs.
+- **An agent's id is random,** like a page's, so renaming it edits one
+  field, and two agents made on two devices never share a folder.
+- **An agent is an entity,** like a page or a database: deleted on one
+  device while something in it changed on another, it comes back whole.
+- **Its own tables are ordinary databases** (decided on 2026-11-30), rows
+  and all, whose `schema.json` names the agent. So they read, merge and
+  show like any other, and the MCP tools already work on them. The earlier
+  sketch kept them in the agent's folder with rows as JSON files there,
+  the row format from before rows were pages.
+- **Device-only state** (caches, a run's raw output, temp files, downloaded
+  mail) goes in `.docsync/agents/<agent-id>/`, which never syncs. Data that
+  can be fetched again, such as the inbox, is kept there, so no table needs
+  a sync setting.
+- **No new workspace format.** The folder is new, and an older version
+  syncs its files as it does any other; it just doesn't restore a deleted
+  agent whole.
 
-The manifest for the email agent, as a sketch:
+A run's record, written by the device it runs on; any device may set
+`handled` (and later cancel it), each its own field, so those writes merge:
+
+```json
+{
+  "device": "<device-id>",
+  "handled": false,
+  "id": "<run-id>",
+  "person": "<person-id>",
+  "skill": "triage",
+  "started": 1764489600,
+  "status": "needs-you",
+  "summary": "23 new: 14 archived, 6 drafts, 3 for you"
+}
+```
+
+`status` is `working`, `needs-you`, `done`, `failed`, `stopped` or
+`cancelled`; `ended` comes with the end; `asked` holds what a person asked
+when no skill was named; no `person` means a schedule started it. Times are
+seconds since 1970, as commits have. Fields this version doesn't know stay
+when a record is written again, so the steps, closing answer and changed
+pages can join when running agents need them.
+
+The manifest for the email agent, as a sketch. Of its fields, the app reads
+`name`, `description` and `harness` so far; the rest stay as written until
+the steps that use them:
 
 ```json
 {
@@ -134,12 +177,9 @@ The manifest for the email agent, as a sketch:
   "connections": {
     "mail": {"kind": "mcp", "scopes": ["read", "draft", "send"], "server": "gmail"}
   },
-  "databases": {
-    "drafts": {"sync": "space"},
-    "inbox": {"sync": "device"}
-  },
   "description": "Triages the inbox and drafts replies",
   "harness": "claude-code",
+  "id": "<agent-id>",
   "instructions": ["../../pages/<page-id>/page.md"],
   "keep_runs": "90d",
   "name": "Email",
@@ -152,8 +192,7 @@ The manifest for the email agent, as a sketch:
     }
   ],
   "views": [
-    {"database": "drafts", "filter": {"status": "draft"}, "type": "approval-queue"},
-    {"database": "inbox", "type": "table"}
+    {"database": "<drafts-db-id>", "filter": {"status": "draft"}, "type": "approval-queue"}
   ]
 }
 ```
@@ -169,7 +208,7 @@ What the parts are for:
 | notes | `notes.md`, the feedback people gave, in plain Markdown ([Notes](#notes)) |
 | runs | A record of each run, written by the device it ran on ([Runs and the Inbox](#runs-and-the-inbox)) |
 | `connections` | External services and the scopes the agent may use. MCP servers are the likely mechanism. Credentials live in the keychain, never here |
-| `databases` | The agent's data, each with a sync setting: `space` (synced) or `device` (this device only) |
+| tables | Its data: databases whose `schema.json` has `"agent"` set to its id, not listed in the manifest |
 | `actions` | Anything with side effects, with whether it needs approval |
 | `changes` | Whether the agent's changes to the space apply themselves (`apply`) or wait for a person (`review`), see [Drafts](#drafts) |
 | `reads` | Other spaces the agent may read, by id. Not used by this one |
@@ -190,7 +229,7 @@ This split decides whether sync stays invisible:
 | | What | Synced? | How it merges |
 |---|---|---|---|
 | **Definition** | manifest, skills, notes, UI, scripts, settings, template assets | Yes | Line merge for text; agent edits reviewable |
-| **Data** | what the agent produces and works on: drafts, recommendations, KPIs, and a record of each run | Yes, as database rows; a run's record is one small file | Field by field, one file per row or run |
+| **Data** | what the agent produces and works on: drafts, recommendations, KPIs, and a record of each run | Yes, as rows of its tables; a run's record is one small file | Field by field, one file per row or run |
 | **Runtime** | caches, a run's raw output, temp files, downloaded inputs | No, in `.docsync/` | Never merged |
 
 Without it, runs write logs and output into the agent's folder, which means
@@ -533,9 +572,10 @@ work as they are. What assumes notes:
   says why (one of the few times a visible warning is right).
 - **The file watcher syncs on every change.** An `npm install` would cause a
   storm of syncs. The watcher should use the same ignore rules as commits.
-- **Agents are entities.** `layout::dir_entity` only knows `pages/` and
-  `databases/`. With `agents/` added, an agent deleted on one device and
-  edited on another comes back whole, not as a single stray file.
+- **Agents are entities** (done on 2026-11-30): `layout::dir_entity` knows
+  `agents/` as well as `pages/` and `databases/`, so an agent deleted on
+  one device and edited on another comes back whole, not as a single stray
+  file.
 - **Drafts.** Creating a working copy on a hidden branch, applying it
   through the same `merge-tree` path a sync uses, and discarding it. The
   sync loop leaves draft branches alone, and the file watcher and the

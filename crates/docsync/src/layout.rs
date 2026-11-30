@@ -5,20 +5,30 @@
 //! pages/<page-id>/meta.json           name, parent, properties (+ their types), display, database, row
 //! pages/<page-id>/page.md             page body
 //! pages/<page-id>/assets/...          attachments
-//! databases/<db-id>/schema.json       name, columns
+//! databases/<db-id>/schema.json       name, columns, and the agent it belongs to
+//! agents/<agent-id>/agent.json        an agent's manifest (see [`crate::agent`])
+//! agents/<agent-id>/skills/<skill-id>/SKILL.md
+//! agents/<agent-id>/notes.md          feedback, read at the start of every run
+//! agents/<agent-id>/runs/<run-id>.json
+//! .docsync/                           this device's own state, never synced
 //! ```
 //!
 //! A database's rows are pages: a row's meta.json has a `row` field naming
 //! its database, and its properties are its cells (see [`crate::database`]).
 //!
 //! Paths are derived from stable random ids, never from titles, so renaming
-//! or moving a page only edits a JSON field. Each page and database is an
-//! *entity*: a directory that is created, deleted and restored as a whole.
+//! or moving a page only edits a JSON field. Each page, database and agent
+//! is an *entity*: a directory that is created, deleted and restored as a
+//! whole.
 
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
 pub const PAGES_DIR: &str = "pages";
 pub const DATABASES_DIR: &str = "databases";
+pub const AGENTS_DIR: &str = "agents";
+/// This device's own state in a workspace (search index, caches, an agent's
+/// downloads). Ignored by git, so it never syncs.
+pub const DEVICE_DIR: &str = ".docsync";
 pub const WORKSPACE_FILE: &str = "workspace.json";
 /// The field of [`WORKSPACE_FILE`] that holds the workspace's id.
 pub const WORKSPACE_ID: &str = "id";
@@ -66,13 +76,13 @@ pub fn file_kind(path: &str) -> FileKind {
     }
 }
 
-/// The page or database directory a path belongs to, if any.
+/// The page, database or agent directory a path belongs to, if any.
 pub fn dir_entity(path: &str) -> Option<&str> {
     let mut parts = path.splitn(3, '/');
     let top = parts.next()?;
     let id = parts.next()?;
     parts.next()?; // must be a file inside the entity directory
-    if (top == PAGES_DIR || top == DATABASES_DIR) && !id.is_empty() {
+    if [PAGES_DIR, DATABASES_DIR, AGENTS_DIR].contains(&top) && !id.is_empty() {
         Some(&path[..top.len() + 1 + id.len()])
     } else {
         None
@@ -186,6 +196,7 @@ mod tests {
         assert_eq!(dir_entity("pages/abc/meta.json"), Some("pages/abc"));
         assert_eq!(dir_entity("pages/abc/assets/x.png"), Some("pages/abc"));
         assert_eq!(dir_entity("databases/d1/schema.json"), Some("databases/d1"));
+        assert_eq!(dir_entity("agents/e1/skills/triage/SKILL.md"), Some("agents/e1"));
         assert_eq!(dir_entity("pages/abc"), None);
         assert_eq!(dir_entity("workspace.json"), None);
         assert_eq!(dir_entity("other/abc/x"), None);

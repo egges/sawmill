@@ -14,11 +14,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use docsync::layout::DEVICE_DIR;
 use serde_json::{Value, json};
 
 use crate::util::now_ms;
 
-const DEVICE_DIR: &str = ".docsync";
 const NOTE: &str = "show.json";
 
 /// How long the app gets to take a note. It hears of the file within a

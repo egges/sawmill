@@ -869,11 +869,11 @@ impl Workspace {
         self.root.join(PAGES_DIR).join(id)
     }
 
-    fn database_dir(&self, id: &str) -> PathBuf {
+    pub(crate) fn database_dir(&self, id: &str) -> PathBuf {
         self.root.join(DATABASES_DIR).join(id)
     }
 
-    fn read_json(&self, path: &Path) -> Result<Value> {
+    pub(crate) fn read_json(&self, path: &Path) -> Result<Value> {
         let bytes = fs::read(path).at(path)?;
         serde_json::from_slice(&bytes).map_err(|e| Error::InvalidData {
             path: path.display().to_string(),
@@ -881,11 +881,11 @@ impl Workspace {
         })
     }
 
-    fn write_json(&self, path: &Path, value: &Value) -> Result<()> {
+    pub(crate) fn write_json(&self, path: &Path, value: &Value) -> Result<()> {
         self.write_file(path, &json_merge::to_canonical_bytes(value))
     }
 
-    fn update_json(&self, path: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
+    pub(crate) fn update_json(&self, path: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
         let mut value = self.read_json(path)?;
         let map = value.as_object_mut().ok_or_else(|| Error::InvalidData {
             path: path.display().to_string(),
@@ -897,7 +897,7 @@ impl Workspace {
 
     /// Write via a temporary file and rename, so a crash never leaves a
     /// half-written file for the next commit to pick up.
-    fn write_file(&self, path: &Path, content: &[u8]) -> Result<()> {
+    pub(crate) fn write_file(&self, path: &Path, content: &[u8]) -> Result<()> {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).at(dir)?;
         }
@@ -993,7 +993,7 @@ fn object_field<'a>(map: &'a mut Map<String, Value>, key: &str) -> &'a mut Map<S
 /// no marker, `<id>.json` files. Conflict copies are skipped, and so are
 /// directories without their marker file: git does not track directories,
 /// so an emptied one can linger on disk after its files were synced away.
-fn list_ids(dir: &Path, marker: Option<&str>) -> Result<Vec<String>> {
+pub(crate) fn list_ids(dir: &Path, marker: Option<&str>) -> Result<Vec<String>> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
