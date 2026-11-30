@@ -2,3 +2,6 @@ target/
 
 # macOS Finder metadata
 .DS_Store
+
+# Git worktrees for parallel work
+.claude/worktrees/
