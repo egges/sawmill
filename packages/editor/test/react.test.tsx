@@ -369,7 +369,7 @@ describe("block handle", () => {
       if (pos < 0 && node.isText && node.text!.includes(text)) pos = p;
       return pos < 0;
     });
-    view.posAtCoords = () => ({ pos, inside: -1 });
+    view.posAtCoords = () => ({ pos, inside: -1, affinity: 0 });
     await act(async () => {
       window.dispatchEvent(new MouseEvent("mousemove", { clientX: 1, clientY: 1 }));
       await new Promise((r) => requestAnimationFrame(r));
@@ -492,7 +492,7 @@ describe("block handle", () => {
     editor.view.state.doc.descendants((n, p) => {
       if (n.isText && n.text === "C.") posC = p;
     });
-    editor.view.posAtCoords = () => ({ pos: posC, inside: -1 });
+    editor.view.posAtCoords = () => ({ pos: posC, inside: -1, affinity: 0 });
     await act(() => pointer("pointermove", grip, 0, 40));
     expect(editor.view.dom.querySelector(".page-block-dragging")?.textContent).toBe("A.");
     expect(container.querySelector(".page-block-drop")).not.toBeNull();
@@ -513,7 +513,7 @@ describe("block handle", () => {
     editor.view.state.doc.descendants((n, p) => {
       if (n.isText && n.text === text) pos = p;
     });
-    editor.view.posAtCoords = () => ({ pos, inside: -1 });
+    editor.view.posAtCoords = () => ({ pos, inside: -1, affinity: 0 });
   };
 
   test("dragging an image on its own line moves it like a block", async () => {
