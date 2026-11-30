@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { keepLastPage, readLastPage } from "./lastPage.ts";
+import { keepLastPage, readLastPage } from "./windowPlace.ts";
 
 describe("the last open page", () => {
   beforeEach(() => localStorage.clear());

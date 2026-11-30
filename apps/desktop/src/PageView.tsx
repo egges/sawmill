@@ -3,7 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { type Conflict, type Page, type PageDisplay, type PageProperties as Properties, aiApi, api, errorText } from "./api.ts";
+import { type Conflict, type Page, type PageDisplay, type PageProperties as Properties, aiApi, errorText } from "./api.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
@@ -12,15 +12,7 @@ import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl } from "./pageAssets.ts";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
-
-/**
- * The connected AI, for the editor's writing commands on selected text.
- * Without one a command says where to connect it.
- */
-const writer: Writer = {
-  rewrite: aiApi.write,
-  stop: () => void aiApi.stop(),
-};
+import { useSpace } from "./space.ts";
 
 export interface PageViewHandle {
   /** Write unsaved edits (title and body). */
@@ -58,6 +50,7 @@ interface PageViewProps {
 export function PageView(props: PageViewProps) {
   const [page, setPage] = useState<Page | null>(null);
   const { id, onError, onRenamed, onLoaded } = props;
+  const api = useSpace();
   useEffect(() => {
     let cancelled = false;
     api
@@ -74,7 +67,7 @@ export function PageView(props: PageViewProps) {
       cancelled = true;
     };
     // Not on onRenamed: it only rereads the page list, so a new one needn't reload the page.
-  }, [id, onError]);
+  }, [api, id, onError]);
   // The same object until the page is read again: the views redo their
   // setup when it changes.
   const database = useMemo(() => page?.database && { ...page, database: page.database }, [page]);
@@ -105,6 +98,10 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   const titleSaved = useRef(initial.title);
   const titleInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<PageEditor | null>(null);
+  const api = useSpace();
+  // The connected AI, for the editor's writing commands on selected text.
+  // Without one a command says where to connect it.
+  const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
 
   const [saver] = useState(
     () =>
@@ -360,7 +357,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         onOpenLink={onOpenLink}
         openToggles={readOpenToggles(id)}
         onTogglesChange={(open) => keepOpenToggles(id, open)}
-        imageSrc={(src) => imageUrl(id, src)}
+        imageSrc={(src) => imageUrl(api.workspace, id, src)}
         addImage={addImage}
         downloadImage={(src) => void downloadImage(src)}
         writer={writer}

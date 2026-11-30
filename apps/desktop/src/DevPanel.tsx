@@ -110,9 +110,9 @@ export function report(info: DevInfo | null, entries: LogEntry[]): string {
   const header = [
     `Sawmill ${info?.version ?? "?"}${info?.debugBuild ? " (debug build)" : ""} on ${info?.os ?? "?"}`,
     `Git: ${info?.git ?? "not found"}`,
-    info?.workspace
-      ? `Workspace: ${info.workspace.path} · device "${info.workspace.device}" · remote ${info.workspace.remote ?? "none"}`
-      : "Workspace: none open",
+    ...(info?.workspaces.length
+      ? info.workspaces.map((w) => `Workspace: ${w.path} · device "${w.device}" · remote ${w.remote ?? "none"}`)
+      : ["Workspace: none open"]),
     `Copied: ${new Date().toISOString()} · ${entries.length} entries`,
     "",
   ];

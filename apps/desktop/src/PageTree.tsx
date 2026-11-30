@@ -64,9 +64,12 @@ export function PageTree({
   /** The drop at (x, y) for page `id`, and where its line goes. */
   const dropAt = (id: string, x: number, y: number): Pick<Drag, "drop" | "line"> => {
     const list = tree.current;
-    const nav = list?.parentElement;
+    const nav = list?.closest<HTMLElement>(".tree");
     const box = nav?.getBoundingClientRect();
-    if (!list || !nav || !box || x < box.left || x > box.right || y > box.bottom) return { drop: null, line: null };
+    // Only within this tree's space: the others' trees are below and above it.
+    const space = list?.closest(".space")?.getBoundingClientRect() ?? box;
+    if (!list || !nav || !box || !space || x < box.left || x > box.right || y > Math.min(box.bottom, space.bottom))
+      return { drop: null, line: null };
     const origin = box.top - nav.scrollTop;
     const rows = [...list.querySelectorAll<HTMLElement>("[data-page]")];
     const between = (parent: string | null, before: string | null, edge: number, depth: number) => {
@@ -120,7 +123,7 @@ export function PageTree({
     if (!active) return;
     let frame = requestAnimationFrame(function step() {
       const d = dragging.current;
-      const nav = tree.current?.parentElement;
+      const nav = tree.current?.closest<HTMLElement>(".tree");
       if (d && nav) {
         const rect = nav.getBoundingClientRect();
         const by = d.y < rect.top + SCROLL_EDGE ? -6 : d.y > rect.bottom - SCROLL_EDGE ? 6 : 0;

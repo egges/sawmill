@@ -126,7 +126,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::restore_workspace,
+            commands::open_workspaces,
             commands::open_workspace,
             commands::clone_workspace,
             commands::create_workspace,
@@ -139,6 +139,7 @@ pub fn run() {
             commands::close_workspace,
             commands::list_workspaces,
             commands::forget_workspace,
+            commands::reorder_workspaces,
             commands::locate_workspace,
             commands::move_workspace,
             commands::cloud_folders,

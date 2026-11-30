@@ -2,16 +2,17 @@
 //! git runs on a blocking thread, so the window never waits on the main
 //! thread for a sync to finish.
 
-use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use docsync::SyncEngine;
+use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::devlog;
 use crate::person;
-use crate::session::{self, Session, WorkspaceInfo};
+use crate::session::{self, Session};
 use crate::worker::{Events, SyncState, SyncStatus};
 use crate::workspaces::AppSettings;
 
@@ -29,17 +30,21 @@ pub use workspace::*;
 
 pub(crate) type CmdResult<T> = Result<T, String>;
 
+/// Every space on this device is open at once, each with its own sync.
 #[derive(Default)]
 pub struct AppState {
-    session: Mutex<Option<Session>>,
-    /// A check for a move by another device is running; see [`follow_move`].
-    following: AtomicBool,
+    sessions: Mutex<Vec<Session>>,
+    /// The spaces a check for a move by another device is running for; see
+    /// [`follow_move`].
+    following: Mutex<HashSet<PathBuf>>,
 }
+
+const NOT_OPEN: &str = "That workspace isn't open";
 
 impl AppState {
     /// Signed in or out: new commits are by the new account.
     pub fn account_changed(&self) {
-        if let Some(session) = self.session.lock().unwrap().as_ref() {
+        for session in self.sessions.lock().unwrap().iter() {
             session.refresh_person();
             // Signing in may be what the workspace was waiting for.
             session.worker.sync_now();
@@ -47,28 +52,60 @@ impl AppState {
     }
 
     pub fn window_focused(&self) {
-        if let Some(session) = self.session.lock().unwrap().as_ref() {
+        for session in self.sessions.lock().unwrap().iter() {
             session.worker.focused();
         }
     }
 
-    /// The engine and a way to tell the worker about edits, without holding
-    /// the lock while git runs.
-    pub(crate) fn engine(&self) -> CmdResult<(Arc<SyncEngine>, impl Fn() + Send + 'static)> {
-        let guard = self.session.lock().unwrap();
-        let session = guard.as_ref().ok_or("No workspace is open")?;
-        let engine = session.engine.clone();
-        let notify = session.worker.edit_notifier();
-        Ok((engine, notify))
+    /// Run `f` on the open space whose folder is `workspace`.
+    pub(crate) fn with<T>(&self, workspace: &Path, f: impl FnOnce(&mut Session) -> T) -> CmdResult<T> {
+        let mut sessions = self.sessions.lock().unwrap();
+        let session = sessions
+            .iter_mut()
+            .find(|s| s.engine.root() == workspace)
+            .ok_or(NOT_OPEN)?;
+        Ok(f(session))
+    }
+
+    /// Take the space out of the app, to close, move or delete it.
+    fn take(&self, workspace: &Path) -> CmdResult<Session> {
+        let mut sessions = self.sessions.lock().unwrap();
+        let at = sessions
+            .iter()
+            .position(|s| s.engine.root() == workspace)
+            .ok_or(NOT_OPEN)?;
+        Ok(sessions.remove(at))
+    }
+
+    /// The space's engine and a way to tell its worker about edits, without
+    /// holding the lock while git runs.
+    pub(crate) fn engine(
+        &self,
+        workspace: &Path,
+    ) -> CmdResult<(Arc<SyncEngine>, impl Fn() + Send + 'static)> {
+        self.with(workspace, |s| (s.engine.clone(), s.worker.edit_notifier()))
     }
 }
 
-/// Sends worker events to the window.
-struct WindowEvents(AppHandle);
+/// Sends a space's worker events to the window, saying which space.
+struct WindowEvents {
+    app: AppHandle,
+    workspace: PathBuf,
+}
+
+impl WindowEvents {
+    fn new(app: &AppHandle, workspace: &Path) -> Self {
+        Self {
+            app: app.clone(),
+            workspace: workspace.to_path_buf(),
+        }
+    }
+}
 
 impl Events for WindowEvents {
     fn status(&self, status: &SyncStatus) {
-        let _ = self.0.emit("sync-status", status);
+        let event = json!({ "workspace": self.workspace, "status": status });
+        let _ = self.app.emit("sync-status", event);
         // A sync may have brought a note that the workspace moved; offline
         // or refused too, since the old place may be gone once everyone has
         // moved.
@@ -76,16 +113,16 @@ impl Events for WindowEvents {
             status.state,
             SyncState::Synced | SyncState::Offline | SyncState::NoAccess
         ) {
-            tauri::async_runtime::spawn(follow_move(self.0.clone()));
+            tauri::async_runtime::spawn(follow_move(self.app.clone(), self.workspace.clone()));
         }
     }
     fn workspace_changed(&self) {
-        let _ = self.0.emit("workspace-changed", ());
+        let _ = self.app.emit("workspace-changed", &self.workspace);
     }
     fn page_shower(&self) -> Box<dyn Fn(&str) + Send> {
-        let app = self.0.clone();
+        let (app, workspace) = (self.app.clone(), self.workspace.clone());
         Box::new(move |page| {
-            let _ = app.emit("show-page", page);
+            let _ = app.emit("show-page", json!({ "workspace": workspace, "page": page }));
         })
     }
 }
@@ -159,31 +196,23 @@ pub fn load_identity(app: &AppHandle) {
 /// Choose the name new edits are by, on every workspace on this device. An
 /// empty one goes back to the name from GitHub or Git.
 #[tauri::command]
-pub async fn set_person_name(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    name: String,
-) -> CmdResult<WorkspaceInfo> {
+pub async fn set_person_name(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<()> {
     let kept = person::set_name(&name, crate::github::user().as_ref());
     update_settings(&app, |s| s.person_name = kept);
-    let guard = state.session.lock().unwrap();
-    let session = guard.as_ref().ok_or("No workspace is open")?;
-    session.refresh_person();
-    Ok(session.info())
+    for session in state.sessions.lock().unwrap().iter() {
+        session.refresh_person();
+    }
+    Ok(())
 }
 
 /// Rename this device, for every workspace on it: the name shown with the
 /// person's in conflict blocks. An empty name goes back to the computer's.
 #[tauri::command]
-pub async fn set_device_name(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    name: String,
-) -> CmdResult<WorkspaceInfo> {
+pub async fn set_device_name(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<()> {
     let kept = session::set_device_name(Some(&name));
     update_settings(&app, |s| s.device_name = kept);
-    let mut guard = state.session.lock().unwrap();
-    let session = guard.as_mut().ok_or("No workspace is open")?;
-    session.device_renamed();
-    Ok(session.info())
+    for session in state.sessions.lock().unwrap().iter_mut() {
+        session.device_renamed();
+    }
+    Ok(())
 }

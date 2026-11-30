@@ -119,6 +119,14 @@ Follow these whenever you work in this repo.
   name. Writing through `Workspace` alone leaves the files for the app to
   commit as the person's.
 
+- Every space on the device is open at once (`AppState::sessions`). A
+  command about one takes `workspace: PathBuf` (its folder, as
+  `WorkspaceInfo.path` has it) and finds it with `state.engine(&workspace)`
+  or `state.with(...)`; events about one carry it too. In the window, use
+  `useSpace()` (space.ts) rather than `spaceApi(path)` where a component
+  shows the open page's space: `SpaceContext` says which. A command with
+  a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
+  URLs as `?workspace=`.
 - Page views (`PageView`, `DatabasePageView`) have effects on their props
   (`initial`, `onDisplay`, `reread`) that set state in `App`. Pass them
   stable values (`useMemo`, `useCallback`), never `{ ...page }` or an
@@ -135,7 +143,7 @@ Follow these whenever you work in this repo.
 - By hand: pipe JSON-RPC lines into `src-tauri/target/debug/sawmill mcp
   <folder>` (`initialize`, then `tools/call`); `2>/dev/null` hides the
   developer log. Use a scratch workspace: without a folder it serves the
-  one Sawmill Dev had open last.
+  first one in Sawmill Dev's list.
 - With the real client: `claude -p "<what to do>" --mcp-config <file>
   --strict-mcp-config --allowedTools mcp__sawmill </dev/null`, the file being
   `{"mcpServers":{"sawmill":{"command":"<binary>","args":["mcp","<folder>"]}}}`.

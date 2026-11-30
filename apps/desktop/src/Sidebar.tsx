@@ -1,43 +1,47 @@
-import {
-  CircleArrowUp,
-  Plus,
-  Search,
-  Settings,
-  Sheet,
-  Sparkles,
-  SquareTerminal,
-} from "lucide-react";
-import type { PageSummary, SyncStatus, WorkspaceInfo } from "./api.ts";
-import { ImportMenu } from "./ImportMenu.tsx";
+import { CircleArrowUp, Plus, Search, Settings, Sparkles, SquareTerminal } from "lucide-react";
+import type { PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
 import type { PageMove } from "./pageMoves.ts";
 import { PageTree } from "./PageTree.tsx";
 import { Resizer } from "./Resizer.tsx";
-import type { SettingsSection } from "./Settings.tsx";
 import { SHORTCUTS, keysLabel, tip } from "./shortcuts.ts";
 import { SIDEBAR_WIDTH } from "./sidebarLayout.ts";
-import { SyncStatusBar } from "./SyncStatusBar.tsx";
+import { WorkspaceAvatar } from "./Graphics.tsx";
+import { SpaceHeader } from "./SpaceHeader.tsx";
+import { useSpaceDrag } from "./spaceOrder.ts";
+import { type SpaceSync, SyncStatusBar, syncTrouble } from "./SyncStatusBar.tsx";
 import { SidebarTitleBar } from "./TitleBar.tsx";
-import { WorkspaceSwitcher } from "./WorkspaceSwitcher.tsx";
 
 interface SidebarProps {
-  workspace: WorkspaceInfo;
-  pages: PageSummary[];
-  selected: string | null;
-  status: SyncStatus | null;
-  onSelect: (id: string) => void;
-  onCreate: (parent: string | null) => void;
-  /** Move a page dragged in the tree. */
-  onMove: (id: string, move: PageMove) => void;
+  /** Every space on this device, in order; open ones have `info`. */
+  spaces: WorkspaceEntry[];
+  /** Each open space's pages, by its folder. */
+  pages: Record<string, PageSummary[]>;
+  /** Each open space's sync status, by its folder. */
+  statuses: Record<string, SyncStatus | null>;
+  /** The open page's space. */
+  current: string;
+  /** The open page. */
+  selected: { space: string; page: string } | null;
+  /** The spaces whose page tree is hidden. */
+  collapsed: Set<string>;
+  onToggleSpace: (space: string) => void;
+  /** Spaces dragged into a new order, by folder. */
+  onReorder: (order: string[]) => void;
+  onSelect: (space: string, id: string) => void;
+  onCreate: (space: string, parent: string | null) => void;
+  /** Move a page dragged in a space's tree. */
+  onMove: (space: string, id: string, move: PageMove) => void;
   /** A new page that shows a database. */
-  onCreateDatabase: () => void;
+  onCreateDatabase: (space: string) => void;
   /** Import Markdown files and folders as pages. */
-  onImport: (sources: string[]) => void;
-  onWorkspaceChange: (w: WorkspaceInfo | null) => void;
-  /** Saves the open page, then opens the workspace `open` returns. */
-  onSwitch: (open: () => Promise<WorkspaceInfo | null>) => Promise<void>;
+  onImport: (space: string, sources: string[]) => void;
+  onWorkspaceChange: (w: WorkspaceInfo) => void;
+  /** Saves the open page, makes the change, then lists the workspaces again. */
+  onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
   onAddWorkspace: () => void;
   onError: (message: string) => void;
-  onOpenSettings: (section?: SettingsSection) => void;
+  /** Settings, on a space's section when one is given. */
+  onOpenSettings: (space?: string) => void;
   onSearch: () => void;
   width: number;
   hidden: boolean;
@@ -52,8 +56,15 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
+/** Search, then every space one below the other, each with its page tree, and the sync line at the bottom. */
 export function Sidebar(props: SidebarProps) {
-  const { workspace, pages, selected, status } = props;
+  const { spaces, pages, statuses, selected } = props;
+  const order = useSpaceDrag(
+    spaces.map((s) => s.path),
+    props.onReorder,
+  );
+  const dragged = spaces.find((s) => s.path === order.drag?.space);
+  const open: SpaceSync[] = spaces.flatMap((s) => (s.info ? [{ workspace: s.info, status: statuses[s.info.path] ?? null }] : []));
   return (
     // Hidden, it stays in the page (so it can slide closed and open) but
     // can't be clicked or tabbed into.
@@ -66,44 +77,74 @@ export function Sidebar(props: SidebarProps) {
             <span>Search</span>
             <kbd>{keysLabel(SHORTCUTS.search.keys)}</kbd>
           </button>
-          <div className="sidebar-header">
-            <WorkspaceSwitcher
-              workspace={workspace}
-              onRenamed={props.onWorkspaceChange}
-              onSwitch={props.onSwitch}
-              onAdd={props.onAddWorkspace}
-              onError={props.onError}
-            />
-            <button className="icon-button" title={tip("New page", "newPage")} aria-label="New page" onClick={() => props.onCreate(null)}>
-              <Plus size={16} />
-            </button>
-          </div>
-          <nav className="tree" aria-label="Pages">
-            <PageTree
-              pages={pages}
-              selected={selected}
-              onSelect={props.onSelect}
-              onCreate={props.onCreate}
-              onMove={props.onMove}
-            />
-            <button className="tree-new" onClick={() => props.onCreate(null)}>
+          <nav className="tree" aria-label="Workspaces" {...order.handlers}>
+            {spaces.map((entry) => {
+              const info = entry.info;
+              const path = entry.path;
+              const status = statuses[path] ?? null;
+              const expanded = !!info && !props.collapsed.has(path);
+              return (
+                <section
+                  key={path}
+                  className={"space" + (order.drag?.space === path ? " dragging" : "")}
+                  data-space={path}
+                  aria-label={entry.name}
+                >
+                  <SpaceHeader
+                    entry={entry}
+                    expanded={expanded}
+                    trouble={info && syncTrouble(info, status) ? "This workspace's changes aren't reaching your other devices" : null}
+                    onToggle={() => !order.wasDrag() && props.onToggleSpace(path)}
+                    onCreate={() => props.onCreate(path, null)}
+                    onCreateDatabase={() => props.onCreateDatabase(path)}
+                    onImport={(sources) => props.onImport(path, sources)}
+                    onRenamed={props.onWorkspaceChange}
+                    onOpenSettings={() => props.onOpenSettings(path)}
+                    onSpacesChange={props.onSpacesChange}
+                    onError={props.onError}
+                  />
+                  {expanded && (
+                    <>
+                      <PageTree
+                        pages={pages[path] ?? []}
+                        selected={selected?.space === path ? selected.page : null}
+                        onSelect={(id) => props.onSelect(path, id)}
+                        onCreate={(parent) => props.onCreate(path, parent)}
+                        onMove={(id, move) => props.onMove(path, id, move)}
+                      />
+                      {!pages[path]?.some((p) => p.kind !== "row") && (
+                        <button className="tree-new" onClick={() => props.onCreate(path, null)}>
+                          <Plus size={14} aria-hidden />
+                          <span>New page</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </section>
+              );
+            })}
+            {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 3), left: 6 }} aria-hidden />}
+            {order.drag && (
+              <div className="tree-ghost space-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
+                <WorkspaceAvatar name={dragged?.name ?? ""} size={16} />
+                <span>{dragged?.name}</span>
+              </div>
+            )}
+            <button className="tree-new space-add" onClick={props.onAddWorkspace}>
               <Plus size={14} aria-hidden />
-              <span>New page</span>
+              <span>Add workspace…</span>
             </button>
-            <button className="tree-new" onClick={props.onCreateDatabase}>
-              <Sheet size={14} aria-hidden />
-              <span>New database</span>
-            </button>
-            <ImportMenu onImport={props.onImport} />
           </nav>
           <div className="sidebar-footer">
-            <SyncStatusBar
-              workspace={workspace}
-              status={status}
-              onWorkspaceChange={props.onWorkspaceChange}
-              onSwitch={props.onSwitch}
-              onOpenSettings={() => props.onOpenSettings("workspace")}
-            />
+            {open.length > 0 && (
+              <SyncStatusBar
+                spaces={open}
+                current={props.current}
+                onWorkspaceChange={props.onWorkspaceChange}
+                onSpacesChange={props.onSpacesChange}
+                onOpenSettings={(space) => props.onOpenSettings(space)}
+              />
+            )}
             {props.updateVersion && (
               <button
                 className="icon-button notice"

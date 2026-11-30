@@ -8,17 +8,18 @@ import {
   type PageDisplayKey,
   type PageSummary,
   type SyncStatus,
+  type WorkspaceEntry,
   type WorkspaceInfo,
   api,
   errorText,
   events,
+  spaceApi,
   updates,
 } from "./api.ts";
 import { ChatButton, ChatPanel } from "./ChatPanel.tsx";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { importNotice } from "./importing.ts";
-import { keepLastPage, readLastPage } from "./lastPage.ts";
 import { log } from "./devlog.ts";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
 import { linkTarget } from "./links.ts";
@@ -33,65 +34,96 @@ import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { CHAT_WIDTH, useChatWidth, useSidebarLayout } from "./sidebarLayout.ts";
 import { notesSeen, unseenRelease } from "./releaseNotes.ts";
+import { SpaceContext } from "./space.ts";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
+import {
+  keepCollapsed,
+  keepLastPage,
+  keepLastSpace,
+  readCollapsed,
+  readLastPage,
+  readLastSpace,
+} from "./windowPlace.ts";
 
 /** The least room the page keeps when the chat beside it is widened. */
 const PAGE_ROOM = 420;
 
+/** The page open in the middle, and the space it's in. */
+interface Selected {
+  space: string;
+  page: string;
+}
+
 export function App() {
-  const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
-  const [starting, setStarting] = useState(true);
-  // "Add workspace…": the welcome screen over the open workspace.
-  const [adding, setAdding] = useState(false);
+  // Every space on this device, opened at start; null until then.
+  const [spaces, setSpaces] = useState<WorkspaceEntry[] | null>(null);
+  // A space just added on the welcome screen, to show (a new object each time).
+  const [added, setAdded] = useState<{ path: string } | null>(null);
 
   useEffect(() => {
-    api
-      .restoreWorkspace()
-      .then(setWorkspace)
-      .finally(() => setStarting(false));
+    api.openWorkspaces().then(setSpaces, (e) => {
+      log("error", "ui", `Couldn't open the workspaces: ${errorText(e)}`);
+      setSpaces([]);
+    });
   }, []);
 
-  if (starting) return <div className="splash" />;
-  if (!workspace) return <Welcome onOpened={setWorkspace} />;
+  const refresh = useCallback(async () => {
+    const list = await api.listWorkspaces();
+    setSpaces(list);
+    return list;
+  }, []);
+
+  const opened = useCallback(
+    (w: WorkspaceInfo) => {
+      setAdded({ path: w.path });
+      void refresh();
+    },
+    [refresh],
+  );
+
+  if (!spaces) return <div className="splash" />;
+  if (!spaces.some((s) => s.info)) return <Welcome onOpened={opened} />;
   return (
-    <>
-      <WorkspaceView
-        key={workspace.path}
-        workspace={workspace}
-        covered={adding}
-        onChange={setWorkspace}
-        onAddWorkspace={() => setAdding(true)}
-      />
-      {adding && (
-        <Welcome
-          onOpened={(w) => {
-            setAdding(false);
-            setWorkspace(w);
-          }}
-          onCancel={() => setAdding(false)}
-        />
-      )}
-    </>
+    <WorkspaceView
+      spaces={spaces}
+      setSpaces={setSpaces}
+      refresh={refresh}
+      added={added}
+      onAdded={opened}
+    />
   );
 }
 
 function WorkspaceView({
-  workspace,
-  covered,
-  onChange,
-  onAddWorkspace,
+  spaces,
+  setSpaces,
+  refresh,
+  added,
+  onAdded,
 }: {
-  workspace: WorkspaceInfo;
-  /** Another screen is shown over it: no shortcuts. */
-  covered: boolean;
-  onChange: (w: WorkspaceInfo | null) => void;
-  onAddWorkspace: () => void;
+  /** Every space on this device, in the sidebar's order; at least one is open. */
+  spaces: WorkspaceEntry[];
+  setSpaces: (update: (now: WorkspaceEntry[] | null) => WorkspaceEntry[] | null) => void;
+  /** List the spaces again. */
+  refresh: () => Promise<WorkspaceEntry[]>;
+  /** A space just added, to show. */
+  added: { path: string } | null;
+  /** A space was added (on the welcome screen over this one). */
+  onAdded: (w: WorkspaceInfo) => void;
 }) {
-  const [pages, setPages] = useState<PageSummary[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  // The page list has arrived, and with it the page that was open last.
+  const open = spaces.flatMap((s) => (s.info ? [s.info] : []));
+  const [pages, setPages] = useState<Record<string, PageSummary[]>>({});
+  const [statuses, setStatuses] = useState<Record<string, SyncStatus | null>>({});
+  const [selected, setSelected] = useState<Selected | null>(null);
+  // The open page's space, or with none open the space last worked in.
+  const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
+  const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  // "Add workspace…": the welcome screen over the window.
+  const [adding, setAdding] = useState(false);
+  // The current space's page list has arrived, and with it the page that was open last.
   const [listed, setListed] = useState(false);
   // The open page's title while it's typed, for the title bar.
   const [draftTitle, setDraftTitle] = useState<{ id: string; title: string } | null>(null);
@@ -100,14 +132,17 @@ function WorkspaceView({
   // Text to select once the open page loads, when it was opened from a search.
   const [reveal, setReveal] = useState<string | null>(null);
   const sidebar = useSidebarLayout();
-  const [status, setStatus] = useState<SyncStatus | null>(null);
   const [error, setErrorState] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
-  const openSettings = (section?: SettingsSection) => {
+  // The space Settings shows: the current one unless it was opened from another's menu.
+  const [settingsSpace, setSettingsSpace] = useState<string | null>(null);
+  const openSettings = (section?: SettingsSection, space?: string) => {
     setSettingsSection(section);
+    setSettingsSpace(space ?? null);
     setDialog("settings");
   };
+  const settingsWorkspace = open.find((w) => w.path === settingsSpace) ?? current;
   // The AI chat: floating over the page or beside it. Once shown it stays in
   // the window, hidden when closed, so an answer in the making isn't lost.
   const chatShown = chatOpen.use() === "on";
@@ -134,60 +169,77 @@ function WorkspaceView({
   const dev = useDevPanel();
   // Who is reading: in a conflict block, their own versions say "You".
   const reader = {
-    person: workspace.person,
-    personId: workspace.personId,
-    device: workspace.device,
-    deviceId: workspace.deviceId,
+    person: current.person,
+    personId: current.personId,
+    device: current.device,
+    deviceId: current.deviceId,
   };
-  // Signing in or out can change who that is.
-  useEffect(() => {
-    const unlisten = events.onAccountChanged(() => void api.workspaceInfo().then((w) => w && onChange(w)));
-    return () => void unlisten.then((f) => f());
-  }, [onChange]);
   // Bumped when files change on disk, so the open page rereads its file.
   const [diskVersion, setDiskVersion] = useState(0);
   const page = useRef<PageViewHandle>(null);
-  const nameRef = useRef(workspace.name);
-  nameRef.current = workspace.name;
-  const pathRef = useRef(workspace.path);
-  pathRef.current = workspace.path;
+  const currentRef = useRef(current.path);
+  currentRef.current = current.path;
 
-  const reload = useCallback(async () => {
-    try {
-      const list = await api.listPages();
-      setPages(list);
-      return list;
-    } catch (e) {
-      setError(errorText(e));
-      return [];
+  /** A space's info changed: a rename, a move, who is signed in. */
+  const updateInfo = useCallback(
+    (w: WorkspaceInfo) =>
+      setSpaces((now) => now?.map((s) => (s.info?.path === w.path ? { ...s, name: w.name, info: w } : s)) ?? now),
+    [setSpaces],
+  );
+
+  const reload = useCallback(
+    async (space: string) => {
+      try {
+        const list = await spaceApi(space).listPages();
+        setPages((now) => ({ ...now, [space]: list }));
+        return list;
+      } catch (e) {
+        setError(errorText(e));
+        return [];
+      }
+    },
+    [setError],
+  );
+
+  // Every open space's pages and sync status, as spaces open.
+  const openPaths = open.map((w) => w.path).join("\n");
+  useEffect(() => {
+    for (const space of openPaths.split("\n")) {
+      void reload(space);
+      void spaceApi(space)
+        .syncStatus()
+        .then((s) => s && setStatuses((now) => (now[space] ? now : { ...now, [space]: s })), () => {});
     }
-  }, [setError]);
+  }, [openPaths, reload]);
+
+  // Start on the page that was open last, if it's still there.
+  const currentPages = pages[current.path];
+  useEffect(() => {
+    if (listed || !currentPages) return;
+    const last = readLastPage(current.path);
+    if (last && currentPages.some((p) => p.id === last)) setSelected((now) => now ?? { space: current.path, page: last });
+    setListed(true);
+  }, [listed, currentPages, current.path]);
 
   useEffect(() => {
-    // Start on the page that was open last here, if it's still there.
-    void reload().then((list) => {
-      const last = readLastPage(pathRef.current);
-      if (last && list.some((p) => p.id === last)) setSelected((now) => now ?? last);
-      setListed(true);
-    });
     const unlisten = [
-      events.onSyncStatus(setStatus),
-      events.onWorkspaceChanged(() => {
-        log("debug", "ui", "Workspace changed on disk: reloading the page list and the open page");
-        void reload();
-        setDiskVersion((n) => n + 1);
-        // Another device may have renamed the workspace.
-        void api.workspaceInfo().then((w) => w && w.name !== nameRef.current && onChange(w));
+      events.onSyncStatus((space, status) => setStatuses((now) => ({ ...now, [space]: status }))),
+      events.onWorkspaceChanged((space) => {
+        log("debug", "ui", `Workspace changed on disk: reloading ${space}`);
+        void reload(space);
+        if (space === currentRef.current) setDiskVersion((n) => n + 1);
+        // Another device may have renamed it.
+        void refresh();
       }),
       events.onWorkspaceInfo((w) => {
         log("info", "ui", w.movedTo ? `Moved to ${w.movedTo.label}; not followed yet` : `Kept in ${w.keptIn}`);
-        if (w.path === pathRef.current) onChange(w);
+        updateInfo(w);
       }),
+      // Signing in or out can change who new edits are by.
+      events.onAccountChanged(() => void refresh()),
     ];
-    // The first sync may have reported before we listened.
-    void Promise.all(unlisten).then(() => api.syncStatus().then((s) => s && setStatus((now) => now ?? s)));
     return () => unlisten.forEach((u) => void u.then((f) => f()));
-  }, [reload, setError, onChange]);
+  }, [reload, refresh, updateInfo]);
 
   // A newer version installed in the background (release builds only).
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
@@ -212,8 +264,8 @@ function WorkspaceView({
 
   // The app menu's "Settings…", "What's New…" and the restart offered after
   // "Check for Updates…".
-  const coveredNow = useRef(covered);
-  coveredNow.current = covered;
+  const coveredNow = useRef(adding);
+  coveredNow.current = adding;
   useEffect(() => {
     const unlisten = [
       events.onOpenSettings(() => {
@@ -229,10 +281,10 @@ function WorkspaceView({
   }, []);
 
   // An AI agent shows a page: it may have just made it, so the list first.
-  const showPage = useRef<(id: string) => void>(() => {});
-  showPage.current = (id) => void reload().then(() => select(id));
+  const showPage = useRef<(space: string, id: string) => void>(() => {});
+  showPage.current = (space, id) => void reload(space).then(() => select(space, id));
   useEffect(() => {
-    const unlisten = events.onShowPage((id) => showPage.current(id));
+    const unlisten = events.onShowPage((space, id) => showPage.current(space, id));
     return () => void unlisten.then((f) => f());
   }, []);
 
@@ -247,51 +299,70 @@ function WorkspaceView({
     };
   }, []);
 
-  // If the open page disappears (deleted here or by a sync), close it.
+  // If the open page disappears (deleted here or by a sync, or its space
+  // closed), close it.
   useEffect(() => {
-    if (selected && pages.length && !pages.some((p) => p.id === selected)) setSelected(null);
-  }, [pages, selected]);
+    if (!selected) return;
+    const list = pages[selected.space];
+    const gone = !open.some((w) => w.path === selected.space) || (list?.length && !list.some((p) => p.id === selected.page));
+    if (gone) setSelected(null);
+  }, [pages, selected, openPaths]);
 
   useEffect(() => {
-    if (selected) keepLastPage(workspace.path, selected);
-  }, [workspace.path, selected]);
+    if (selected) keepLastPage(selected.space, selected.page);
+  }, [selected]);
+  useEffect(() => keepLastSpace(current.path), [current.path]);
 
-  const select = async (id: string | null, find: string | null = null) => {
+  // A space just added shows, open, with nothing selected yet.
+  useEffect(() => {
+    const space = added?.path;
+    if (!space || !open.some((w) => w.path === space)) return;
+    void page.current?.flush();
+    setSelected(null);
+    setChosenSpace(space);
+    setCollapsed((now) => (now.has(space) ? new Set([...now].filter((s) => s !== space)) : now));
+  }, [added, openPaths]);
+
+  const select = async (space: string, id: string | null, find: string | null = null) => {
     await page.current?.flush();
     setReveal(find);
-    setSelected(id);
+    setChosenSpace(space);
+    setSelected(id ? { space, page: id } : null);
   };
 
-  const create = async (parent: string | null, title = "", kind: "page" | "database" = "page") => {
+  const create = async (space: string, parent: string | null, title = "", kind: "page" | "database" = "page") => {
     try {
       await page.current?.flush();
-      const id = kind === "database" ? await api.createDatabasePage(title, parent) : await api.createPage(title, parent);
-      await reload();
+      const at = spaceApi(space);
+      const id = kind === "database" ? await at.createDatabasePage(title, parent) : await at.createPage(title, parent);
+      await reload(space);
       setReveal(null);
-      setSelected(id);
+      setChosenSpace(space);
+      setSelected({ space, page: id });
+      setCollapsed((now) => (now.has(space) ? new Set([...now].filter((s) => s !== space)) : now));
     } catch (e) {
       setError(errorText(e));
     }
   };
 
-  const movePage = async (id: string, move: PageMove) => {
+  const movePage = async (space: string, id: string, move: PageMove) => {
     try {
-      await api.movePage(id, move.parent, move.positions);
-      await reload();
+      await spaceApi(space).movePage(id, move.parent, move.positions);
     } catch (e) {
       setError(errorText(e));
-      await reload();
     }
+    await reload(space);
   };
 
-  const importPages = async (sources: string[]) => {
+  const importPages = async (space: string, sources: string[]) => {
     try {
       await page.current?.flush();
-      const result = await api.importMarkdown(sources, null);
-      await reload();
+      const result = await spaceApi(space).importMarkdown(sources, null);
+      await reload(space);
       if (result.pages.length) {
         setReveal(null);
-        setSelected(result.pages[0]);
+        setChosenSpace(space);
+        setSelected({ space, page: result.pages[0] });
       }
       const notice = importNotice(result);
       if (notice) await message(notice, { title: "Import", kind: result.pageCount ? "info" : "warning" });
@@ -300,32 +371,46 @@ function WorkspaceView({
     }
   };
 
-  // Opening another workspace (or moving or deleting this one): save the
-  // open page first, so its last edits land in this workspace. `open` may
-  // return null for "no workspace open" (onboarding).
-  const switchTo = async (open: () => Promise<WorkspaceInfo | null>) => {
+  // Closing, moving, deleting or locating a space: save the open page
+  // first, so its last edits land where they belong, then list the spaces
+  // again (with none open, the welcome screen shows).
+  const changeSpaces = async (change: () => Promise<unknown>) => {
     try {
       await page.current?.flush();
-      onChange(await open());
+      await change();
     } catch (e) {
       setError(errorText(e));
-      // A failed move reopens the workspace where it was, or leaves none open.
-      const now = await api.workspaceInfo().catch(() => null);
-      if (now?.path !== workspace.path) onChange(now);
     }
+    await refresh().catch((e) => setError(errorText(e)));
   };
 
+  // Shown in the new order at once, then saved.
+  const reorderSpaces = (order: string[]) => {
+    setSpaces((now) => now && order.flatMap((p) => now.filter((s) => s.path === p)));
+    api.reorderWorkspaces(order).catch((e) => setError(errorText(e)));
+  };
+
+  const toggleSpace = (space: string) =>
+    setCollapsed((now) => {
+      const next = new Set(now);
+      if (!next.delete(space)) next.add(space);
+      keepCollapsed(next);
+      return next;
+    });
+
   // Stable for the open page: its views reread when these change.
+  const selectedPage = selected?.page ?? null;
   const onDisplay = useCallback(
-    (d: PageDisplay) => selected && setDisplay({ id: selected, display: d }),
-    [selected],
+    (d: PageDisplay) => selectedPage && setDisplay({ id: selectedPage, display: d }),
+    [selectedPage],
   );
   const onTitleChange = useCallback(
-    (title: string) => selected && setDraftTitle({ id: selected, title }),
-    [selected],
+    (title: string) => selectedPage && setDraftTitle({ id: selectedPage, title }),
+    [selectedPage],
   );
-  // The first page is on screen (or there's none to show): the first sync
-  // waits for that, so it doesn't hold up reading the page.
+  const reloadCurrent = useCallback(() => void reload(currentRef.current), [reload]);
+  // The first page is on screen (or there's none to show): the first syncs
+  // wait for that, so they don't hold up reading the page.
   const shown = useRef(false);
   const onShown = useCallback(() => {
     if (shown.current) return;
@@ -336,54 +421,55 @@ function WorkspaceView({
     if (listed && !selected) onShown();
   }, [listed, selected, onShown]);
   const changeDisplay = async <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => {
-    if (!selected || display?.id !== selected) return;
+    if (!selectedPage || display?.id !== selectedPage) return;
     const before = display.display;
-    setDisplay({ id: selected, display: { ...before, [key]: value } });
+    setDisplay({ id: selectedPage, display: { ...before, [key]: value } });
     try {
-      await api.setPageDisplay(selected, key, value);
+      await spaceApi(current.path).setPageDisplay(selectedPage, key, value);
     } catch (e) {
-      setDisplay((now) => (now?.id === selected ? { id: selected, display: before } : now));
+      setDisplay((now) => (now?.id === selectedPage ? { id: selectedPage, display: before } : now));
       setError(errorText(e));
     }
   };
-  const openDisplay = display && display.id === selected ? display.display : null;
+  const openDisplay = display && display.id === selectedPage ? display.display : null;
+  const shownPages = currentPages ?? [];
 
   const step = (by: 1 | -1) => {
-    const order = displayOrder(pages.filter((p) => p.kind !== "row"));
+    const order = displayOrder(shownPages.filter((p) => p.kind !== "row"));
     if (!order.length) return;
-    const at = order.findIndex((p) => p.id === selected);
+    const at = order.findIndex((p) => p.id === selectedPage);
     const next = at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, at + by));
-    void select(order[next].id);
+    void select(current.path, order[next].id);
   };
 
   const runSearch = (action: SearchAction) => {
     setDialog(null);
-    if (action.kind === "openPage") void select(action.id, action.reveal ?? null);
-    else void create(null, action.title);
+    if (action.kind === "openPage") void select(current.path, action.id, action.reveal ?? null);
+    else void create(current.path, null, action.title);
   };
 
   const openLink = (href: string) => {
-    const target = linkTarget(href, pages);
+    const target = linkTarget(href, shownPages);
     log("info", "ui", `Link clicked: ${href} (${target.kind})`);
-    if (target.kind === "page") void select(target.id);
+    if (target.kind === "page") void select(current.path, target.id);
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
-  useShortcuts(covered ? {} : {
+  useShortcuts(adding ? {} : {
     search: () => setDialog((d) => (d === "search" ? null : "search")),
     toggleSidebar: sidebar.toggle,
     // In a code block, ⌘/ comments lines out, as in a code editor.
     showShortcuts: () => (inCodeBlock() ? false : setDialog((d) => (d === "shortcuts" ? null : "shortcuts"))),
     openSettings: () => (dialog === "settings" ? setDialog(null) : openSettings()),
     toggleChat: () => (chatShown ? chatOpen.set("off") : showChat()),
-    newPage: () => void create(null),
-    newSubpage: selected ? () => void create(selected) : undefined,
+    newPage: () => void create(current.path, null),
+    newSubpage: selectedPage ? () => void create(current.path, selectedPage) : undefined,
     previousPage: () => step(-1),
     nextPage: () => step(1),
-    deletePage: selected ? () => void page.current?.remove() : undefined,
+    deletePage: selectedPage ? () => void page.current?.remove() : undefined,
     syncNow: () => {
       log("info", "ui", "Save and sync requested from the keyboard");
-      void page.current?.flush().then(() => api.syncNow());
+      void page.current?.flush().then(() => open.forEach((w) => void spaceApi(w.path).syncNow()));
     },
     toggleDevPanel: dev.enabled ? dev.toggle : undefined,
     toggleDevPanelSize: dev.enabled ? dev.toggleSize : undefined,
@@ -395,131 +481,150 @@ function WorkspaceView({
   const chatColumn = `clamp(${CHAT_WIDTH.min}px, calc(100vw - ${sidebarWidth + PAGE_ROOM}px), ${chatWidth.width}px)`;
 
   return (
-    <div
-      inert={covered}
-      className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "")}
-      style={{ gridTemplateColumns: `${sidebarWidth}px 1fr${chatShown && chatBeside ? ` ${chatColumn}` : ""}` }}
-    >
-      <Sidebar
-        workspace={workspace}
-        pages={pages}
-        selected={selected}
-        status={status}
-        onSelect={select}
-        onCreate={create}
-        onMove={(id, move) => void movePage(id, move)}
-        onCreateDatabase={() => void create(null, "", "database")}
-        onImport={(sources) => void importPages(sources)}
-        onWorkspaceChange={onChange}
-        onSwitch={switchTo}
-        onAddWorkspace={() => void Promise.resolve(page.current?.flush()).then(onAddWorkspace)}
-        onError={setError}
-        onOpenSettings={openSettings}
-        onSearch={() => setDialog("search")}
-        width={sidebar.width}
-        hidden={sidebar.hidden}
-        onResize={sidebar.setWidth}
-        onOpenDevPanel={dev.enabled ? dev.toggle : undefined}
-        updateVersion={updateVersion}
-        newNotes={newNotes?.version ?? null}
-        onShowWhatsNew={showWhatsNew}
-        onRestartToUpdate={() => void restartToUpdate().catch((e) => setError(errorText(e)))}
-      />
-      <main className="main">
-        <PageTitleBar
-          trail={selected ? trail(pages, selected) : []}
-          draftTitle={draftTitle && draftTitle.id === selected ? draftTitle.title : null}
-          sidebarHidden={sidebar.hidden}
+    <SpaceContext.Provider value={current.path}>
+      <div
+        inert={adding}
+        className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "")}
+        style={{ gridTemplateColumns: `${sidebarWidth}px 1fr${chatShown && chatBeside ? ` ${chatColumn}` : ""}` }}
+      >
+        <Sidebar
+          spaces={spaces}
+          pages={pages}
+          statuses={statuses}
+          current={current.path}
+          selected={selected}
+          collapsed={collapsed}
+          onToggleSpace={toggleSpace}
+          onReorder={reorderSpaces}
+          onSelect={(space, id) => void select(space, id)}
+          onCreate={(space, parent) => void create(space, parent)}
+          onMove={(space, id, move) => void movePage(space, id, move)}
+          onCreateDatabase={(space) => void create(space, null, "", "database")}
+          onImport={(space, sources) => void importPages(space, sources)}
+          onWorkspaceChange={updateInfo}
+          onSpacesChange={changeSpaces}
+          onAddWorkspace={() => void Promise.resolve(page.current?.flush()).then(() => setAdding(true))}
+          onError={setError}
+          onOpenSettings={(space) => openSettings(space ? "workspace" : undefined, space)}
           onSearch={() => setDialog("search")}
-          onSelect={(id) => id !== selected && void select(id)}
-          onDelete={selected ? () => void page.current?.remove() : undefined}
-          display={openDisplay}
-          onDisplayChange={(key, value) => void changeDisplay(key, value)}
+          width={sidebar.width}
+          hidden={sidebar.hidden}
+          onResize={sidebar.setWidth}
+          onOpenDevPanel={dev.enabled ? dev.toggle : undefined}
+          updateVersion={updateVersion}
+          newNotes={newNotes?.version ?? null}
+          onShowWhatsNew={showWhatsNew}
+          onRestartToUpdate={() => void restartToUpdate().catch((e) => setError(errorText(e)))}
         />
-        {error && (
-          <div className="banner banner-error" role="alert">
-            <span>{error}</span>
-            <button className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => setError(null)}>
-              <X size={14} />
-            </button>
-          </div>
-        )}
-        <div className="main-scroll">
-          {selected ? (
-            <PageView
-              key={selected}
-              ref={page}
-              id={selected}
-              diskVersion={diskVersion}
-              reveal={reveal}
-              onOpenLink={openLink}
-              onRenamed={reload}
-              onTitleChange={onTitleChange}
-              display={openDisplay}
-              onDisplay={onDisplay}
-              onLoaded={onShown}
-              onDeleted={async () => {
-                setSelected(null);
-                await reload();
-              }}
-              onError={setError}
-              onOpenPage={(id) => void reload().then(() => select(id))}
-              reader={reader}
-            />
-          ) : listed && (
-            <div className="empty">
-              <PagesArt />
-              <h2>{pages.length ? "Pick up where you left off" : "A fresh, empty workspace"}</h2>
-              <p>{pages.length ? "Choose a page on the left, or start a new one." : "Start your first page: notes, plans, anything."}</p>
-              <button className="button primary" onClick={() => void create(null)}>
-                <Plus size={15} aria-hidden /> New page
+        <main className="main">
+          <PageTitleBar
+            trail={selectedPage ? trail(shownPages, selectedPage) : []}
+            draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
+            sidebarHidden={sidebar.hidden}
+            onSearch={() => setDialog("search")}
+            onSelect={(id) => id !== selectedPage && void select(current.path, id)}
+            onDelete={selectedPage ? () => void page.current?.remove() : undefined}
+            display={openDisplay}
+            onDisplayChange={(key, value) => void changeDisplay(key, value)}
+          />
+          {error && (
+            <div className="banner banner-error" role="alert">
+              <span>{error}</span>
+              <button className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => setError(null)}>
+                <X size={14} />
               </button>
             </div>
           )}
-        </div>
-      </main>
-      {chatUsed && (
-        <ChatPanel
-          hidden={!chatShown}
-          opened={chatOpened}
-          layout={chatBeside ? "sidebar" : "overlay"}
-          width={chatWidth.width}
-          onResize={chatWidth.setWidth}
-          onLayout={chatLayout.set}
-          pages={pages}
-          page={selected}
-          aiVersion={aiVersion}
-          onBeforeAsk={async () => void (await page.current?.flush())}
-          onOpenLink={openLink}
-          onOpenPage={(id) => void select(id)}
-          onConnect={() => openSettings("ai")}
-          onClose={() => chatOpen.set("off")}
+          <div className="main-scroll">
+            {selectedPage ? (
+              <PageView
+                key={`${current.path}\n${selectedPage}`}
+                ref={page}
+                id={selectedPage}
+                diskVersion={diskVersion}
+                reveal={reveal}
+                onOpenLink={openLink}
+                onRenamed={reloadCurrent}
+                onTitleChange={onTitleChange}
+                display={openDisplay}
+                onDisplay={onDisplay}
+                onLoaded={onShown}
+                onDeleted={async () => {
+                  setSelected(null);
+                  await reload(current.path);
+                }}
+                onError={setError}
+                onOpenPage={(id) => void reload(current.path).then(() => select(current.path, id))}
+                reader={reader}
+              />
+            ) : listed && (
+              <div className="empty">
+                <PagesArt />
+                <h2>{shownPages.length ? "Pick up where you left off" : "A fresh, empty workspace"}</h2>
+                <p>{shownPages.length ? "Choose a page on the left, or start a new one." : "Start your first page: notes, plans, anything."}</p>
+                <button className="button primary" onClick={() => void create(current.path, null)}>
+                  <Plus size={15} aria-hidden /> New page
+                </button>
+              </div>
+            )}
+          </div>
+        </main>
+        {chatUsed && (
+          <ChatPanel
+            // Chats belong to a space: another space shows its own.
+            key={current.path}
+            hidden={!chatShown}
+            opened={chatOpened}
+            layout={chatBeside ? "sidebar" : "overlay"}
+            width={chatWidth.width}
+            onResize={chatWidth.setWidth}
+            onLayout={chatLayout.set}
+            pages={shownPages}
+            page={selectedPage}
+            aiVersion={aiVersion}
+            onBeforeAsk={async () => void (await page.current?.flush())}
+            onOpenLink={openLink}
+            onOpenPage={(id) => void select(current.path, id)}
+            onConnect={() => openSettings("ai")}
+            onClose={() => chatOpen.set("off")}
+          />
+        )}
+        {!chatShown && <ChatButton onOpen={showChat} />}
+        <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />
+        {dev.open && (
+          <DevPanel
+            maximized={dev.maximized}
+            tab={dev.tab}
+            onTab={dev.setTab}
+            onToggleSize={dev.toggleSize}
+            onClose={dev.toggle}
+          />
+        )}
+        {dialog === "search" && <Search pages={shownPages} onAction={runSearch} onClose={() => setDialog(null)} />}
+        {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
+        {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
+        {dialog === "settings" && (
+          <SpaceContext.Provider value={settingsWorkspace.path}>
+            <Settings
+              section={settingsSection}
+              workspace={settingsWorkspace}
+              onWorkspaceChange={updateInfo}
+              onSpacesChange={changeSpaces}
+              onShowShortcuts={() => setDialog("shortcuts")}
+              onClose={() => setDialog(null)}
+            />
+          </SpaceContext.Provider>
+        )}
+      </div>
+      {adding && (
+        <Welcome
+          onOpened={(w) => {
+            setAdding(false);
+            onAdded(w);
+          }}
+          onCancel={() => setAdding(false)}
         />
       )}
-      {!chatShown && <ChatButton onOpen={showChat} />}
-      <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />
-      {dev.open && (
-        <DevPanel
-          maximized={dev.maximized}
-          tab={dev.tab}
-          onTab={dev.setTab}
-          onToggleSize={dev.toggleSize}
-          onClose={dev.toggle}
-        />
-      )}
-      {dialog === "search" && <Search pages={pages} onAction={runSearch} onClose={() => setDialog(null)} />}
-      {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
-      {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
-      {dialog === "settings" && (
-        <Settings
-          section={settingsSection}
-          workspace={workspace}
-          onWorkspaceChange={onChange}
-          onSwitch={switchTo}
-          onShowShortcuts={() => setDialog("shortcuts")}
-          onClose={() => setDialog(null)}
-        />
-      )}
-    </div>
+    </SpaceContext.Provider>
   );
 }

@@ -11,14 +11,25 @@ use crate::workspaces::{self, WorkspaceEntry};
 
 use super::*;
 
+/// Add an opened space to the app (or put it in place of the one in the same
+/// folder) and to this device's list.
 pub(super) fn install(app: &AppHandle, state: &AppState, session: Session) -> WorkspaceInfo {
-    let mut guard = state.session.lock().unwrap();
     // The keychain may have been read while it opened, before the session
     // was here to be told who is signed in.
     session.refresh_person();
     let info = session.info();
-    let old = guard.replace(session);
-    drop(guard);
+    let mut sessions = state.sessions.lock().unwrap();
+    let old = match sessions
+        .iter()
+        .position(|s| s.engine.root() == session.engine.root())
+    {
+        Some(at) => Some(std::mem::replace(&mut sessions[at], session)),
+        None => {
+            sessions.push(session);
+            None
+        }
+    };
+    drop(sessions);
     // Stopping the old worker waits for a running sync, which may be stuck on
     // a slow network. Don't make the window wait for it.
     if let Some(old) = old {
@@ -30,30 +41,61 @@ pub(super) fn install(app: &AppHandle, state: &AppState, session: Session) -> Wo
     info
 }
 
-/// The workspace that was open last time, if it still opens.
+/// Open every space on this device's list that isn't open yet, side by
+/// side, and return the list. One that doesn't open stays closed and shows
+/// as such; the others open regardless.
 #[tauri::command]
-pub async fn restore_workspace(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> CmdResult<Option<WorkspaceInfo>> {
-    let Some(path) = load_settings(&app).last_workspace else {
-        return Ok(None);
-    };
-    if !path.exists() {
-        return Ok(None);
-    }
-    let events = WindowEvents(app.clone());
-    match blocking("restore_workspace", move || {
-        Session::open_or_create(&path, events)
-    })
-    .await
-    {
-        Ok(session) => Ok(Some(install(&app, &state, session))),
-        Err(e) => {
-            eprintln!("couldn't reopen the last workspace: {e}");
-            Ok(None)
+pub async fn open_workspaces(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Vec<WorkspaceEntry>> {
+    let closed: Vec<PathBuf> = load_settings(&app)
+        .entries()
+        .into_iter()
+        .filter(|e| !e.missing && !is_open(&state, Path::new(&e.path)))
+        .map(|e| PathBuf::from(e.path))
+        .collect();
+    let opening: Vec<_> = closed
+        .into_iter()
+        .map(|path| {
+            let events = WindowEvents::new(&app, &path);
+            tauri::async_runtime::spawn_blocking(move || {
+                Session::open_or_create(&path, events)
+                    .map_err(|e| devlog::error("app", format!("Couldn't open {}: {e}", path.display())))
+            })
+        })
+        .collect();
+    for opened in opening {
+        if let Ok(Ok(session)) = opened.await {
+            install(&app, &state, session);
         }
     }
+    Ok(entries(&app, &state))
+}
+
+fn is_open(state: &AppState, path: &Path) -> bool {
+    state
+        .sessions
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|s| workspaces::same(s.engine.root(), path))
+}
+
+/// This device's list, with what's open of it.
+fn entries(app: &AppHandle, state: &AppState) -> Vec<WorkspaceEntry> {
+    let sessions = state.sessions.lock().unwrap();
+    let mut entries = load_settings(app).entries();
+    for entry in &mut entries {
+        if let Some(session) = sessions
+            .iter()
+            .find(|s| workspaces::same(s.engine.root(), Path::new(&entry.path)))
+        {
+            let info = session.info();
+            // The window names a space by its folder as the app opened it.
+            entry.path = info.path.clone();
+            entry.name = info.name.clone();
+            entry.info = Some(info);
+        }
+    }
+    entries
 }
 
 #[tauri::command]
@@ -62,7 +104,7 @@ pub async fn open_workspace(
     state: State<'_, AppState>,
     path: PathBuf,
 ) -> CmdResult<WorkspaceInfo> {
-    let events = WindowEvents(app.clone());
+    let events = WindowEvents::new(&app, &path);
     let session = blocking("open_workspace", move || Session::open_or_create(&path, events)).await?;
     Ok(install(&app, &state, session))
 }
@@ -74,7 +116,7 @@ pub async fn clone_workspace(
     url: String,
     path: PathBuf,
 ) -> CmdResult<WorkspaceInfo> {
-    let events = WindowEvents(app.clone());
+    let events = WindowEvents::new(&app, &path);
     let session = blocking("clone_workspace", move || {
         Session::clone_remote(url.trim(), &path, events)
     })
@@ -121,7 +163,7 @@ pub(super) async fn new_local_workspace(
     name: String,
 ) -> CmdResult<Session> {
     let path = locations::new_workspace_dir(&workspaces_dir(app)?, &name);
-    let events = WindowEvents(app.clone());
+    let events = WindowEvents::new(app, &path);
     blocking(command, move || {
         in_new_folder(path, |p| {
             let session = Session::open_or_create(p, events)?;
@@ -145,7 +187,7 @@ pub async fn join_workspace(
 ) -> CmdResult<WorkspaceInfo> {
     let url = url.trim().to_string();
     let path = locations::new_workspace_dir(&workspaces_dir(&app)?, &locations::name_from_url(&url));
-    let events = WindowEvents(app.clone());
+    let events = WindowEvents::new(&app, &path);
     let session = blocking("join_workspace", move || {
         in_new_folder(path, |p| Session::clone_remote(&url, p, events))
     })
@@ -153,68 +195,67 @@ pub async fn join_workspace(
     Ok(install(&app, &state, session))
 }
 
-/// The open workspace, read fresh: its name may have changed with a sync.
+/// A space, read fresh: its name may have changed with a sync.
 #[tauri::command]
-pub async fn workspace_info(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<WorkspaceInfo>> {
-    let info = state.session.lock().unwrap().as_ref().map(Session::info);
-    if let Some(info) = &info {
-        update_settings(&app, |s| s.renamed(Path::new(&info.path), &info.name));
-    }
-    Ok(info)
-}
-
-/// Rename the open workspace on every device. Folders and remotes keep their
-/// names.
-#[tauri::command]
-pub async fn rename_workspace(
+pub async fn workspace_info(
     app: AppHandle,
     state: State<'_, AppState>,
-    name: String,
+    workspace: PathBuf,
 ) -> CmdResult<WorkspaceInfo> {
-    let info = {
-        let guard = state.session.lock().unwrap();
-        guard.as_ref().ok_or("No workspace is open")?.rename(&name)?
-    };
+    let info = state.with(&workspace, |s| s.info())?;
     update_settings(&app, |s| s.renamed(Path::new(&info.path), &info.name));
     Ok(info)
 }
 
-/// Show the open workspace's folder in Finder, Explorer or the file manager.
+/// Rename a space on every device. Folders and remotes keep their names.
 #[tauri::command]
-pub async fn show_workspace_folder(state: State<'_, AppState>) -> CmdResult<()> {
-    let (engine, _) = state.engine()?;
+pub async fn rename_workspace(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    name: String,
+) -> CmdResult<WorkspaceInfo> {
+    let info = state.with(&workspace, |s| s.rename(&name))??;
+    update_settings(&app, |s| s.renamed(Path::new(&info.path), &info.name));
+    Ok(info)
+}
+
+/// Show a space's folder in Finder, Explorer or the file manager.
+#[tauri::command]
+pub async fn show_workspace_folder(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<()> {
+    let (engine, _) = state.engine(&workspace)?;
     blocking("show_workspace_folder", move || {
         tauri_plugin_opener::reveal_item_in_dir(engine.root()).map_err(text)
     })
     .await
 }
 
+/// Close a space and take it off this device's list. Its files stay where
+/// they are; "Add workspace…" opens it again.
 #[tauri::command]
-pub async fn close_workspace(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
-    if let Some(session) = state.session.lock().unwrap().take() {
-        // Commits pending edits once a running sync is done; see `install`.
-        std::thread::spawn(move || drop(session));
-    }
-    update_settings(&app, |s| s.last_workspace = None);
+pub async fn close_workspace(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+) -> CmdResult<()> {
+    let session = state.take(&workspace)?;
+    // Commits pending edits once a running sync is done; see `install`.
+    std::thread::spawn(move || drop(session));
+    update_settings(&app, |s| s.forget(&workspace));
     Ok(())
 }
 
-/// The workspaces this device knows, most recently opened first.
+/// The spaces this device knows, in the sidebar's order, with what's open.
 #[tauri::command]
 pub async fn list_workspaces(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Vec<WorkspaceEntry>> {
-    let current = state
-        .session
-        .lock()
-        .unwrap()
-        .as_ref()
-        .map(|s| s.engine.root().to_path_buf());
-    let mut entries = load_settings(&app).entries();
-    for entry in &mut entries {
-        entry.current = current
-            .as_deref()
-            .is_some_and(|c| workspaces::same(c, Path::new(&entry.path)));
-    }
-    Ok(entries)
+    Ok(entries(&app, &state))
+}
+
+/// Put the sidebar's spaces in this order, by folder.
+#[tauri::command]
+pub async fn reorder_workspaces(app: AppHandle, order: Vec<PathBuf>) -> CmdResult<()> {
+    update_settings(&app, |s| s.reorder(&order));
+    Ok(())
 }
 
 /// Take a workspace off the list. Its files stay where they are.
@@ -240,45 +281,43 @@ pub async fn locate_workspace(
     if !workspaces::is_workspace(&to) {
         return Err(format!("{} doesn't hold a workspace.", to.display()));
     }
-    let events = WindowEvents(app.clone());
+    let events = WindowEvents::new(&app, &to);
     let opened = to.clone();
     let session = blocking("locate_workspace", move || {
         Session::open_or_create(&opened, events)
     })
     .await?;
     devlog::info("app", format!("Located {} at {}", from.display(), to.display()));
-    // Before `install`, which puts the new location first.
+    // Before `install`, so it takes the listed one's place.
     update_settings(&app, |s| s.relocated(&from, &to));
     Ok(install(&app, &state, session))
 }
 
-/// Move the open workspace into a new folder inside `parent`, named after
-/// the workspace. Its history and sync settings move with it. If the move
-/// fails, the workspace reopens where it was; either way the window should
-/// ask `workspace_info` what's open afterwards.
+/// Move a space into a new folder inside `parent`, named after it. Its
+/// history and sync settings move with it. If the move fails, the space
+/// reopens where it was; either way the window should list the spaces
+/// again afterwards.
 #[tauri::command]
 pub async fn move_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
+    workspace: PathBuf,
     parent: PathBuf,
 ) -> CmdResult<WorkspaceInfo> {
-    relocate(&app, &state, &parent).await
+    relocate(&app, &state, &workspace, &parent).await
 }
 
-pub(super) async fn relocate(app: &AppHandle, state: &AppState, parent: &Path) -> CmdResult<WorkspaceInfo> {
-    let (from, name) = {
-        let guard = state.session.lock().unwrap();
-        let session = guard.as_ref().ok_or("No workspace is open")?;
-        (session.engine.root().to_path_buf(), session.info().name)
-    };
+pub(super) async fn relocate(
+    app: &AppHandle,
+    state: &AppState,
+    workspace: &Path,
+    parent: &Path,
+) -> CmdResult<WorkspaceInfo> {
+    let name = state.with(workspace, |s| s.info().name)?;
+    let from = workspace.to_path_buf();
     let target = workspaces::move_target(&from, parent, &name)?;
-    let session = state
-        .session
-        .lock()
-        .unwrap()
-        .take()
-        .ok_or("No workspace is open")?;
-    let events = WindowEvents(app.clone());
+    let session = state.take(workspace)?;
+    let window = app.clone();
     let (old, new) = (from.clone(), target.clone());
     let (moved, reopened) = blocking("move_workspace", move || {
         // Stop syncing and watching first. This waits for a running sync
@@ -289,7 +328,8 @@ pub(super) async fn relocate(app: &AppHandle, state: &AppState, parent: &Path) -
             format!("Moving {} to {}", from.display(), target.display()),
         );
         let moved = workspaces::move_dir(&from, &target).map_err(text);
-        let reopened = Session::open_or_create(if moved.is_ok() { &target } else { &from }, events);
+        let now = if moved.is_ok() { &target } else { &from };
+        let reopened = Session::open_or_create(now, WindowEvents::new(&window, now));
         Ok((moved, reopened))
     })
     .await?;

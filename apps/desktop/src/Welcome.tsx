@@ -13,6 +13,7 @@ import {
   type WorkspaceEntry,
   type WorkspaceInfo,
   api,
+  spaceApi,
   errorText,
 } from "./api.ts";
 import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
@@ -20,9 +21,9 @@ import { SawSpinner, Wordmark } from "./Graphics.tsx";
 import { pickFolder } from "./menu.ts";
 import { folderOfRemote, isFolderRemote } from "./remotes.ts";
 
-/** The workspaces to offer on the welcome screen: the known ones except the open one. */
+/** The workspaces to offer on the welcome screen: the known ones that aren't open (missing, or they didn't open). */
 export function otherWorkspaces(entries: WorkspaceEntry[]): WorkspaceEntry[] {
-  return entries.filter((e) => !e.current);
+  return entries.filter((e) => !e.info);
 }
 
 /** "iCloud Drive", "iCloud Drive or Dropbox", "iCloud Drive, Dropbox or OneDrive". */
@@ -134,7 +135,7 @@ export function Welcome({
 
   const display = name.trim() || "My Notes";
   const folders = cloud?.folders ?? [];
-  const ctx: StepProps = { name: display, known, cloud, folders, busy, run, setError };
+  const ctx: StepProps = { name: display, known, cloud, folders, busy, run, setError, change: change ?? null };
 
   let body: ReactNode;
   switch (step.k) {
@@ -142,7 +143,7 @@ export function Welcome({
       body = (
         <StartStep
           title={onCancel ? "Add a workspace" : "Welcome to Sawmill"}
-          // Adding is only about adding: the switcher lists the others.
+          // Adding is only about adding: the sidebar lists the others.
           showKnown={!onCancel}
           known={known}
           busy={busy}
@@ -209,6 +210,8 @@ interface StepProps {
   busy: boolean;
   run: Run;
   setError: (e: string | null) => void;
+  /** The workspace whose place is changed, when that's what this is for. */
+  change: WorkspaceInfo | null;
 }
 
 function Choices({ children }: { children: ReactNode }) {
@@ -544,12 +547,13 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
   const unchanged = folder === current && (folder !== null || !workspace.remote);
   const save = () =>
     run(async () => {
-      if (folder) return api.syncThroughFolder(folder);
+      const space = spaceApi(workspace.path);
+      if (folder) return space.syncThroughFolder(folder);
       const sure = await ask(
         `Changes on this computer won't reach your other devices anymore. What's in ${workspace.keptIn ?? "the old place"} stays there.`,
         { title: `Keep “${name}” only on this computer?`, kind: "warning", okLabel: "Keep it here only" },
       );
-      return sure ? api.setRemote(null) : null;
+      return sure ? space.setRemote(null) : null;
     });
   return (
     <>
@@ -661,7 +665,7 @@ function GitOptions(props: StepProps & { intent: Intent }) {
  * GitHub: sign in, install the app if needed, then create a private repo
  * (new, change) or pick a workspace that's there (join).
  */
-function GitHubPanel({ name, known, busy, run, intent }: StepProps & { intent: Intent }) {
+function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { intent: Intent }) {
   const [user, setUser] = useGitHubAccount();
   const [signingIn, setSigningIn] = useState(false);
   const [remote, setRemote] = useState<RemoteWorkspace[] | null>(null);
@@ -803,7 +807,7 @@ function GitHubPanel({ name, known, busy, run, intent }: StepProps & { intent: I
         }
         return created.workspace;
       }
-      const created = await api.githubCreateRepo();
+      const created = await spaceApi(change!.path).githubCreateRepo();
       if (!created.reachable) await oneMoreStep(created.fullName, created.manageUrl);
       return created.workspace;
     });
@@ -830,16 +834,16 @@ async function oneMoreStep(fullName: string, manageUrl: string) {
 }
 
 /** Any Git URL: an empty repository for a new workspace, or one to join. */
-function UrlForm({ name, busy, run, intent }: StepProps & { intent: Intent }) {
+function UrlForm({ name, busy, run, intent, change }: StepProps & { intent: Intent }) {
   const [url, setUrl] = useState("");
   const submit = () =>
     run(async () => {
       const target = url.trim();
       if (intent === "join") return api.joinWorkspace(target);
-      if (intent === "change") return api.setRemote(target);
+      if (intent === "change") return spaceApi(change!.path).setRemote(target);
       const workspace = await api.createWorkspace(name);
       try {
-        return await api.setRemote(target);
+        return await spaceApi(workspace.path).setRemote(target);
       } catch (e) {
         await message(`“${workspace.name}” is only on this computer for now: ${errorText(e)}`, {
           title: "Couldn't use that repository",

@@ -13,8 +13,6 @@ import {
   type PageDisplay,
   type View,
   type ViewType,
-  api,
-  dbApi,
   errorText,
 } from "./api.ts";
 import { BoardView } from "./BoardView.tsx";
@@ -23,6 +21,7 @@ import { log } from "./devlog.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import type { PageViewHandle } from "./PageView.tsx";
 import { Popover } from "./Popover.tsx";
+import { useSpace } from "./space.ts";
 import { TableView } from "./TableView.tsx";
 import { useDatabase } from "./useDatabase.ts";
 
@@ -84,6 +83,7 @@ export function DatabasePageView({
   onOpenPage: (id: string) => void;
   ref?: Ref<PageViewHandle>;
 }) {
+  const api = useSpace();
   const [info, setInfo] = useState(initial.database);
   const [title, setTitle] = useState(initial.title);
   const titleSaved = useRef(initial.title);
@@ -132,7 +132,7 @@ export function DatabasePageView({
       onRenamed();
       // The database was named after the page: it follows the page's name.
       if (db && next.trim() && (db.name === before.trim() || (!before.trim() && db.name === "Untitled"))) {
-        await dbApi.rename(db.id, next.trim());
+        await api.db.rename(db.id, next.trim());
       }
     } catch (e) {
       onError(errorText(e));
@@ -201,7 +201,7 @@ export function DatabasePageView({
 
   const choose = async (database: string | null) => {
     try {
-      const target = database ?? (await dbApi.create(title.trim() || "Untitled"));
+      const target = database ?? (await api.db.create(title.trim() || "Untitled"));
       await api.setPageDatabase(id, target);
       await reread();
     } catch (e) {
@@ -294,8 +294,9 @@ function DatabasePicker({
   onError: (message: string) => void;
 }) {
   const [list, setList] = useState<DatabaseSummary[] | null>(null);
+  const api = useSpace();
   useEffect(() => {
-    dbApi
+    api.db
       .list()
       .then(setList)
       .catch((e) => onError(errorText(e)));

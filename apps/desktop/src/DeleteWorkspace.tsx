@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type DeletionInfo, type WorkspaceInfo, api, errorText } from "./api.ts";
+import { type DeletionInfo, errorText, spaceApi } from "./api.ts";
 
 /** What the confirmation says happens to the workspace's copies. */
 export function deletionSummary(info: DeletionInfo, deleteRepo: boolean): string {
@@ -18,17 +18,21 @@ export function deletionSummary(info: DeletionInfo, deleteRepo: boolean): string
 }
 
 /**
- * Confirm deleting the open workspace from this device, with the choice
- * (off by default) to delete its GitHub repository too.
+ * Confirm deleting a workspace from this device, with the choice (off by
+ * default) to delete its GitHub repository too.
  */
 export function DeleteWorkspace({
+  workspace,
   onDelete,
   onClose,
 }: {
-  /** Saves the open page, deletes, then opens what's next (or onboarding). */
-  onDelete: (deleted: () => Promise<WorkspaceInfo | null>) => Promise<void>;
+  /** Its folder (`WorkspaceInfo.path`). */
+  workspace: string;
+  /** Saves the open page, deletes, then lists the workspaces again. */
+  onDelete: (deleted: () => Promise<void>) => Promise<void>;
   onClose: () => void;
 }) {
+  const api = spaceApi(workspace);
   const [info, setInfo] = useState<DeletionInfo | null>(null);
   const [deleteRepo, setDeleteRepo] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,7 +40,7 @@ export function DeleteWorkspace({
 
   useEffect(() => {
     api.workspaceDeletionInfo().then(setInfo, (e) => setError(errorText(e)));
-  }, []);
+  }, [api]);
 
   const confirm = async () => {
     setBusy(true);

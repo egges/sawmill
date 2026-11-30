@@ -5,12 +5,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Database as DatabaseIcon, Plus, Trash2, X } from "lucide-react";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { type Database, type DatabaseSummary, dbApi, errorText, events } from "./api.ts";
+import { type Database, type DatabaseSummary, errorText } from "./api.ts";
 import { log } from "./devlog.ts";
+import { useSpace } from "./space.ts";
 import { TableView } from "./TableView.tsx";
 import { useDatabase } from "./useDatabase.ts";
 
 export function DatabasesPanel() {
+  const space = useSpace();
+  const dbApi = space.db;
   const [list, setList] = useState<DatabaseSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setErrorState] = useState<string | null>(null);
@@ -33,15 +36,15 @@ export function DatabasesPanel() {
     } catch (e) {
       if (read === lists.current) setError(errorText(e));
     }
-  }, [setError]);
+  }, [dbApi, setError]);
 
   const { db, edit, actions } = useDatabase(selected, { onError: setError, onSaved: () => void refreshList() });
 
   useEffect(() => {
     void refreshList();
-    const unlisten = events.onWorkspaceChanged(() => void refreshList());
+    const unlisten = space.onChanged(() => void refreshList());
     return () => void unlisten.then((f) => f());
-  }, [refreshList]);
+  }, [space, refreshList]);
 
   const create = async () => {
     try {

@@ -56,15 +56,16 @@ export interface CloudFolders {
   workspaces: FoundWorkspace[];
 }
 
-/** A workspace this device knows, for the switcher. */
+/** A workspace this device knows: a space in the sidebar. */
 export interface WorkspaceEntry {
+  /** As the app opened it, when it's open: what names the space in every call. */
   path: string;
   /** Read fresh when the folder is there, else the name last seen. */
   name: string;
   /** The folder is gone or no longer holds a workspace: offer "Locate…". */
   missing: boolean;
-  /** Open in the window now. */
-  current: boolean;
+  /** The space as it's open; null while it's closed (missing, or it didn't open). */
+  info: WorkspaceInfo | null;
   /** Milliseconds since the Unix epoch. */
   lastOpened: number;
 }
@@ -255,49 +256,32 @@ interface CreatedRepo {
   manageUrl: string;
 }
 
+/** What concerns the app as a whole: the list of spaces, making and joining them, GitHub. */
 export const api = {
-  restoreWorkspace: () => invoke<WorkspaceInfo | null>("restore_workspace"),
+  /** Open every space on this device's list that isn't open yet; the list, in the sidebar's order. */
+  openWorkspaces: () => invoke<WorkspaceEntry[]>("open_workspaces"),
+  /** Open a space and add it to the list (or open it again where it was). */
   openWorkspace: (path: string) => invoke<WorkspaceInfo>("open_workspace", { path }),
   cloneWorkspace: (url: string, path: string) => invoke<WorkspaceInfo>("clone_workspace", { url, path }),
   /** A new workspace in the app's own data folder. */
   createWorkspace: (name: string) => invoke<WorkspaceInfo>("create_workspace", { name }),
   /** Join from `url`, keeping this device's copy in the app's own data folder. */
   joinWorkspace: (url: string) => invoke<WorkspaceInfo>("join_workspace", { url }),
-  showWorkspaceFolder: () => invoke<void>("show_workspace_folder"),
-  /** The open workspace, read fresh: a sync may have renamed it. */
-  workspaceInfo: () => invoke<WorkspaceInfo | null>("workspace_info"),
-  /** Rename the workspace on every device; folders and remotes keep their names. */
-  renameWorkspace: (name: string) => invoke<WorkspaceInfo>("rename_workspace", { name }),
-  /**
-   * Rename this device, in every workspace on it. An empty name goes back
-   * to the computer's own. The open workspace comes back with the name in use.
-   */
-  setDeviceName: (name: string) => invoke<WorkspaceInfo>("set_device_name", { name }),
+  /** Rename this device, in every workspace on it. An empty name goes back to the computer's own. */
+  setDeviceName: (name: string) => invoke<void>("set_device_name", { name }),
   /**
    * The name new edits are by, on every workspace on this device. An empty
    * one goes back to the name from GitHub or Git.
    */
-  setPersonName: (name: string) => invoke<WorkspaceInfo>("set_person_name", { name }),
-  closeWorkspace: () => invoke<void>("close_workspace"),
-  /** Known workspaces, most recently opened first. */
+  setPersonName: (name: string) => invoke<void>("set_person_name", { name }),
+  /** Known workspaces, in the sidebar's order, with what's open. */
   listWorkspaces: () => invoke<WorkspaceEntry[]>("list_workspaces"),
+  /** Put the sidebar's spaces in this order, by folder. */
+  reorderWorkspaces: (order: string[]) => invoke<void>("reorder_workspaces", { order }),
   /** Take a workspace off the list; its files stay where they are. */
   forgetWorkspace: (path: string) => invoke<void>("forget_workspace", { path }),
   /** The workspace listed at `from` is now in `to`: open it there. */
   locateWorkspace: (from: string, to: string) => invoke<WorkspaceInfo>("locate_workspace", { from, to }),
-  /**
-   * Move the open workspace into a new folder inside `parent`. On failure
-   * it reopens where it was (or nothing is open): ask `workspaceInfo`.
-   */
-  moveWorkspace: (parent: string) => invoke<WorkspaceInfo>("move_workspace", { parent }),
-  workspaceDeletionInfo: () => invoke<DeletionInfo>("workspace_deletion_info"),
-  /**
-   * Move the open workspace's folder to the Trash (and with `deleteRepo`,
-   * delete its GitHub repo first), then open the most recent other one;
-   * null when there's none.
-   */
-  deleteWorkspace: (deleteRepo: boolean) => invoke<WorkspaceInfo | null>("delete_workspace", { deleteRepo }),
-  setRemote: (url: string | null) => invoke<WorkspaceInfo>("set_remote", { url }),
   /** Installed cloud folders and the workspaces in them. */
   cloudFolders: () => invoke<CloudFolders>("cloud_folders"),
   /** Where a new `<name>.docsync` folder in `folder` would go. */
@@ -309,12 +293,6 @@ export const api = {
   /** A new workspace that syncs through `<folder>/<name>.docsync`. */
   createFolderWorkspace: (name: string, folder: string) =>
     invoke<WorkspaceInfo>("create_folder_workspace", { name, folder }),
-  /** Sync the open workspace through a new `.docsync` folder in `folder`, instead of where it synced. */
-  syncThroughFolder: (folder: string) => invoke<WorkspaceInfo>("sync_through_folder", { folder }),
-  /** The sync folder moved: sync with it at `folder` (the `.docsync` folder or one above it). */
-  locateSyncFolder: (folder: string) => invoke<WorkspaceInfo>("locate_sync_folder", { folder }),
-  /** Move a workspace out of the cloud folder it's in, syncing through it instead. */
-  moveOutOfCloud: () => invoke<WorkspaceInfo>("move_out_of_cloud"),
   githubAccount: () => invoke<GitHubUser | null>("github_account"),
   /** `attempt` is any number new to this run; pass it to finish and cancel too. */
   /** "browser" when this build signs in through the browser, "code" for the device flow. */
@@ -330,63 +308,177 @@ export const api = {
   githubSignInCancel: (attempt: number) => invoke<void>("github_sign_in_cancel", { attempt }),
   githubSignOut: () => invoke<void>("github_sign_out"),
   githubAccess: () => invoke<GitHubAccess>("github_access"),
-  /** A private repo for the open workspace, which then syncs with it instead of where it synced. */
-  githubCreateRepo: () => invoke<CreatedRepo>("github_create_repo"),
-  syncStatus: () => invoke<SyncStatus | null>("sync_status"),
-  syncNow: () => invoke<void>("sync_now"),
-  /** The first page is on screen: the first sync may start. */
+  /** The first page is on screen: the first syncs may start. */
   workspaceShown: () => invoke<void>("workspace_shown"),
-  listPages: () => invoke<PageSummary[]>("list_pages"),
-  readPage: (id: string) => invoke<Page>("read_page", { id }),
-  searchText: (query: string) => invoke<TextMatch[]>("search_text", { query }),
-  writePage: (id: string, base: string, body: string) => invoke<WriteResult>("write_page", { id, base, body }),
-  /** Save a pasted or dropped file in the page's `assets/`; returns the link to it for the page's text. */
-  addPageAsset: async (page: string, file: File) =>
-    invoke<string>("add_page_asset", new Uint8Array(await file.arrayBuffer()), {
-      headers: { page, name: encodeURIComponent(file.name || "image") },
-    }),
-  /** Copy the file at `path` under the workspace's `pages/` (see `assetPath`) to `dest`. */
-  savePageAsset: (path: string, dest: string) => invoke<void>("save_page_asset", { path, dest }),
-  createPage: (title: string, parent: string | null) => invoke<string>("create_page", { title, parent }),
-  /** Put a page under `parent` (null: the top level) with these positions; null removes one. */
-  movePage: (id: string, parent: string | null, positions: Record<string, number | null>) =>
-    invoke<void>("move_page", { id, parent, positions }),
-  importMarkdown: (sources: string[], parent: string | null) =>
-    invoke<ImportResult>("import_markdown", { sources, parent }),
-  /** A page that shows a database. With no databases yet in the workspace it gets a new one; otherwise it asks. */
-  createDatabasePage: (title: string, parent: string | null) =>
-    invoke<string>("create_database_page", { title, parent }),
-  setPageDatabase: (id: string, database: string) => invoke<void>("set_page_database", { id, database }),
-  /** Add or change a database page's view, or remove it with null. */
-  setPageView: (id: string, viewId: string, view: View | null) => invoke<void>("set_page_view", { id, viewId, view }),
-  /**
-   * A page's properties, the same for a regular page and a row. On a row
-   * they're its database's columns: adding or deleting one does it for
-   * every row.
-   */
-  addProperty: (id: string, name: string, type: ColumnType) => invoke<string>("add_page_property", { id, name, kind: type }),
-  updateProperty: (id: string, key: string, change: ColumnChange) =>
-    invoke<void>("update_page_property", {
-      id,
-      key,
-      name: change.name ?? null,
-      kind: change.type ?? null,
-      position: change.position ?? null,
-      options: change.options ?? null,
-    }),
-  deleteProperty: (id: string, key: string) => invoke<void>("delete_page_property", { id, key }),
-  /** null empties it. A select value that isn't a choice yet becomes one. */
-  setProperty: (id: string, key: string, value: CellValue | null) =>
-    invoke<void>("set_page_property_value", { id, key, value }),
-  /** Renames a page, or sets a row's title cell. */
-  renamePage: (id: string, title: string) => invoke<void>("rename_page", { id, title }),
-  setPageDisplay: <K extends PageDisplayKey>(id: string, key: K, value: PageDisplay[K]) =>
-    invoke<void>("set_page_display", { id, key, value }),
-  /** A database page takes its database along, unless another page shows it too. A row is deleted from its database. */
-  deletePage: (id: string) => invoke<void>("delete_page", { id }),
-  resolveConflict: (id: string, index: number, keep: number) =>
-    invoke<Page>("resolve_conflict", { id, index, keep }),
 };
+
+const spaces = new Map<string, ReturnType<typeof makeSpaceApi>>();
+
+/**
+ * What concerns one space, named by its folder (`WorkspaceInfo.path`): its
+ * pages, databases, chats and sync. The same object each time for a space,
+ * so it can be a dependency of an effect.
+ */
+export function spaceApi(workspace: string) {
+  let found = spaces.get(workspace);
+  if (!found) spaces.set(workspace, (found = makeSpaceApi(workspace)));
+  return found;
+}
+
+export type SpaceApi = ReturnType<typeof spaceApi>;
+
+function makeSpaceApi(workspace: string) {
+  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { workspace, ...args });
+  const api = {
+    workspace,
+    /** The space, read fresh: a sync may have renamed it. */
+    workspaceInfo: () => call<WorkspaceInfo>("workspace_info"),
+    showWorkspaceFolder: () => call<void>("show_workspace_folder"),
+    /** Rename the workspace on every device; folders and remotes keep their names. */
+    renameWorkspace: (name: string) => call<WorkspaceInfo>("rename_workspace", { name }),
+    /** Close it and take it off the list; its files stay. */
+    closeWorkspace: () => call<void>("close_workspace"),
+    /** Move it into a new folder inside `parent`. On failure it reopens where it was. */
+    moveWorkspace: (parent: string) => call<WorkspaceInfo>("move_workspace", { parent }),
+    workspaceDeletionInfo: () => call<DeletionInfo>("workspace_deletion_info"),
+    /** Move its folder to the Trash (and with `deleteRepo`, delete its GitHub repo first). */
+    deleteWorkspace: (deleteRepo: boolean) => call<void>("delete_workspace", { deleteRepo }),
+    setRemote: (url: string | null) => call<WorkspaceInfo>("set_remote", { url }),
+    /** Sync through a new `.docsync` folder in `folder`, instead of where it synced. */
+    syncThroughFolder: (folder: string) => call<WorkspaceInfo>("sync_through_folder", { folder }),
+    /** The sync folder moved: sync with it at `folder` (the `.docsync` folder or one above it). */
+    locateSyncFolder: (folder: string) => call<WorkspaceInfo>("locate_sync_folder", { folder }),
+    /** Move it out of the cloud folder it's in, syncing through it instead. */
+    moveOutOfCloud: () => call<WorkspaceInfo>("move_out_of_cloud"),
+    /** A private repo for it, which it then syncs with instead of where it synced. */
+    githubCreateRepo: () => call<CreatedRepo>("github_create_repo"),
+    syncStatus: () => call<SyncStatus | null>("sync_status"),
+    syncNow: () => call<void>("sync_now"),
+    /** Files changed on disk in this space: a sync pulled changes in, or another program edited them. */
+    onChanged: (handler: () => void): Promise<UnlistenFn> =>
+      listen<string>("workspace-changed", (e) => e.payload === workspace && handler()),
+    listPages: () => call<PageSummary[]>("list_pages"),
+    readPage: (id: string) => call<Page>("read_page", { id }),
+    searchText: (query: string) => call<TextMatch[]>("search_text", { query }),
+    writePage: (id: string, base: string, body: string) => call<WriteResult>("write_page", { id, base, body }),
+    /** Save a pasted or dropped file in the page's `assets/`; returns the link to it for the page's text. */
+    addPageAsset: async (page: string, file: File) =>
+      invoke<string>("add_page_asset", new Uint8Array(await file.arrayBuffer()), {
+        headers: { workspace: encodeURIComponent(workspace), page, name: encodeURIComponent(file.name || "image") },
+      }),
+    /** Copy the file at `path` under the workspace's `pages/` (see `assetPath`) to `dest`. */
+    savePageAsset: (path: string, dest: string) => call<void>("save_page_asset", { path, dest }),
+    createPage: (title: string, parent: string | null) => call<string>("create_page", { title, parent }),
+    /** Put a page under `parent` (null: the top level) with these positions; null removes one. */
+    movePage: (id: string, parent: string | null, positions: Record<string, number | null>) =>
+      call<void>("move_page", { id, parent, positions }),
+    importMarkdown: (sources: string[], parent: string | null) =>
+      call<ImportResult>("import_markdown", { sources, parent }),
+    /** A page that shows a database. With no databases yet in the workspace it gets a new one; otherwise it asks. */
+    createDatabasePage: (title: string, parent: string | null) =>
+      call<string>("create_database_page", { title, parent }),
+    setPageDatabase: (id: string, database: string) => call<void>("set_page_database", { id, database }),
+    /** Add or change a database page's view, or remove it with null. */
+    setPageView: (id: string, viewId: string, view: View | null) => call<void>("set_page_view", { id, viewId, view }),
+    /**
+     * A page's properties, the same for a regular page and a row. On a row
+     * they're its database's columns: adding or deleting one does it for
+     * every row.
+     */
+    addProperty: (id: string, name: string, type: ColumnType) => call<string>("add_page_property", { id, name, kind: type }),
+    updateProperty: (id: string, key: string, change: ColumnChange) =>
+      call<void>("update_page_property", {
+        id,
+        key,
+        name: change.name ?? null,
+        kind: change.type ?? null,
+        position: change.position ?? null,
+        options: change.options ?? null,
+      }),
+    deleteProperty: (id: string, key: string) => call<void>("delete_page_property", { id, key }),
+    /** null empties it. A select value that isn't a choice yet becomes one. */
+    setProperty: (id: string, key: string, value: CellValue | null) =>
+      call<void>("set_page_property_value", { id, key, value }),
+    /** Renames a page, or sets a row's title cell. */
+    renamePage: (id: string, title: string) => call<void>("rename_page", { id, title }),
+    setPageDisplay: <K extends PageDisplayKey>(id: string, key: K, value: PageDisplay[K]) =>
+      call<void>("set_page_display", { id, key, value }),
+    /** A database page takes its database along, unless another page shows it too. A row is deleted from its database. */
+    deletePage: (id: string) => call<void>("delete_page", { id }),
+    resolveConflict: (id: string, index: number, keep: number) => call<Page>("resolve_conflict", { id, index, keep }),
+  };
+  const dbApi = {
+    list: () => call<DatabaseSummary[]>("list_databases"),
+    read: (id: string) => call<Database>("read_database", { id }),
+    /** A new database with one text column, "Name". */
+    create: (name: string) => call<string>("create_database", { name }),
+    rename: (id: string, name: string) => call<void>("rename_database", { id, name }),
+    remove: (id: string) => call<void>("delete_database", { id }),
+    addColumn: (db: string, name: string, type: ColumnType) => call<string>("add_column", { db, name, kind: type }),
+    updateColumn: (db: string, column: string, change: ColumnChange) =>
+      call<void>("update_column", {
+        db,
+        column,
+        name: change.name ?? null,
+        kind: change.type ?? null,
+        position: change.position ?? null,
+        options: change.options ?? null,
+      }),
+    deleteColumn: (db: string, column: string) => call<void>("delete_column", { db, column }),
+    addRow: (db: string) => call<string>("add_row", { db }),
+    /** null empties the cell. A select value that isn't a choice yet becomes one. */
+    setCell: (db: string, row: string, column: string, value: CellValue | null) =>
+      call<void>("set_cell", { db, row, column, value }),
+    /** Put rows at positions in a view ordered by hand, by row id. */
+    setRowPositions: (db: string, view: string, positions: Record<string, number>) =>
+      call<void>("set_row_positions", { db, view, positions }),
+    deleteRow: (db: string, row: string) => call<void>("delete_row", { db, row }),
+  };
+  /** Chats with the AI about this space, kept on this device (src-tauri/src/chat.rs). */
+  const chatApi = {
+    /** Every chat, the one asked in last first, and the connected AI's name (null: nobody to ask). */
+    list: () => call<{ chats: ChatSummary[]; ai: string | null }>("chat_list"),
+    read: (chat: string) => call<ChatTurn[]>("chat_read", { chat }),
+    /**
+     * Ask the next question of `chat`, or the first of a new chat (null);
+     * `page` is the one that's open. The turn comes back at the end with its
+     * chat, also when the answer failed or was stopped (`aiApi.stop`): it
+     * says so itself.
+     */
+    ask: (chat: string | null, question: string, page: string | null, onProgress: (progress: ChatProgress) => void) => {
+      const channel = new Channel<ChatProgress>();
+      channel.onmessage = onProgress;
+      return call<{ chat: string; turn: ChatTurn }>("chat_ask", { chat, question, page, onProgress: channel });
+    },
+    /** Forget a chat on this device. */
+    delete: (chat: string) => call<void>("chat_delete", { chat }),
+  };
+  /** The connected AI, asked about this space. */
+  const askApi = {
+    /**
+     * Ask the connected AI about the workspace. `onEvent` gets the answer
+     * as it's written; the whole answer (Markdown) comes back at the end.
+     */
+    ask: (prompt: string, onEvent: (event: AiEvent) => void) => {
+      const channel = new Channel<AiEvent>();
+      channel.onmessage = onEvent;
+      return call<{ text: string }>("ai_ask", { prompt, onEvent: channel }).then((answer) => answer.text);
+    },
+    /**
+     * Have the connected AI rewrite `text`, a piece of a page as Markdown, as
+     * `instruction` says: a writing command on selected text
+     * (src-tauri/src/ai/writing.rs). `onText` gets what's written so far; all
+     * of it comes back at the end. It only answers: it can't reach the workspace.
+     */
+    write: (instruction: string, text: string, onText: (soFar: string) => void) => {
+      const channel = new Channel<string>();
+      let soFar = "";
+      channel.onmessage = (piece) => onText((soFar += piece));
+      return call<string>("ai_write", { instruction, text, onText: channel });
+    },
+  };
+  return { ...api, db: dbApi, chat: chatApi, ai: askApi };
+}
 
 /** What a database column holds; see docsync::database. */
 /** "title" is a database's title column: one per database, whose cell is the row page's title. */
@@ -443,34 +535,6 @@ export interface ColumnChange {
   options?: string[];
 }
 
-export const dbApi = {
-  list: () => invoke<DatabaseSummary[]>("list_databases"),
-  read: (id: string) => invoke<Database>("read_database", { id }),
-  /** A new database with one text column, "Name". */
-  create: (name: string) => invoke<string>("create_database", { name }),
-  rename: (id: string, name: string) => invoke<void>("rename_database", { id, name }),
-  remove: (id: string) => invoke<void>("delete_database", { id }),
-  addColumn: (db: string, name: string, type: ColumnType) => invoke<string>("add_column", { db, name, kind: type }),
-  updateColumn: (db: string, column: string, change: ColumnChange) =>
-    invoke<void>("update_column", {
-      db,
-      column,
-      name: change.name ?? null,
-      kind: change.type ?? null,
-      position: change.position ?? null,
-      options: change.options ?? null,
-    }),
-  deleteColumn: (db: string, column: string) => invoke<void>("delete_column", { db, column }),
-  addRow: (db: string) => invoke<string>("add_row", { db }),
-  /** null empties the cell. A select value that isn't a choice yet becomes one. */
-  setCell: (db: string, row: string, column: string, value: CellValue | null) =>
-    invoke<void>("set_cell", { db, row, column, value }),
-  /** Put rows at positions in a view ordered by hand, by row id. */
-  setRowPositions: (db: string, view: string, positions: Record<string, number>) =>
-    invoke<void>("set_row_positions", { db, view, positions }),
-  deleteRow: (db: string, row: string) => invoke<void>("delete_row", { db, row }),
-};
-
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export interface LogEntry {
@@ -489,7 +553,7 @@ export interface DevInfo {
   debugBuild: boolean;
   os: string;
   git: string | null;
-  workspace: WorkspaceInfo | null;
+  workspaces: WorkspaceInfo[];
 }
 
 export const devApi = {
@@ -537,27 +601,6 @@ export const aiApi = {
   /** Opens the provider's sign-in in the browser; resolves when that's done or cancelled. */
   signIn: (id: string) => invoke<AiProvider>("ai_sign_in", { id }),
   signInCancel: () => invoke<void>("ai_sign_in_cancel"),
-  /**
-   * Ask the connected AI about the open workspace. `onEvent` gets the answer
-   * as it's written; the whole answer (Markdown) comes back at the end.
-   */
-  ask: (prompt: string, onEvent: (event: AiEvent) => void) => {
-    const channel = new Channel<AiEvent>();
-    channel.onmessage = onEvent;
-    return invoke<{ text: string }>("ai_ask", { prompt, onEvent: channel }).then((answer) => answer.text);
-  },
-  /**
-   * Have the connected AI rewrite `text`, a piece of a page as Markdown, as
-   * `instruction` says: a writing command on selected text
-   * (src-tauri/src/ai/writing.rs). `onText` gets what's written so far; all
-   * of it comes back at the end. It only answers: it can't reach the workspace.
-   */
-  write: (instruction: string, text: string, onText: (soFar: string) => void) => {
-    const channel = new Channel<string>();
-    let soFar = "";
-    channel.onmessage = (piece) => onText((soFar += piece));
-    return invoke<string>("ai_write", { instruction, text, onText: channel });
-  },
   /** Stop the answer being written: here, in the chat or for a writing command. */
   stop: () => invoke<void>("ai_stop"),
 };
@@ -602,26 +645,6 @@ export interface ChatSummary {
   asked: number;
 }
 
-/** Chats with the AI about the open workspace, kept on this device (src-tauri/src/chat.rs). */
-export const chatApi = {
-  /** Every chat, the one asked in last first, and the connected AI's name (null: nobody to ask). */
-  list: () => invoke<{ chats: ChatSummary[]; ai: string | null }>("chat_list"),
-  read: (chat: string) => invoke<ChatTurn[]>("chat_read", { chat }),
-  /**
-   * Ask the next question of `chat`, or the first of a new chat (null);
-   * `page` is the one that's open. The turn comes back at the end with its
-   * chat, also when the answer failed or was stopped (`aiApi.stop`): it
-   * says so itself.
-   */
-  ask: (chat: string | null, question: string, page: string | null, onProgress: (progress: ChatProgress) => void) => {
-    const channel = new Channel<ChatProgress>();
-    channel.onmessage = onProgress;
-    return invoke<{ chat: string; turn: ChatTurn }>("chat_ask", { chat, question, page, onProgress: channel });
-  },
-  /** Forget a chat on this device. */
-  delete: (chat: string) => invoke<void>("chat_delete", { chat }),
-};
-
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */
 export const updates = {
   /** The version installed and waiting for a restart, if any. */
@@ -631,16 +654,18 @@ export const updates = {
 };
 
 export const events = {
-  onSyncStatus: (handler: (status: SyncStatus) => void): Promise<UnlistenFn> =>
-    listen<SyncStatus>("sync-status", (e) => handler(e.payload)),
-  /** Files changed on disk: a sync pulled changes in, or another program edited them. */
-  onWorkspaceChanged: (handler: () => void): Promise<UnlistenFn> => listen("workspace-changed", () => handler()),
+  /** A space's sync status changed. */
+  onSyncStatus: (handler: (workspace: string, status: SyncStatus) => void): Promise<UnlistenFn> =>
+    listen<{ workspace: string; status: SyncStatus }>("sync-status", (e) => handler(e.payload.workspace, e.payload.status)),
+  /** Files changed on disk in a space: a sync pulled changes in, or another program edited them. */
+  onWorkspaceChanged: (handler: (workspace: string) => void): Promise<UnlistenFn> =>
+    listen<string>("workspace-changed", (e) => handler(e.payload)),
   /** Where the workspace is kept changed: this device followed a move, or can't yet. */
   onWorkspaceInfo: (handler: (info: WorkspaceInfo) => void): Promise<UnlistenFn> =>
     listen<WorkspaceInfo>("workspace-info", (e) => handler(e.payload)),
   /** An AI agent asked for a page to be shown (the MCP server's `show_page`). */
-  onShowPage: (handler: (id: string) => void): Promise<UnlistenFn> =>
-    listen<string>("show-page", (e) => handler(e.payload)),
+  onShowPage: (handler: (workspace: string, id: string) => void): Promise<UnlistenFn> =>
+    listen<{ workspace: string; page: string }>("show-page", (e) => handler(e.payload.workspace, e.payload.page)),
   /** Signed out without asking, e.g. the sign-in was revoked on GitHub. */
   onAccountChanged: (handler: () => void): Promise<UnlistenFn> => listen("account-changed", () => handler()),
   /** The browser sign-in moved on to GitHub's install page. */
