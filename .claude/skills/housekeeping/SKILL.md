@@ -95,6 +95,12 @@ piece of code.
      (`apps/desktop/git.json`, which says how to update it), the actions
      in `.github/workflows/`, and the Rust and Node versions CI uses.
      `@types/node` follows that Node version, not the newest.
+     `release.yml` pins its actions to a commit: `gh api
+     repos/<owner>/<action>/commits/<tag> --jq .sha` gives a tag's.
+   - An update also moves what the package itself depends on, so run the
+     checks even for a patch. When cargo keeps a crate back without saying
+     why, ask for it by name: `cargo update -p <crate> --precise <version>`
+     prints what stands in the way.
 
    Updates are done by hand, here: take the patch and minor ones together
    in one PR, with every check under "Checks" run. A major version, or an

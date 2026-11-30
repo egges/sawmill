@@ -142,6 +142,27 @@ Follow these whenever you work in this repo.
   git only gets the token for commands that reach the remote
   (`github::git_config`).
 
+- Reading an image's pixels in a canvas needs `crossOrigin = "anonymous"`
+  and a CORS header: `page-asset:` is another origin than the window, and
+  sends none. Image crops avoid this by not touching pixels (imageView.ts).
+- Every colour comes from the brand (brand/README.md, brand/tokens.css),
+  also in the editor package and in things copied from another app's look
+  (the Notion-style crop panel): no stock greys or blues. In the editor,
+  use its `--page-*` variables so light and dark mode both work (the app
+  maps them to its theme in styles/base.css); its primary button is
+  `--page-accent` with `--page-accent-text`.
+- The logo, spinner, favicon, icon sources and `logoShapes.ts` all come
+  from `brand/build.py`: change it and run it, never one file by hand. The
+  PNGs (brand/logo/png, brand/images) are WebKit screenshots with
+  `playwright-core@1.49.1` (`omitBackground: true` for transparent ones);
+  give such a page `<meta charset="utf-8">` or "…" comes out garbled.
+- The window's styles are in `apps/desktop/src/styles/`, one file per part
+  of the window; app.css only imports them, and their order is the cascade.
+  Put a rule in the file for its part, and check a move between files
+  doesn't change which rule wins.
+- `textarea` doesn't take the app's font by itself (styles/base.css sets
+  it for `button` and `input` only): give it `font: inherit`.
+
 ## Trying the MCP server
 
 - By hand: pipe JSON-RPC lines into `src-tauri/target/debug/sawmill mcp
@@ -192,26 +213,6 @@ Follow these whenever you work in this repo.
   can be tried from a throwaway cargo test as it is: call
   `ai::writing::write` with `claude_code::CLAUDE`, with the session
   variables removed (`env -u CLAUDECODE ... cargo test`).
-- Reading an image's pixels in a canvas needs `crossOrigin = "anonymous"`
-  and a CORS header: `page-asset:` is another origin than the window, and
-  sends none. Image crops avoid this by not touching pixels (imageView.ts).
-- Every colour comes from the brand (brand/README.md, brand/tokens.css),
-  also in the editor package and in things copied from another app's look
-  (the Notion-style crop panel): no stock greys or blues. In the editor,
-  use its `--page-*` variables so light and dark mode both work (the app
-  maps them to its theme in styles/base.css); its primary button is
-  `--page-accent` with `--page-accent-text`.
-- The logo, spinner, favicon, icon sources and `logoShapes.ts` all come
-  from `brand/build.py`: change it and run it, never one file by hand. The
-  PNGs (brand/logo/png, brand/images) are WebKit screenshots with
-  `playwright-core@1.49.1` (`omitBackground: true` for transparent ones);
-  give such a page `<meta charset="utf-8">` or "…" comes out garbled.
-- The window's styles are in `apps/desktop/src/styles/`, one file per part
-  of the window; app.css only imports them, and their order is the cascade.
-  Put a rule in the file for its part, and check a move between files
-  doesn't change which rule wins.
-- `textarea` doesn't take the app's font by itself (styles/base.css sets
-  it for `button` and `input` only): give it `font: inherit`.
 
 ## Testing the editor
 
