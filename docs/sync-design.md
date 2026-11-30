@@ -329,6 +329,19 @@ deletes files. Paths are compared through their real location, so the same
 folder is never listed twice. The code is in
 `apps/desktop/src-tauri/src/workspaces.rs`.
 
+The list is also what the app trusts. A workspace's folder holds its own Git
+settings (`.git/config`), and Git lets those name programs to run: a folder
+that came from someone else could start one the first time it syncs. A
+workspace the app makes or joins gets those settings written fresh. One that
+is already in a folder, and isn't on the list, opens only after the person
+says they trust the folder ("Open it…" on the welcome screen, and
+"Locate…"): the window asks (`trust.ts`), and the backend refuses to open it
+without that answer (`check_trust` in `commands/workspace.rs`), so Git never
+runs there first. A workspace that was closed and is added again is asked
+about once more: the app can't tell what happened to its folder meanwhile.
+The MCP server (`sawmill mcp <folder>`) opens the folder it's given without
+asking; the app only starts it for workspaces on the list.
+
 "Move…" in the sync panel moves the open workspace into a new folder, named
 after it, inside a folder the user picks. It first stops the worker and the
 file watcher, which waits for a running sync and commits pending edits, so

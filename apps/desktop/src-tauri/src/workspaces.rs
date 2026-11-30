@@ -157,6 +157,16 @@ impl AppSettings {
         });
     }
 
+    /// Whether the person has to say they trust the folder `path` before
+    /// it opens: it already holds a workspace, and it isn't on this
+    /// device's list. A workspace's folder brings its own Git settings
+    /// (`.git/config`), and those can start programs when Git runs there.
+    /// The ones on the list were made or joined here, which writes those
+    /// settings fresh, or were agreed to before.
+    pub fn asks_trust(&self, path: &Path) -> bool {
+        is_workspace(path) && !self.workspaces.iter().any(|w| same(&w.path, path))
+    }
+
     /// Keep the remembered name up to date (it may arrive with a sync).
     pub fn renamed(&mut self, path: &Path, name: &str) {
         for w in &mut self.workspaces {
@@ -339,6 +349,30 @@ mod tests {
         assert!(unsynced(&git, &root), "uncommitted");
         run(&root, &["commit", "-qam", "b"]);
         assert!(unsynced(&git, &root), "not pushed");
+    }
+
+    #[test]
+    fn only_a_workspace_from_elsewhere_asks_for_trust() {
+        let dir = tempfile::tempdir().unwrap();
+        let ours = workspace_in(dir.path(), "Ours");
+        let theirs = workspace_in(dir.path(), "Theirs");
+        let mut s = AppSettings::default();
+        s.opened(&ours, "Ours", 1);
+        assert!(
+            !s.asks_trust(&ours),
+            "on the list: made, joined or agreed to here"
+        );
+        assert!(s.asks_trust(&theirs), "a workspace this device hasn't seen");
+        // Nothing of its own comes with a folder the app still has to fill.
+        let empty = dir.path().join("New");
+        fs::create_dir_all(&empty).unwrap();
+        assert!(!s.asks_trust(&empty));
+        assert!(!s.asks_trust(&dir.path().join("not there yet")));
+        // Once agreed to and opened, it's on the list; closed, it asks again.
+        s.opened(&theirs, "Theirs", 2);
+        assert!(!s.asks_trust(&theirs));
+        s.forget(&theirs);
+        assert!(s.asks_trust(&theirs));
     }
 
     #[test]

@@ -260,8 +260,17 @@ interface CreatedRepo {
 export const api = {
   /** Open every space on this device's list that isn't open yet; the list, in the sidebar's order. */
   openWorkspaces: () => invoke<WorkspaceEntry[]>("open_workspaces"),
-  /** Open a space and add it to the list (or open it again where it was). */
-  openWorkspace: (path: string) => invoke<WorkspaceInfo>("open_workspace", { path }),
+  /**
+   * Whether to ask before opening this folder: it holds a workspace that
+   * isn't on this device's list (see `openFolder` in trust.ts).
+   */
+  workspaceAsksTrust: (path: string) => invoke<boolean>("workspace_asks_trust", { path }),
+  /**
+   * Open a space and add it to the list (or open it again where it was).
+   * `trusted`: the person agreed to open a workspace from elsewhere; a
+   * folder the person chose goes through `openFolder` (trust.ts) instead.
+   */
+  openWorkspace: (path: string, trusted = false) => invoke<WorkspaceInfo>("open_workspace", { path, trusted }),
   cloneWorkspace: (url: string, path: string) => invoke<WorkspaceInfo>("clone_workspace", { url, path }),
   /** A new workspace in the app's own data folder. */
   createWorkspace: (name: string) => invoke<WorkspaceInfo>("create_workspace", { name }),
@@ -280,8 +289,9 @@ export const api = {
   reorderWorkspaces: (order: string[]) => invoke<void>("reorder_workspaces", { order }),
   /** Take a workspace off the list; its files stay where they are. */
   forgetWorkspace: (path: string) => invoke<void>("forget_workspace", { path }),
-  /** The workspace listed at `from` is now in `to`: open it there. */
-  locateWorkspace: (from: string, to: string) => invoke<WorkspaceInfo>("locate_workspace", { from, to }),
+  /** The workspace listed at `from` is now in `to`: open it there. Called through `locateFolder` (trust.ts). */
+  locateWorkspace: (from: string, to: string, trusted = false) =>
+    invoke<WorkspaceInfo>("locate_workspace", { from, to, trusted }),
   /** Installed cloud folders and the workspaces in them. */
   cloudFolders: () => invoke<CloudFolders>("cloud_folders"),
   /** Where a new `<name>.docsync` folder in `folder` would go. */
