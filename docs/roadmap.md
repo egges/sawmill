@@ -415,7 +415,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       Docs, Word and Notion keeps headings, lists, tables, links and
       images as blocks; pasted Markdown becomes blocks too, and ⌘⇧V pastes
       plain text. Pasting a link over selected text makes it a link.
-- [x] **Side peek.** (#162)
+- [x] **Side peek.** (#162, PR #164)
 - [ ] **Trash.** Deleting a page (or a database page with its rows) puts
       it in a Trash at the bottom of the sidebar instead of removing it for
       good, with "Restore" and "Delete forever". The AI chat can't delete
