@@ -13,7 +13,7 @@ npm run typecheck
 (cd src-tauri && cargo test)
 ```
 
-Needs Rust 1.90+ and Node 24+. The app ships with its own Git: `tauri build`
+Needs Rust 1.91+ and Node 24+. The app ships with its own Git: `tauri build`
 runs `npm run fetch-git` first, which downloads GitHub Desktop's portable Git
 ([dugite-native](https://github.com/desktop/dugite-native), pinned with hashes
 in `git.json`) for the target platform into `src-tauri/git`, leaving out Git
