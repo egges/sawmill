@@ -11,6 +11,7 @@ export const SHORTCUTS = {
   previousPage: { keys: "mod+alt+arrowup", label: "Previous page" },
   nextPage: { keys: "mod+alt+arrowdown", label: "Next page" },
   deletePage: { keys: "mod+shift+backspace", label: "Delete page" },
+  togglePeek: { keys: "mod+shift+enter", label: "Database row: side peek or full page" },
   syncNow: { keys: "mod+s", label: "Save and sync now" },
   showShortcuts: { keys: "mod+/", label: "Keyboard shortcuts" },
   toggleChat: { keys: "mod+l", label: "Show or hide the AI chat" },
@@ -53,6 +54,10 @@ export const BLOCK_KEYS: { label: string; keys: string[] }[] = [
 ];
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** Whether "mod" (⌘ on macOS, Ctrl elsewhere) is held during a click or key press. */
+export const modHeld = (event: { metaKey: boolean; ctrlKey: boolean }, mac = isMac) =>
+  mac ? event.metaKey : event.ctrlKey;
 
 /**
  * The key an event is for, by physical key where it matters: with ⌥ held,
@@ -124,6 +129,33 @@ export function keysLabel(keys: string, mac = isMac): string {
 /** A tooltip such as "Copy (⌘⇧C)". */
 export function tip(text: string, id: ShortcutId): string {
   return `${text} (${keysLabel(SHORTCUTS[id].keys)})`;
+}
+
+/**
+ * Mark the window while "mod" is held (`data-mod-held` on <html>), so what a
+ * ⌘-click would do can show before the click: a database row opens as the
+ * full page. Pointer moves catch a key let go while the window was away.
+ */
+export function useModHeldMark() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const mark = (held: boolean) => {
+      if (held !== root.hasAttribute("data-mod-held")) root.toggleAttribute("data-mod-held", held);
+    };
+    const onEvent = (e: KeyboardEvent | PointerEvent) => mark(modHeld(e));
+    const clear = () => mark(false);
+    window.addEventListener("keydown", onEvent, true);
+    window.addEventListener("keyup", onEvent, true);
+    window.addEventListener("pointermove", onEvent, true);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", onEvent, true);
+      window.removeEventListener("keyup", onEvent, true);
+      window.removeEventListener("pointermove", onEvent, true);
+      window.removeEventListener("blur", clear);
+      clear();
+    };
+  }, []);
 }
 
 /**

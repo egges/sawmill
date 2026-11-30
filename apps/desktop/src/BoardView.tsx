@@ -1,7 +1,7 @@
 // A database as a board: a lane per choice of a select column (or checked
 // and not, for a checkbox column), a card per row. Drag a card to another
 // lane to change its value, and up or down to put it where you want it;
-// click it to open the row as a page. Which column the board groups by is
+// click it to open the row as a page beside the board, ⌘-click in place of it. Which column the board groups by is
 // kept on the page's view (DatabasePageView.tsx), and the cards' order is
 // the view's own too, kept on each row (boards.ts). A sorted board keeps
 // its sort's order: dragging a card to another place in its lane offers to
@@ -10,7 +10,7 @@
 // Like TableView, it edits nothing itself: every change goes to `actions`.
 import { ask } from "@tauri-apps/plugin-dialog";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Columns3, Plus } from "lucide-react";
+import { Check, Columns3, Maximize2, Plus } from "lucide-react";
 import type { Column, Database, Row, View } from "./api.ts";
 import {
   type Lane,
@@ -23,7 +23,8 @@ import {
   viewOrder,
 } from "./boards.ts";
 import { TYPE_ICONS } from "./DatabaseCell.tsx";
-import { cellText, optionTone, sortRows } from "./databases.ts";
+import { type OpenMode, cellText, optionTone, sortRows } from "./databases.ts";
+import { modHeld } from "./shortcuts.ts";
 import type { DatabaseActions } from "./useDatabase.ts";
 
 /** A card being dragged: where it came from, where the pointer is, and where it would land. */
@@ -98,8 +99,8 @@ export function BoardView({
   onGroupBy: (column: string) => void;
   /** Change the view's sort; null removes it, leaving the cards in their own order. */
   onSort: (sort: View["sort"]) => void;
-  /** Open a row as a page. */
-  onOpenRow: (row: string) => void;
+  /** Open a row as a page: beside the board (a click), or in place of it (⌘-click). */
+  onOpenRow: (row: string, mode: OpenMode) => void;
 }) {
   const column = boardColumn(database, view);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -187,7 +188,7 @@ export function BoardView({
     const id = await actions.addRow();
     if (!id) return;
     if (lane.value !== null) actions.setCell(id, column.id, lane.value);
-    onOpenRow(id);
+    onOpenRow(id, "peek");
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>, row: Row, lane: Lane) => {
@@ -215,7 +216,7 @@ export function BoardView({
     stopDrag();
     if (!p) return;
     if (!d) {
-      onOpenRow(p.row);
+      onOpenRow(p.row, modHeld(e) ? "page" : "peek");
       return;
     }
     const drop = dropAt(e.clientX, e.clientY, d.row);
@@ -297,7 +298,7 @@ export function BoardView({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={stopDrag}
-              onOpen={() => onOpenRow(row.id)}
+              onOpen={(mode) => onOpenRow(row.id, mode)}
             />,
           );
         }
@@ -347,7 +348,7 @@ function Card({
   title: Column | null;
   group: Column;
   dragging: boolean;
-  onOpen: () => void;
+  onOpen: (mode: OpenMode) => void;
   onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void;
   onPointerMove: (e: ReactPointerEvent<HTMLElement>) => void;
   onPointerUp: (e: ReactPointerEvent<HTMLElement>) => void;
@@ -363,12 +364,16 @@ function Card({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onOpen();
+          onOpen(modHeld(e) ? "page" : "peek");
         }
       }}
       {...pointer}
     >
       <CardContent row={row} columns={columns} title={title} group={group} />
+      {/* Shown with ⌘ held: a click opens the full page, not the side peek. */}
+      <span className="board-card-full" aria-hidden>
+        <Maximize2 size={12} /> Full page
+      </span>
     </div>
   );
 }

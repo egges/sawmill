@@ -21,6 +21,7 @@ import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { importNotice } from "./importing.ts";
 import { log } from "./devlog.ts";
+import { PagePeek } from "./PagePeek.tsx";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
 import { linkTarget } from "./links.ts";
 import type { PageMove } from "./pageMoves.ts";
@@ -29,7 +30,7 @@ import { chatLayout, chatOpen } from "./preferences.ts";
 import { Search } from "./Search.tsx";
 import { Settings, type SettingsSection } from "./Settings.tsx";
 import type { SearchAction } from "./search.ts";
-import { inCodeBlock, useShortcuts } from "./shortcuts.ts";
+import { inCodeBlock, useModHeldMark, useShortcuts } from "./shortcuts.ts";
 import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { CHAT_WIDTH, useChatWidth, useSidebarLayout } from "./sidebarLayout.ts";
@@ -327,6 +328,7 @@ function WorkspaceView({
 
   const select = async (space: string, id: string | null, find: string | null = null) => {
     await page.current?.flush();
+    setPeek(null);
     setReveal(find);
     setChosenSpace(space);
     setSelected(id ? { space, page: id } : null);
@@ -411,6 +413,14 @@ function WorkspaceView({
     [selectedPage],
   );
   const reloadCurrent = useCallback(() => void reload(currentRef.current), [reload]);
+  // A database's row open beside its database page (a side peek), shown
+  // only while that page is: opening another page puts it away.
+  const [peek, setPeek] = useState<{ space: string; host: string; row: string } | null>(null);
+  const shownPeek = peek && peek.space === selected?.space && peek.host === selected.page ? peek.row : null;
+  const closePeek = useCallback(() => setPeek(null), []);
+  const peekRow = (row: string) => selected && setPeek({ space: selected.space, host: selected.page, row });
+  /** Open a row as the page itself; its title may be new, so the page list is read first. */
+  const openRow = (row: string) => void reload(current.path).then(() => select(current.path, row));
   // The first page is on screen (or there's none to show): the first syncs
   // wait for that, so they don't hold up reading the page.
   const shown = useRef(false);
@@ -435,6 +445,8 @@ function WorkspaceView({
   };
   const openDisplay = display && display.id === selectedPage ? display.display : null;
   const shownPages = currentPages ?? [];
+  // The row on show as a page, if it is one, and the database page it belongs to.
+  const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
   const step = (by: 1 | -1) => {
     const order = displayOrder(shownPages.filter((p) => p.kind !== "row"));
@@ -464,6 +476,7 @@ function WorkspaceView({
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
+  useModHeldMark();
   useShortcuts(adding ? {} : {
     search: () => setDialog((d) => (d === "search" ? null : "search")),
     toggleSidebar: sidebar.toggle,
@@ -480,6 +493,15 @@ function WorkspaceView({
       log("info", "ui", "Save and sync requested from the keyboard");
       void page.current?.flush().then(() => open.forEach((w) => void spaceApi(w.path).syncNow()));
     },
+    // A row beside its database ⇄ the row as the page.
+    togglePeek: shownPeek
+      ? () => openRow(shownPeek)
+      : shownRow
+        ? () => {
+            const { space } = selected!;
+            void select(space, shownRow.parent!).then(() => setPeek({ space, host: shownRow.parent!, row: shownRow.id }));
+          }
+        : undefined,
     toggleDevPanel: dev.enabled ? dev.toggle : undefined,
     toggleDevPanelSize: dev.enabled ? dev.toggleSize : undefined,
   });
@@ -570,7 +592,8 @@ function WorkspaceView({
                   await reload(current.path);
                 }}
                 onError={setError}
-                onOpenPage={(id) => void reload(current.path).then(() => select(current.path, id))}
+                onOpenPage={openRow}
+                onPeekPage={peekRow}
                 reader={reader}
               />
             ) : listed && (
@@ -584,6 +607,18 @@ function WorkspaceView({
               </div>
             )}
           </div>
+          {shownPeek && (
+            <PagePeek
+              id={shownPeek}
+              diskVersion={diskVersion}
+              reader={reader}
+              onOpenLink={openLink}
+              onRenamed={reloadCurrent}
+              onError={setError}
+              onOpenPage={openRow}
+              onClose={closePeek}
+            />
+          )}
         </main>
         {chatUsed && (
           <ChatPanel

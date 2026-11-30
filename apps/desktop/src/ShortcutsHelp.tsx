@@ -36,6 +36,16 @@ export function ShortcutsHelp({ devPanel, onClose }: { devPanel: boolean; onClos
               select text, or type <kbd>/</kbd>
             </dd>
           </div>
+          <div className="shortcut-row">
+            <dt>Open a database row beside it</dt>
+            <dd>“Open” after its name, or click a card</dd>
+          </div>
+          <div className="shortcut-row">
+            <dt>Open a database row in place of it</dt>
+            <dd>
+              <kbd>{keysLabel("mod")}</kbd>-click the row or card
+            </dd>
+          </div>
         </dl>
         <h3>Blocks</h3>
         <dl>

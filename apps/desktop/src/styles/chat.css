@@ -3,6 +3,8 @@
 /* ---- main ---------------------------------------------------------------- */
 
 .main {
+  /* Holds the side peek (peek.css). */
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;

@@ -862,14 +862,34 @@
   text-align: left;
 }
 
-/* Rows open as pages: the gutter has room for "open" and "delete". */
-.db-table.openable .db-gutter {
-  width: 60px;
-  min-width: 60px;
+/* Rows open as pages: "Open" after the row's name, shown on hover, as in Notion. */
+.db-cell:has(> .db-row-open) {
+  position: relative;
 }
 
 .db-row-open {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
   display: none;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: var(--shadow-control);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.db-row-open:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 .db-table tr:hover .db-row-open,
@@ -877,11 +897,60 @@
   display: inline-flex;
 }
 
-.db-table.openable tr:hover .db-row-number,
-.db-table.openable tr:has(.db-row-open:focus-visible) .db-row-number {
+.db-row-open > span {
+  display: contents;
+}
+
+.db-row-open > .db-row-open-full {
   display: none;
 }
 
-.db-table.openable tr:hover .db-row-delete {
-  margin: 0;
+/* ⌘ held: a click anywhere in the row opens the full page (TableView.tsx),
+   so the row reads as a link and its button says "Full page". */
+[data-mod-held] .db-table tbody tr:hover .db-cell,
+[data-mod-held] .db-table tbody tr:hover .db-cell * {
+  cursor: pointer;
+}
+
+[data-mod-held] .db-table tbody tr:hover .type-title .db-cell-input {
+  text-decoration: underline;
+}
+
+[data-mod-held] .db-table tr:hover .db-row-open {
+  color: var(--text);
+}
+
+[data-mod-held] .db-row-open > .db-row-open-peek {
+  display: none;
+}
+
+[data-mod-held] .db-row-open > .db-row-open-full {
+  display: contents;
+}
+
+/* The same on a board's card. */
+.board-card {
+  position: relative;
+}
+
+.board-card-full {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: var(--shadow-control);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+[data-mod-held] .board-card:hover .board-card-full {
+  display: inline-flex;
 }

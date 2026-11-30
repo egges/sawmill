@@ -17,6 +17,7 @@ import {
 } from "./api.ts";
 import { BoardView } from "./BoardView.tsx";
 import { groupableColumns, newViewName, nextViewPosition } from "./boards.ts";
+import type { OpenMode } from "./databases.ts";
 import { log } from "./devlog.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import type { PageViewHandle } from "./PageView.tsx";
@@ -68,6 +69,7 @@ export function DatabasePageView({
   onDeleted,
   onError,
   onOpenPage,
+  onPeekPage,
   ref,
 }: {
   id: string;
@@ -79,8 +81,10 @@ export function DatabasePageView({
   onDisplay: (display: PageDisplay) => void;
   onDeleted: () => void;
   onError: (message: string) => void;
-  /** Open a row as a page. */
+  /** Open a row as a page, in place of this one. */
   onOpenPage: (id: string) => void;
+  /** Open a row as a page beside this one; without it, rows open in place. */
+  onPeekPage?: (id: string) => void;
   ref?: Ref<PageViewHandle>;
 }) {
   const api = useSpace();
@@ -209,6 +213,8 @@ export function DatabasePageView({
     }
   };
 
+  const openRow = (row: string, mode: OpenMode) => (mode === "peek" && onPeekPage ? onPeekPage : onOpenPage)(row);
+
   const shownDisplay = display ?? initial.display;
   return (
     <article
@@ -262,7 +268,7 @@ export function DatabasePageView({
                   actions={actions}
                   onGroupBy={(groupBy) => saveView({ ...view, groupBy }, view.id)}
                   onSort={(sort) => saveView({ ...view, sort }, view.id)}
-                  onOpenRow={onOpenPage}
+                  onOpenRow={openRow}
                 />
               ) : (
                 <TableView
@@ -270,7 +276,7 @@ export function DatabasePageView({
                   actions={actions}
                   sort={view.sort}
                   onSort={(sort) => saveView({ ...view, sort }, view.id)}
-                  onOpenRow={onOpenPage}
+                  onOpenRow={openRow}
                 />
               )}
             </div>

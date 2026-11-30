@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SHORTCUTS, keysLabel, matches } from "./shortcuts.ts";
+import { SHORTCUTS, keysLabel, matches, modHeld } from "./shortcuts.ts";
 
 type Init = { code: string; key?: string; meta?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean };
 const press = ({ code, key = "", meta = false, ctrl = false, shift = false, alt = false }: Init) =>
@@ -46,4 +46,11 @@ test("labels", () => {
   expect(keysLabel("mod+alt+arrowdown", true)).toBe("⌘⌥↓");
   expect(keysLabel("mod+shift+backspace", false)).toBe("Ctrl+Shift+Backspace");
   expect(keysLabel("mod+\\", true)).toBe("⌘\\");
+});
+
+test("modHeld is ⌘ on macOS and Ctrl elsewhere", () => {
+  expect(modHeld({ metaKey: true, ctrlKey: false }, true)).toBe(true);
+  expect(modHeld({ metaKey: false, ctrlKey: true }, true)).toBe(false);
+  expect(modHeld({ metaKey: false, ctrlKey: true }, false)).toBe(true);
+  expect(modHeld({ metaKey: true, ctrlKey: false }, false)).toBe(false);
 });
