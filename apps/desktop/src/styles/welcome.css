@@ -86,7 +86,6 @@ label.kept-in-row {
 }
 
 .places-title {
-  font-size: 15px;
   margin: 24px 0 8px;
 }
 
@@ -126,11 +125,6 @@ label.kept-in-row {
   background: var(--hover);
 }
 
-.place-head:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .radio {
   flex: none;
   width: 14px;
@@ -151,7 +145,6 @@ label.kept-in-row {
 }
 
 .place-body h3 {
-  font-size: 13px;
   margin: 4px 0 0;
 }
 
@@ -197,11 +190,6 @@ label.kept-in-row {
 .choice:hover:not(:disabled) {
   border-color: var(--accent);
   transform: translateY(-1px);
-}
-
-.choice:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 .choice:disabled {
@@ -340,7 +328,6 @@ label.kept-in-row {
 }
 
 .card h2 {
-  font-size: 15px;
   margin: 0 0 4px;
 }
 

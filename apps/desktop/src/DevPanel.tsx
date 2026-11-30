@@ -9,6 +9,7 @@ import { type DevInfo, type LogEntry, type LogLevel, devApi, events } from "./ap
 import { DatabasesPanel } from "./DatabasesPanel.tsx";
 import { devLog } from "./preferences.ts";
 import { tip, useShortcuts } from "./shortcuts.ts";
+import type { Slide } from "./slide.ts";
 import { WINDOW_MOVE_ONLY } from "./windowChrome.ts";
 
 /** The panel's sections. */
@@ -139,12 +140,15 @@ const TABS: { tab: DevTab; label: string }[] = [
 ];
 
 export function DevPanel({
+  slide,
   maximized,
   tab,
   onTab,
   onToggleSize,
   onClose,
 }: {
+  /** It slides up from the bottom of the window, and back down. */
+  slide: Slide<HTMLElement>;
   maximized: boolean;
   tab: DevTab;
   onTab: (tab: DevTab) => void;
@@ -233,8 +237,10 @@ export function DevPanel({
 
   return (
     <section
-      className={"dev-panel" + (maximized ? " maximized" : "")}
+      ref={slide.ref}
+      className={"dev-panel slides-up" + (slide.closing ? " closing" : "") + (maximized ? " maximized" : "")}
       style={maximized ? undefined : { height }}
+      inert={slide.closing}
       aria-label="Developer panel"
     >
       {!maximized && <div className="dev-resize" onMouseDown={startResize} />}

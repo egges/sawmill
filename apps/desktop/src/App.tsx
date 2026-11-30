@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { message } from "@tauri-apps/plugin-dialog";
@@ -34,6 +34,7 @@ import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { CHAT_WIDTH, useChatWidth, useSidebarLayout } from "./sidebarLayout.ts";
 import { notesSeen, unseenRelease } from "./releaseNotes.ts";
+import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
@@ -167,6 +168,7 @@ function WorkspaceView({
     setErrorState(message);
   }, []);
   const dev = useDevPanel();
+  const devSlide = useSlide<HTMLElement>(dev.open);
   // Who is reading: in a conflict block, their own versions say "You".
   const reader = {
     person: current.person,
@@ -485,7 +487,14 @@ function WorkspaceView({
       <div
         inert={adding}
         className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "")}
-        style={{ gridTemplateColumns: `${sidebarWidth}px 1fr${chatShown && chatBeside ? ` ${chatColumn}` : ""}` }}
+        // The chat's column is always there, so it slides open and closed
+        // as the sidebar's does.
+        style={
+          {
+            "--chat-width": chatColumn,
+            gridTemplateColumns: `${sidebarWidth}px 1fr ${chatShown && chatBeside ? "var(--chat-width)" : "0px"}`,
+          } as CSSProperties
+        }
       >
         <Sidebar
           spaces={spaces}
@@ -591,8 +600,9 @@ function WorkspaceView({
         )}
         {!chatShown && <ChatButton onOpen={showChat} />}
         <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />
-        {dev.open && (
+        {devSlide.mounted && (
           <DevPanel
+            slide={devSlide}
             maximized={dev.maximized}
             tab={dev.tab}
             onTab={dev.setTab}

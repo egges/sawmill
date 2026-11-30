@@ -457,7 +457,7 @@ panel.
   stream-json`), which comes with running agents. Codex's protocol still
   needs checking.
 - **An adapter is a provider** (since 2026-11-29): one entry in the list
-  that Settings › AI shows, which says whether it's on this computer and
+  that Settings › AI shows, which says whether it's on this device and
   signed in, and which the person connects before the app uses it
   ([apps/desktop/README.md](../apps/desktop/README.md#ai)). The same list
   will hold what isn't a harness: open-weight models and image generation

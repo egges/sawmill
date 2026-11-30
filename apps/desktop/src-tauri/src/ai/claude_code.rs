@@ -1,5 +1,5 @@
 //! Claude, through the user's own Claude Code: the `claude` program on this
-//! computer, with their sign-in and their plan. The app starts it for each
+//! device, with their sign-in and their plan. The app starts it for each
 //! question and reads its answer from stdout as JSON lines, the way the
 //! Agent SDK does, so no Node runtime is needed.
 //!
@@ -33,7 +33,7 @@ const NAME: &str = if cfg!(windows) { "claude.exe" } else { "claude" };
 /// its tools' names: `mcp__sawmill__list_pages`.
 const SERVER: &str = "sawmill";
 
-const NOT_FOUND: &str = "Claude Code isn't on this computer any more.";
+const NOT_FOUND: &str = "Claude Code isn't on this device any more.";
 const SIGNED_OUT: &str = "Claude Code isn't signed in any more. Sign in again in Settings › AI.";
 
 /// Where Claude Code may be. An app started from the Finder or the Start
@@ -142,7 +142,7 @@ impl Provider for ClaudeCode {
         About {
             id: "claude",
             name: "Claude",
-            description: "Anthropic's Claude, through Claude Code on this computer, with your own Claude account.",
+            description: "Anthropic's Claude, through Claude Code on this device, with your own Claude account.",
             uses: &[Use::Text],
             get_url: "https://claude.com/claude-code",
         }

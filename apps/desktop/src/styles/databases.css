@@ -4,37 +4,6 @@
 /* ---- tables, cells and option colours (TableView.tsx, DatabaseCell.tsx),
         and the developer panel's Databases tab (DatabasesPanel.tsx) ---------- */
 
-:root {
-  /* Database option colours (pills, board lanes), from Sawmill's palette: Mist, Danger, Amber, Success, Info, Slate. */
-  --tone-1: #eeeee7;
-  --tone-1-text: #3b4865;
-  --tone-2: #fbe6e3;
-  --tone-2-text: #b42f25;
-  --tone-3: #fff2d9;
-  --tone-3-text: #9a5600;
-  --tone-4: #e0f2e7;
-  --tone-4-text: #1b6b43;
-  --tone-5: #e3edf8;
-  --tone-5-text: #255f9c;
-  --tone-6: #e3e6ee;
-  --tone-6-text: #14213d;
-}
-
-:root[data-theme="dark"] {
-  --tone-1: #25324f;
-  --tone-1-text: #c3c8d4;
-  --tone-2: #3a1e1f;
-  --tone-2-text: #ff8a7a;
-  --tone-3: #3a2b14;
-  --tone-3-text: #fca311;
-  --tone-4: #16352b;
-  --tone-4-text: #5fd39a;
-  --tone-5: #17294a;
-  --tone-5-text: #7fb4f0;
-  --tone-6: #2e3b5a;
-  --tone-6-text: #f1f1ea;
-}
-
 .db-panel {
   flex: 1;
   min-height: 0;
@@ -137,8 +106,8 @@
   background: none;
   padding: 2px 6px;
   margin-left: -7px;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 18px;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -437,7 +406,6 @@
 
 .db-pill-remove:hover {
   opacity: 1;
-  background: rgb(0 0 0 / 0.08);
 }
 
 .db-add-row {
@@ -576,7 +544,7 @@
 
 .view-tab.selected {
   color: var(--text);
-  font-weight: 550;
+  font-weight: 500;
   border-bottom-color: var(--text);
 }
 
@@ -664,7 +632,7 @@
 }
 
 .board-lane-label {
-  font-weight: 550;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -705,11 +673,6 @@
   background: color-mix(in srgb, var(--hover) 40%, var(--bg));
 }
 
-.board-card:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .board-card.dragging {
   opacity: 0.35;
 }
@@ -729,11 +692,11 @@
   z-index: 50;
   pointer-events: none;
   transform: rotate(1.5deg);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+  box-shadow: var(--shadow-lifted);
 }
 
 .board-card-title {
-  font-weight: 550;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 

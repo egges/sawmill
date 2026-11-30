@@ -22,7 +22,7 @@ struct DeviceSettings {
     device_id: Option<String>,
     /// Which copy `device_id` was made for: this app install and the
     /// workspace's folder (see `copy_key`). A workspace folder that was
-    /// copied, to another computer or next to itself, or restored from a
+    /// copied, to another device or next to itself, or restored from a
     /// backup, takes `app.json` along; it then gets an id of its own, since
     /// two copies writing one ref would overwrite each other.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -957,7 +957,7 @@ mod tests {
         assert!(b.info().moved_to.is_none());
     }
 
-    /// The move-and-follow scenario against this computer's real Dropbox
+    /// The move-and-follow scenario against this device's real Dropbox
     /// and OneDrive folders, as two copies of one workspace. It creates
     /// "Move test …" folders there and removes them afterwards. Run with
     /// `cargo test --lib real_cloud -- --ignored --nocapture`.
@@ -980,7 +980,7 @@ mod tests {
             clouds
                 .iter()
                 .find(|c| c.name.starts_with(service))
-                .unwrap_or_else(|| panic!("no {service} folder on this computer"))
+                .unwrap_or_else(|| panic!("no {service} folder on this device"))
                 .clone()
         };
         let (dropbox, onedrive) = (find("Dropbox"), find("OneDrive"));
@@ -1058,7 +1058,7 @@ mod tests {
         );
         assert_eq!(a.info().remote.as_deref(), Some(path(&third).as_str()));
 
-        eprintln!("4. Copy B stops syncing (On this computer): A stays put");
+        eprintln!("4. Copy B stops syncing (On this device): A stays put");
         b.set_remote(None).unwrap();
         a.engine.sync().unwrap();
         assert_eq!(a.follow_move(), Ok(false));

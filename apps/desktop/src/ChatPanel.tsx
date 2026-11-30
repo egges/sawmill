@@ -185,134 +185,142 @@ export function ChatPanel(props: ChatPanelProps) {
     <aside
       className={`chat chat-${layout}`}
       aria-label="AI chat"
-      hidden={hidden}
+      // Beside the page it stays in the page when hidden (so it can slide
+      // closed and open), but can't be clicked or tabbed into.
+      hidden={floating && hidden}
+      inert={hidden}
+      aria-hidden={hidden || undefined}
       onKeyDown={(e) => {
         // A floating window goes away with Escape, as a menu does.
         if (floating && e.key === "Escape" && !e.nativeEvent.isComposing) props.onClose();
       }}
     >
-      <ChatTitleBar title={listing ? "Chats" : "AI chat"} floating={floating}>
-        <button
-          className={"icon-button" + (listing ? " active" : "")}
-          title={listing ? "Back to the chat" : "Earlier chats"}
-          aria-label="Earlier chats"
-          aria-pressed={listing}
-          disabled={!!writing || !chats?.length}
-          onClick={() => setListing(!listing)}
-        >
-          <History size={15} />
-        </button>
-        <button
-          className="icon-button"
-          title="New chat"
-          aria-label="New chat"
-          disabled={!!writing || (!listing && !shown.length)}
-          onClick={startNew}
-        >
-          <SquarePen size={15} />
-        </button>
-        <button
-          className="icon-button"
-          title={floating ? "Show beside the page" : "Show as a floating window"}
-          aria-label={floating ? "Show beside the page" : "Show as a floating window"}
-          onClick={() => props.onLayout(floating ? "sidebar" : "overlay")}
-        >
-          {floating ? <PanelRight size={15} /> : <PictureInPicture2 size={15} />}
-        </button>
-        <button
-          className="icon-button"
-          title={tip("Close the chat", "toggleChat")}
-          aria-label="Close the chat"
-          onClick={props.onClose}
-        >
-          {floating ? <X size={16} /> : <PanelRightClose size={16} />}
-        </button>
-      </ChatTitleBar>
-      {listing ? (
-        <ul className="chat-list">
-          {chats?.map((c) => (
-            <li key={c.id} className={"chat-list-item" + (c.id === chat ? " current" : "")}>
-              <button className="chat-list-open" aria-current={c.id === chat || undefined} onClick={() => open(c.id)}>
-                <span className="chat-list-title">{c.title}</span>
-                <span className="muted small">{chatWhen(c.asked)}</span>
-              </button>
-              <button
-                className="icon-button danger"
-                title="Delete this chat"
-                aria-label={`Delete “${c.title}”`}
-                onClick={() => void remove(c)}
-              >
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div
-          className="chat-scroll"
-          ref={scroller}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-          }}
-        >
-          {turns && !shown.length && (
-            <div className="chat-empty">
-              <span className="choice-icon tint-accent" aria-hidden>
-                <Sparkles size={20} />
-              </span>
-              {ai ? (
-                <>
-                  <h2>Ask about your pages</h2>
-                  <p>
-                    Or have a page, a database or rows made or changed. {ai} only looks at this workspace when you ask.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <h2>No AI is connected yet</h2>
-                  <p>Sawmill works with the AI you already have.</p>
-                  <button className="button primary" onClick={props.onConnect}>
-                    Connect an AI…
+      <div className="chat-clip">
+        <div className="chat-content">
+          <ChatTitleBar title={listing ? "Chats" : "AI chat"} floating={floating}>
+            <button
+              className={"icon-button" + (listing ? " active" : "")}
+              title={listing ? "Back to the chat" : "Earlier chats"}
+              aria-label="Earlier chats"
+              aria-pressed={listing}
+              disabled={!!writing || !chats?.length}
+              onClick={() => setListing(!listing)}
+            >
+              <History size={15} />
+            </button>
+            <button
+              className="icon-button"
+              title="New chat"
+              aria-label="New chat"
+              disabled={!!writing || (!listing && !shown.length)}
+              onClick={startNew}
+            >
+              <SquarePen size={15} />
+            </button>
+            <button
+              className="icon-button"
+              title={floating ? "Show beside the page" : "Show as a floating window"}
+              aria-label={floating ? "Show beside the page" : "Show as a floating window"}
+              onClick={() => props.onLayout(floating ? "sidebar" : "overlay")}
+            >
+              {floating ? <PanelRight size={15} /> : <PictureInPicture2 size={15} />}
+            </button>
+            <button
+              className="icon-button"
+              title={tip("Close the chat", "toggleChat")}
+              aria-label="Close the chat"
+              onClick={props.onClose}
+            >
+              {floating ? <X size={16} /> : <PanelRightClose size={16} />}
+            </button>
+          </ChatTitleBar>
+          {listing ? (
+            <ul className="chat-list">
+              {chats?.map((c) => (
+                <li key={c.id} className={"chat-list-item" + (c.id === chat ? " current" : "")}>
+                  <button className="chat-list-open" aria-current={c.id === chat || undefined} onClick={() => open(c.id)}>
+                    <span className="chat-list-title">{c.title}</span>
+                    <span className="muted small">{chatWhen(c.asked)}</span>
                   </button>
-                </>
+                  <button
+                    className="icon-button danger"
+                    title="Delete this chat"
+                    aria-label={`Delete “${c.title}”`}
+                    onClick={() => void remove(c)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div
+              className="chat-scroll"
+              ref={scroller}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+              }}
+            >
+              {turns && !shown.length && (
+                <div className="chat-empty">
+                  <span className="choice-icon tint-accent" aria-hidden>
+                    <Sparkles size={20} />
+                  </span>
+                  {ai ? (
+                    <>
+                      <h2>Ask about your pages</h2>
+                      <p>
+                        Or have a page, a database or rows made or changed. {ai} only looks at this workspace when you ask.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <h2>No AI is connected yet</h2>
+                      <p>Sawmill works with the AI you already have.</p>
+                      <button className="button primary" onClick={props.onConnect}>
+                        Connect an AI…
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
+              {shown.map((turn) => (
+                <Turn key={turn.asked} turn={turn} writing={turn === writing} {...props} />
+              ))}
             </div>
           )}
-          {shown.map((turn) => (
-            <Turn key={turn.asked} turn={turn} writing={turn === writing} {...props} />
-          ))}
+          {problem && (
+            <p className="error small chat-problem" role="alert">
+              {problem}
+            </p>
+          )}
+          <form className="chat-ask" onSubmit={(e) => void ask(e)}>
+            <textarea
+              ref={input}
+              rows={1}
+              value={draft}
+              placeholder={ai ? `Ask ${ai}…` : "Connect an AI to ask"}
+              aria-label="Your question"
+              disabled={!ai}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter asks; with Shift it's a new line. Not while a word is still being composed.
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void ask(e);
+              }}
+            />
+            {writing ? (
+              <button type="button" className="chat-send" title="Stop" aria-label="Stop" onClick={() => void aiApi.stop()}>
+                <Square size={11} fill="currentColor" />
+              </button>
+            ) : (
+              <button type="submit" className="chat-send" title="Ask" aria-label="Ask" disabled={!draft.trim() || !ai}>
+                <ArrowUp size={16} />
+              </button>
+            )}
+          </form>
         </div>
-      )}
-      {problem && (
-        <p className="error small chat-problem" role="alert">
-          {problem}
-        </p>
-      )}
-      <form className="chat-ask" onSubmit={(e) => void ask(e)}>
-        <textarea
-          ref={input}
-          rows={1}
-          value={draft}
-          placeholder={ai ? `Ask ${ai}…` : "Connect an AI to ask"}
-          aria-label="Your question"
-          disabled={!ai}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter asks; with Shift it's a new line. Not while a word is still being composed.
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void ask(e);
-          }}
-        />
-        {writing ? (
-          <button type="button" className="chat-send" title="Stop" aria-label="Stop" onClick={() => void aiApi.stop()}>
-            <Square size={11} fill="currentColor" />
-          </button>
-        ) : (
-          <button type="submit" className="chat-send" title="Ask" aria-label="Ask" disabled={!draft.trim() || !ai}>
-            <ArrowUp size={16} />
-          </button>
-        )}
-      </form>
+      </div>
       {!floating && (
         <Resizer
           edge="left"

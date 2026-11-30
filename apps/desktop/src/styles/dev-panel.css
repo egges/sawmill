@@ -14,6 +14,8 @@
   --hl-merge: #9a5600;
   --row-warn: rgb(252 163 17 / 0.12);
   --row-error: rgb(180 47 37 / 0.1);
+  /* It sits at the bottom, so its shadow falls upwards. */
+  --panel-shadow: 0 -6px 24px rgb(20 33 61 / 0.12);
   position: fixed;
   left: 0;
   right: 0;
@@ -22,7 +24,7 @@
   flex-direction: column;
   background: var(--bg);
   border-top: 1px solid var(--border);
-  box-shadow: 0 -6px 24px rgb(0 0 0 / 0.15);
+  box-shadow: var(--panel-shadow);
   z-index: 20;
   font-size: 12px;
 }
@@ -39,6 +41,7 @@
   --hl-merge: #fca311;
   --row-warn: rgb(252 163 17 / 0.12);
   --row-error: rgb(255 138 122 / 0.12);
+  --panel-shadow: 0 -6px 24px rgb(0 0 0 / 0.4);
 }
 
 
@@ -89,7 +92,7 @@
 .dev-chip {
   border: 1px solid var(--border);
   background: none;
-  border-radius: 10px;
+  border-radius: 999px;
   padding: 0 8px;
   line-height: 18px;
   color: var(--muted);
@@ -224,14 +227,14 @@
   display: flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--hover);
 }
 
 .dev-tab {
   border: 0;
   background: none;
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 2px 10px;
   font-weight: 600;
   color: var(--muted);
@@ -241,5 +244,5 @@
 .dev-tab.selected {
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-control);
 }

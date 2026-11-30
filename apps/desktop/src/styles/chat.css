@@ -30,7 +30,6 @@
 .empty h2 {
   margin: 14px 0 0;
   font-size: 18px;
-  font-weight: 650;
   letter-spacing: -0.01em;
   color: var(--text);
 }
@@ -57,7 +56,7 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-text);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  box-shadow: var(--shadow-menu);
   cursor: pointer;
   transition: background 0.12s, transform 0.12s;
 }
@@ -72,16 +71,49 @@
 }
 
 .chat {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
 
-/* Beside the page, as high as the window; its left edge resizes it. */
+.chat-clip {
+  height: 100%;
+}
+
+.chat-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/*
+ * Beside the page, as high as the window; its left edge resizes it. Hiding
+ * it shrinks its column to nothing, as with the sidebar: its content keeps
+ * its width and is cut off, so it slides away instead of squashing.
+ */
 .chat-sidebar {
   position: relative;
+}
+
+.chat-sidebar .chat-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   border-left: 1px solid var(--border);
+  transition: border-color var(--slide);
+}
+
+.chat-sidebar[inert] .chat-clip {
+  border-left-color: transparent;
+}
+
+/* The column's width when it shows (App.tsx), less the border. */
+.chat-sidebar .chat-content {
+  width: calc(var(--chat-width) - 1px);
+}
+
+.chat-sidebar[inert] .resizer {
+  display: none;
 }
 
 /* Floating over the page, where its button was. Under dialogs and menus. */
@@ -95,7 +127,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--bg);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.22);
+  box-shadow: var(--shadow-lifted);
   overflow: hidden;
   animation: chat-rise 0.16s ease-out;
 }
@@ -133,7 +165,7 @@
   align-items: center;
   gap: 2px;
   padding-right: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .chat-list-item:hover,
@@ -206,8 +238,6 @@
 
 .chat-empty h2 {
   margin: 8px 0 0;
-  font-size: 15px;
-  font-weight: 650;
   color: var(--text);
 }
 
@@ -254,7 +284,7 @@
 .chat-answer :is(h1, h2, h3, h4, h5, h6) {
   margin-top: 14px;
   font-size: inherit;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .chat-answer > :first-child {

@@ -10,7 +10,7 @@ import { useSpace } from "./space.ts";
 import { SawSpinner } from "./Graphics.tsx";
 
 export function AiSettings() {
-  // null while the computer is being looked at.
+  // null while the device is being looked at.
   const [providers, setProviders] = useState<AiProvider[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -42,7 +42,7 @@ export function AiSettings() {
       {providers?.map((p) => (
         <Provider key={p.id} provider={p} onChange={update} onCheck={load} />
       ))}
-      {!providers && !problem && <p className="muted">Looking for AI on this computer…</p>}
+      {!providers && !problem && <p className="muted">Looking for AI on this device…</p>}
       {problem && (
         <p className="error small" role="alert">
           {problem}

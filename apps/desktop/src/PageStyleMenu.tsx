@@ -43,7 +43,7 @@ export function PageStyleMenu({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <ALargeSmall size={17} />
+        <ALargeSmall size={16} />
       </button>
       {open && (
         <div className="menu font-menu" role="menu" aria-label="Page style" onKeyDown={onMenuKeyDown}>

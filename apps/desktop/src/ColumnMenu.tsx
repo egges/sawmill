@@ -144,7 +144,7 @@ function Choices({ options, onChange }: { options: string[]; onChange: (options:
               title="Remove this choice (cells keep their value)"
               onClick={() => onChange(options.filter((o) => o !== option))}
             >
-              <X size={11} />
+              <X size={12} />
             </button>
           </span>
         ))}

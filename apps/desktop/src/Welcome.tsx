@@ -64,7 +64,7 @@ type Run = (task: () => Promise<WorkspaceInfo | null>) => Promise<void>;
  * open workspace is kept.
  *
  * A workspace is kept in one of two kinds of place:
- * - **A folder.** "On this computer" by default. A folder the user picks
+ * - **A folder.** "On this device" by default. A folder the user picks
  *   gets a `<name>.docsync` folder that this device syncs through; in
  *   Dropbox, OneDrive or iCloud Drive that puts it on every device. By
  *   default there's no such folder at all, just this device's copy, which
@@ -355,8 +355,8 @@ function StartStep({
 }
 
 /**
- * "Kept in  On this computer  Change…": where a workspace is kept, as a
- * folder. `folder` null is this computer only.
+ * "Kept in  On this device  Change…": where a workspace is kept, as a
+ * folder. `folder` null is this device only.
  */
 function KeptIn({
   name,
@@ -393,7 +393,7 @@ function KeptIn({
       <div className="kept-in-row">
         <span className="muted">Kept in</span>
         <span className="kept-in-place" title={folder ?? undefined}>
-          {folder ? (place?.label ?? "…") : "On this computer"}
+          {folder ? (place?.label ?? "…") : "On this device"}
         </span>
         <button type="button" className="button" disabled={busy} onClick={() => void choose()}>
           Change…
@@ -404,7 +404,7 @@ function KeptIn({
           Sawmill adds a “{name}.docsync” folder there.{" "}
           {place && !place.cloud && "That only reaches devices that can open this folder too, like a network drive. "}
           <button type="button" className="link" disabled={busy} onClick={() => setFolder(null)}>
-            Keep it on this computer instead
+            Keep it on this device instead
           </button>
         </p>
       ) : (
@@ -495,7 +495,7 @@ function NewStep(props: StepProps & { rawName: string; setName: (name: string) =
       <Places
         kind={kind}
         setKind={setKind}
-        folderText="On this computer, or in a folder you choose."
+        folderText="On this device, or in a folder you choose."
         folder={
           <form
             className="kept-in-form"
@@ -525,7 +525,7 @@ function JoinStep(props: StepProps) {
     <>
       <h1>Join a workspace</h1>
       <p className="muted">
-        One you already use on another device. Its pages are copied to this computer, and it keeps syncing with the
+        One you already use on another device. Its pages are copied to this device, and it keeps syncing with the
         place it's kept.
       </p>
       <Places
@@ -551,8 +551,8 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
       const space = spaceApi(workspace.path);
       if (folder) return space.syncThroughFolder(folder);
       const sure = await ask(
-        `Changes on this computer won't reach your other devices anymore. What's in ${workspace.keptIn ?? "the old place"} stays there.`,
-        { title: `Keep “${name}” only on this computer?`, kind: "warning", okLabel: "Keep it here only" },
+        `Changes on this device won't reach your other devices anymore. What's in ${workspace.keptIn ?? "the old place"} stays there.`,
+        { title: `Keep “${name}” only on this device?`, kind: "warning", okLabel: "Keep it here only" },
       );
       return sure ? space.setRemote(null) : null;
     });
@@ -562,12 +562,12 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
       <p className="muted">
         {workspace.keptIn
           ? `It's kept in ${workspace.keptIn} now. The whole history goes along to the new place. Your other devices keep using ${workspace.keptIn} until you change it there too.`
-          : "It's only on this computer now. The whole history goes along to the new place."}
+          : "It's only on this device now. The whole history goes along to the new place."}
       </p>
       <Places
         kind={kind}
         setKind={setKind}
-        folderText="On this computer, or in a folder you choose."
+        folderText="On this device, or in a folder you choose."
         folder={
           <>
             <KeptIn name={name} folder={folder} setFolder={setFolder} folders={folders} busy={busy} setError={setError} />
@@ -773,7 +773,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
         {toJoin === null ? (
           <p className="muted">Looking for your workspaces on GitHub…</p>
         ) : toJoin.length === 0 ? (
-          <p className="muted">No workspaces on GitHub that aren't on this computer already.</p>
+          <p className="muted">No workspaces on GitHub that aren't on this device already.</p>
         ) : (
           <ul className="recent">
             {toJoin.map((w) => (
@@ -802,7 +802,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
       if (intent === "new") {
         const created = await api.createGitHubWorkspace(name);
         if (created.problem) {
-          await message(`“${created.workspace.name}” is only on this computer for now: ${created.problem}`, {
+          await message(`“${created.workspace.name}” is only on this device for now: ${created.problem}`, {
             title: "Couldn't create the GitHub repository",
             kind: "warning",
           });
@@ -849,7 +849,7 @@ function UrlForm({ name, busy, run, intent, change }: StepProps & { intent: Inte
       try {
         return await spaceApi(workspace.path).setRemote(target);
       } catch (e) {
-        await message(`“${workspace.name}” is only on this computer for now: ${errorText(e)}`, {
+        await message(`“${workspace.name}” is only on this device for now: ${errorText(e)}`, {
           title: "Couldn't use that repository",
           kind: "warning",
         });
