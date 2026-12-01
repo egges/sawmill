@@ -184,7 +184,7 @@ export async function createPageEditor(options: PageEditorOptions): Promise<Page
   const serialize = editor.action((ctx) => ctx.get(serializerCtx));
   view.dispatch(openOnly(view.state, open));
   baseline = view.state.doc;
-  const commands = createCommands(editor);
+  const commands = createCommands(editor, { addImage: options.addImage });
 
   return {
     get dirty() {

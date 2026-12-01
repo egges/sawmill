@@ -30,6 +30,7 @@ import {
   moveBlockTo,
   selectBlock,
 } from "./blocks.ts";
+import { type ImageOptions, chooseImages } from "./images.ts";
 import { itemAtCursor, itemToText, setListType } from "./lists.ts";
 import { prepareForSave } from "./markdown.ts";
 import { wrapInCallout } from "./callouts.ts";
@@ -65,7 +66,8 @@ export type BlockFormat =
   | "callout"
   | "codeBlock"
   | "divider"
-  | "table";
+  | "table"
+  | "image";
 
 const MARKS: Record<InlineFormat, string> = {
   bold: "strong",
@@ -149,7 +151,7 @@ export function slashState(state: EditorState): SlashState | null {
 }
 
 /** Commands, bound to one Milkdown editor. */
-export function createCommands(editor: Editor) {
+export function createCommands(editor: Editor, images: Pick<ImageOptions, "addImage"> = {}) {
   const run = (key: Parameters<typeof callCommand>[0], payload?: unknown) =>
     editor.action(callCommand(key, payload));
   const view = () => editor.action((ctx) => ctx.get(editorViewCtx));
@@ -225,10 +227,17 @@ export function createCommands(editor: Editor) {
      * turned into anything else becomes that, in place (what's nested in it
      * staying where it is); a paragraph in a quote or callout turned into
      * text, a heading, a toggle or code leaves it. Turned into a callout, a
-     * block leaves its quote or callout for a new callout around it.
+     * block leaves its quote or callout for a new callout around it. An
+     * image asks for image files and puts them in place of an empty line, or
+     * after the block (false when the editor can't add images).
      */
     setBlock(format: BlockFormat): boolean {
       const v = view();
+      if (format === "image") {
+        if (!images.addImage) return false;
+        chooseImages(v, v.state.selection.from, images.addImage);
+        return true;
+      }
       if (format === "toggle" || format === "toggleHeading1" || format === "toggleHeading2" || format === "toggleHeading3") {
         dispatchIf(v, itemToText(v.state));
         leaveQuote(v);

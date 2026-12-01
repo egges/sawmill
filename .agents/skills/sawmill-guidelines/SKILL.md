@@ -215,6 +215,14 @@ git worktree; nobody edits the main checkout directly.
   plugin too. Files next to vite.config.ts are type-checked with the app,
   whose `types` leave out Node's: such a file says
   `/// <reference types="node" />`.
+- To ask for files from the editor, `click()` a detached `<input
+  type="file">` (`chooseImages` in images.ts): wry opens macOS's file
+  panel for it, and the editor package stays free of Tauri. jsdom opens
+  nothing: stub `HTMLInputElement.prototype.click`, set the input's
+  `files` and fire `change` (react.test.tsx).
+- A page's files in `assets/` are only deleted once no view shows the page
+  (`openPageView` in pageAssets.ts): an editor's undo could bring a link
+  back while it's open, in the main view or the side peek.
 - `textarea` doesn't take the app's font by itself (styles/base.css sets
   it for `button` and `input` only): give it `font: inherit`.
 

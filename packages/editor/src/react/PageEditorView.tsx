@@ -175,7 +175,7 @@ export function PageEditorView({
       {editor && <SelectionToolbar editor={editor} container={container} writer={writer} />}
       {editor && <SuggestionBar editor={editor} container={container} />}
       {editor && <LinkPopover editor={editor} container={container} onOpen={openLink} />}
-      {editor && <SlashMenu editor={editor} container={container} keyHandler={keyHandler} />}
+      {editor && <SlashMenu editor={editor} container={container} keyHandler={keyHandler} images={!!addImage} />}
       {editor && <BlockHandle editor={editor} container={container} />}
       {editor && <TableHandles editor={editor} container={container} />}
       {editor && <ConflictFrames editor={editor} container={container} />}

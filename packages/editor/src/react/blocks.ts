@@ -1,10 +1,12 @@
+import { createElement } from "react";
 import type { BlockFormat } from "../commands.ts";
+import { ImageIcon } from "./icons.tsx";
 
 export interface BlockOption {
   format: BlockFormat;
   label: string;
   /** Short symbol shown in menus. */
-  icon: string;
+  icon: React.ReactNode;
   /** Extra words the slash menu matches on. */
   keywords: string;
   /** Markdown shortcut, shown as a hint. */
@@ -30,6 +32,7 @@ export const BLOCKS: BlockOption[] = [
   { format: "codeBlock", label: "Code", icon: "</>", keywords: "code block snippet", shortcut: "```", turnInto: true },
   { format: "divider", label: "Divider", icon: "—", keywords: "rule hr line separator", shortcut: "---", turnInto: false },
   { format: "table", label: "Table", icon: "▦", keywords: "grid", turnInto: false },
+  { format: "image", label: "Image", icon: createElement(ImageIcon, { size: 14 }), keywords: "picture photo upload file", turnInto: false },
 ];
 
 /** Blocks matching what's typed after "/": any word of the label or keywords starts with the query. */

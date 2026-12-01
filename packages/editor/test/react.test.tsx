@@ -1,6 +1,6 @@
 import { StrictMode, act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { AllSelection, NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
 import { CellSelection } from "@milkdown/kit/prose/tables";
 import type { PageEditor, Writer } from "../src/index.ts";
@@ -304,6 +304,49 @@ test("Escape closes the slash menu", async () => {
   expect(container.querySelector(".page-slash-menu")).not.toBeNull();
   await press(editor, "Escape");
   expect(container.querySelector(".page-slash-menu")).toBeNull();
+});
+
+test("/image asks for image files and puts them in place of the line", async () => {
+  const chooser = { input: null as HTMLInputElement | null };
+  const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+    chooser.input = this;
+  });
+  const names: string[] = [];
+  const editor = await mount("Intro.\n\nx\n", undefined, async (f) => (names.push(f.name), `assets/${f.name}`));
+  const { view } = editor;
+  const end = view.state.doc.content.size - 1;
+  await act(() => {
+    view.focus();
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+    view.dispatch(view.state.tr.insertText("/ima", end - 1, end));
+  });
+  const options = () => [...container.querySelectorAll(".page-slash-menu [role=option] .page-menu-label")].map((o) => o.textContent);
+  expect(options()).toEqual(["Image"]);
+  await press(editor, "Enter");
+  const input = chooser.input!;
+  expect(input.type).toBe("file");
+  expect(input.accept).toBe("image/*");
+  const files = [new File(["x"], "photo.png", { type: "image/png" }), new File(["x"], "notes.txt", { type: "text/plain" })];
+  Object.defineProperty(input, "files", { value: files });
+  await act(async () => {
+    input.dispatchEvent(new Event("change"));
+  });
+  expect(names).toEqual(["photo.png"]);
+  expect(editor.save()).toBe("Intro.\n\n![](assets/photo.png)\n");
+  click.mockRestore();
+});
+
+test("the slash menu has no Image where images can't be added", async () => {
+  const editor = await mount("Intro.\n\nx\n");
+  const { view } = editor;
+  const end = view.state.doc.content.size - 1;
+  await act(() => {
+    view.focus();
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+    view.dispatch(view.state.tr.insertText("/ima", end - 1, end));
+  });
+  expect(container.querySelector(".page-slash-menu")).toBeNull();
+  expect(editor.commands.setBlock("image")).toBe(false);
 });
 
 test("clicking a link opens it; with a selection it doesn't", async () => {

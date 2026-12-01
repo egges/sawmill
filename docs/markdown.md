@@ -231,10 +231,15 @@ or isn't directly above a table, is kept as an ordinary HTML comment.
 ![](assets/storyboard.png)
 ```
 
-Standard Markdown images. Images pasted or dropped into a page are saved in
-its `assets/` folder and each goes in a paragraph of its own; an image alone
-on its line is moved like a block. Images can also sit inside text. Titles
-(`![alt](src "title")`) are kept.
+Standard Markdown images. Images pasted, dropped or chosen with "Image" in
+the slash menu are saved in the page's `assets/` folder and each goes in a
+paragraph of its own; an image alone on its line is moved like a block.
+Images can also sit inside text. Titles (`![alt](src "title")`) are kept.
+
+A file in `assets/` that no page links to any more (its own text or icon,
+or another page's `../<page-id>/assets/<file>`) is deleted once the page is
+closed everywhere, when its undo history can no longer bring the link back.
+Git still has it. Conflict copies stay.
 
 **Caption and width** live in the alt text, the width (in pixels) after a
 `|`, as Obsidian writes it:

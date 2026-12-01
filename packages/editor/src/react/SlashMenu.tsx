@@ -6,15 +6,19 @@ import { showRow } from "../placement.ts";
 import { useMenuPlacement } from "./position.ts";
 import type { KeyHandler } from "./PageEditorView.tsx";
 
-/** Block menu shown when "/" is typed at the start of an empty line. */
-export function SlashMenu({ editor, container, keyHandler }: {
+/**
+ * Block menu shown when "/" is typed at the start of an empty line. "Image"
+ * is only there when the editor can add images (`images`).
+ */
+export function SlashMenu({ editor, container, keyHandler, images }: {
   editor: PageEditor;
   container: React.RefObject<HTMLDivElement | null>;
   keyHandler: React.RefObject<KeyHandler>;
+  images: boolean;
 }) {
   const { view, commands } = editor;
   const slash = view.hasFocus() ? slashState(view.state) : null;
-  const items = slash ? matchBlocks(slash.query) : [];
+  const items = slash ? matchBlocks(slash.query).filter((item) => images || item.format !== "image") : [];
   const [active, setActive] = useState(0);
   // Escape closes the menu until the "/" it was opened for is gone.
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
