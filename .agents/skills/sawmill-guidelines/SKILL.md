@@ -377,6 +377,12 @@ Issues hold the concrete work.
 
 ## Merging PRs
 
+- **Merge PRs yourself once CI passes:** after opening a PR, watch it and
+  merge it as soon as all its CI jobs pass, without asking. A PR that
+  triggers no workflow merges right away. Failed checks get fixed, not
+  merged. Don't use GitHub's auto-merge (`gh pr merge --auto`): `main` has
+  no required status checks (the workflows are path-filtered), so it would
+  merge before CI finishes.
 - After merging a PR, clean up its worktree and branch and pull `main` in
   the main checkout (see "Work in a worktree") **before** settling/organizing
   the thread.
