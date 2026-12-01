@@ -3,12 +3,12 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 import { type InlineFormat, formatState } from "../commands.ts";
 import type { PageEditor } from "../editor.ts";
 import { type Writer, writingSuggestion, writingTarget } from "../writing.ts";
-import { colorAt } from "../colors.ts";
+import { type ColorKind, colorAt } from "../colors.ts";
 import { AiMenu } from "./AiMenu.tsx";
 import { ColorMenu } from "./ColorMenu.tsx";
 import { BLOCKS } from "./blocks.ts";
 import { firstLine } from "./geometry.ts";
-import { SparklesIcon } from "./icons.tsx";
+import { HighlighterIcon, SparklesIcon } from "./icons.tsx";
 import { placeToolbar, showRow } from "../placement.ts";
 import { useMenuPlacement } from "./position.ts";
 
@@ -36,7 +36,8 @@ export function SelectionToolbar({ editor, container, writer }: {
   const { selection } = view.state;
   const [turnIntoOpen, setTurnIntoOpen] = useState(false);
   const [aiMenuOpen, setAiMenuOpen] = useState(false);
-  const [colorMenuOpen, setColorMenuOpen] = useState(false);
+  // The open colour menu: text colours or backgrounds.
+  const [colorMenuOpen, setColorMenuOpen] = useState<ColorKind | null>(null);
   const [linkDraft, setLinkDraft] = useState<string | null>(null);
   // The instruction being typed for "Ask AI…".
   const [askDraft, setAskDraft] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export function SelectionToolbar({ editor, container, writer }: {
   useEffect(() => {
     setTurnIntoOpen(false);
     setAiMenuOpen(false);
-    setColorMenuOpen(false);
+    setColorMenuOpen(null);
   }, [selectionKey]);
   useEffect(() => {
     if (!visible) {
@@ -90,7 +91,6 @@ export function SelectionToolbar({ editor, container, writer }: {
 
   if (!visible || !container.current) return null;
   const current = BLOCKS.find((b) => b.format === format.block);
-  const color = colorAt(view.state);
 
   const applyLink = (href: string) => {
     commands.setLink(href.trim());
@@ -178,7 +178,7 @@ export function SelectionToolbar({ editor, container, writer }: {
                   onMouseDown={keepFocus}
                   onClick={() => {
                     setTurnIntoOpen(false);
-                    setColorMenuOpen(false);
+                    setColorMenuOpen(null);
                     setAiMenuOpen((open) => !open);
                   }}
                 >
@@ -208,7 +208,7 @@ export function SelectionToolbar({ editor, container, writer }: {
                 onMouseDown={keepFocus}
                 onClick={() => {
                   setAiMenuOpen(false);
-                  setColorMenuOpen(false);
+                  setColorMenuOpen(null);
                   setTurnIntoOpen((open) => !open);
                 }}
               >
@@ -260,35 +260,45 @@ export function SelectionToolbar({ editor, container, writer }: {
             >
               Link
             </button>
-            <div className="page-toolbar-group">
-              <button
-                type="button"
-                className="page-toolbar-color"
-                aria-label="Colour"
-                title="Colour"
-                aria-haspopup="menu"
-                aria-expanded={colorMenuOpen}
-                onMouseDown={keepFocus}
-                onClick={() => {
-                  setAiMenuOpen(false);
-                  setTurnIntoOpen(false);
-                  setColorMenuOpen((open) => !open);
-                }}
-              >
-                <span color={color ?? undefined}>A</span> <span aria-hidden>▾</span>
-              </button>
-              {colorMenuOpen && (
-                <ColorMenu
-                  menuRef={colorMenu}
-                  className="page-toolbar-menu"
-                  current={color}
-                  onPick={(picked) => {
-                    commands.setColor(picked);
-                    setColorMenuOpen(false);
-                  }}
-                />
-              )}
-            </div>
+            {(["text", "background"] as const).map((kind) => {
+              const color = colorAt(view.state, kind);
+              const label = kind === "text" ? "Text colour" : "Background";
+              return (
+                <div key={kind} className="page-toolbar-group">
+                  <button
+                    type="button"
+                    className={`page-toolbar-color page-toolbar-${kind}`}
+                    aria-label={label}
+                    title={label}
+                    aria-haspopup="menu"
+                    aria-expanded={colorMenuOpen === kind}
+                    onMouseDown={keepFocus}
+                    onClick={() => {
+                      setAiMenuOpen(false);
+                      setTurnIntoOpen(false);
+                      setColorMenuOpen((open) => (open === kind ? null : kind));
+                    }}
+                  >
+                    <span className="page-toolbar-color-icon" color={color ?? undefined}>
+                      {kind === "text" ? "A" : <HighlighterIcon />}
+                    </span>{" "}
+                    <span aria-hidden>▾</span>
+                  </button>
+                  {colorMenuOpen === kind && (
+                    <ColorMenu
+                      menuRef={colorMenu}
+                      className="page-toolbar-menu"
+                      kind={kind}
+                      current={color}
+                      onPick={(picked) => {
+                        commands.setColor(kind, picked);
+                        setColorMenuOpen(null);
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
             </>
           )}
         </>

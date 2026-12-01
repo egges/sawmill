@@ -14,7 +14,7 @@ const isItem = (kind: Kind) => kind === "bullet" || kind === "ordered" || kind =
 function write(kind: Kind, text: string, done: boolean): string[] {
   switch (kind) {
     case "paragraph": return [done ? `Text ${text}.` : `Text <span color="red">${text}</span>.`];
-    case "heading": return [done ? `## Heading ${text}` : `## <span color="blue_bg">Heading ${text}</span>`];
+    case "heading": return [done ? `## Heading ${text}` : `## <span color="purple"><span color="blue_bg">Heading ${text}</span></span>`];
     case "code": return ["```", `code ${text}`, "```"];
     case "quote": return [`> Quote ${text}.`];
     case "callout": return done ? [`> [!TIP]`, `> Callout ${text}.`] : [`> [!faq]- Callout ${text}`, ">", "> - item"];

@@ -308,8 +308,11 @@ The shoot is <span color="red">on Friday</span>, <span color="yellow_bg">not Thu
 
 - **Names.** `gray`, `brown`, `orange`, `yellow`, `green`, `blue`, `purple`,
   `pink` and `red` colour the text; with `_bg` (`red_bg`) they colour its
-  background instead. Text has one at a time. The colours themselves are
-  the app's, for light and dark mode.
+  background instead. The colours themselves are the app's, for light and
+  dark mode.
+- **Both at once.** Text can have a colour and a background: two spans, the
+  text colour outside, `<span color="red"><span color="yellow_bg">…</span></span>`.
+  The toolbar and the block's menu pick each on its own (Text colour, Background).
 - **A whole block** (from the block's menu) is the same: a span around all
   of its text, its own line for a list item or a toggle. Code keeps its own
   colours.

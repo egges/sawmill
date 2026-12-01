@@ -34,7 +34,7 @@ import { type ImageOptions, chooseImages } from "./images.ts";
 import { itemAtCursor, itemToText, setListType } from "./lists.ts";
 import { prepareForSave } from "./markdown.ts";
 import { wrapInCallout } from "./callouts.ts";
-import { type TextColor, setColor } from "./colors.ts";
+import { type ColorKind, type TextColor, setColor } from "./colors.ts";
 import { setToggle, toggleAtCursor, toggleToBlocks } from "./toggles.ts";
 import {
   type TableCell,
@@ -165,19 +165,19 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
       return run(TOGGLES[format].key);
     },
 
-    /** Colours the selected text (see colors.ts), or takes its colour away (`null`). */
-    setColor(color: TextColor | null): boolean {
+    /** Colours the selected text or its background (see colors.ts), or takes that colour away (`null`). */
+    setColor(kind: ColorKind, color: TextColor | null): boolean {
       const v = view();
       const { from, to, empty } = v.state.selection;
       if (empty) return false;
-      v.dispatch(setColor(v.state, from, to, color));
+      v.dispatch(setColor(v.state, from, to, kind, color));
       return true;
     },
 
-    /** Colours all the text in the block, or takes its colour away (`null`). */
-    colorBlock(block: Block, color: TextColor | null): void {
+    /** Colours all the text in the block or its background, or takes that colour away (`null`). */
+    colorBlock(block: Block, kind: ColorKind, color: TextColor | null): void {
       const v = view();
-      v.dispatch(setColor(v.state, block.pos, block.pos + block.node.nodeSize, color));
+      v.dispatch(setColor(v.state, block.pos, block.pos + block.node.nodeSize, kind, color));
     },
 
     /** Sets the link on the selection, or removes it when `href` is empty. */

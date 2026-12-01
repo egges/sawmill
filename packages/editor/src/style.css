@@ -28,24 +28,24 @@
   --page-callout-caution: #b42f25;
   --page-callout-other: #5f6b85;
   /* Coloured text and backgrounds (colors.ts): the brand's page colours. */
-  --page-color-gray: #5f6b85;
-  --page-color-gray-bg: #eeeee7;
-  --page-color-brown: #7d5a45;
-  --page-color-brown-bg: #f2e9e2;
-  --page-color-orange: #b5531a;
-  --page-color-orange-bg: #fbe9dc;
-  --page-color-yellow: #9a5600;
-  --page-color-yellow-bg: #fff2d9;
+  --page-color-gray: #60656e;
+  --page-color-gray-bg: #e6e8ea;
+  --page-color-brown: #8d5c41;
+  --page-color-brown-bg: #faebe2;
+  --page-color-orange: #a74d02;
+  --page-color-orange-bg: #ffe2ca;
+  --page-color-yellow: #7c6301;
+  --page-color-yellow-bg: #f2e9bf;
   --page-color-green: #1b6b43;
-  --page-color-green-bg: #e0f2e7;
+  --page-color-green-bg: #ccf3d8;
   --page-color-blue: #255f9c;
-  --page-color-blue-bg: #e3edf8;
+  --page-color-blue-bg: #d5ebfe;
   --page-color-purple: #6b4fa0;
-  --page-color-purple-bg: #eee8f7;
+  --page-color-purple-bg: #eae3fe;
   --page-color-pink: #a33d7a;
-  --page-color-pink-bg: #f9e6f0;
+  --page-color-pink-bg: #feddf0;
   --page-color-red: #b42f25;
-  --page-color-red-bg: #fbe6e3;
+  --page-color-red-bg: #ffe0dc;
   --page-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --page-font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
   /* For the editor's menus and labels; the text itself uses --page-font. */
@@ -92,24 +92,24 @@
   --page-callout-warning: #fca311;
   --page-callout-caution: #ff8a7a;
   --page-callout-other: #9aa3b8;
-  --page-color-gray: #9aa3b8;
-  --page-color-gray-bg: #25324f;
-  --page-color-brown: #c9a48c;
-  --page-color-brown-bg: #33281f;
-  --page-color-orange: #f5a06a;
-  --page-color-orange-bg: #3d2617;
-  --page-color-yellow: #fca311;
-  --page-color-yellow-bg: #3a2b14;
+  --page-color-gray: #a9aeb8;
+  --page-color-gray-bg: #323335;
+  --page-color-brown: #d8a385;
+  --page-color-brown-bg: #3c2518;
+  --page-color-orange: #ff933b;
+  --page-color-orange-bg: #4c2904;
+  --page-color-yellow: #d2aa01;
+  --page-color-yellow-bg: #3c3200;
   --page-color-green: #5fd39a;
-  --page-color-green-bg: #16352b;
+  --page-color-green-bg: #0c3d22;
   --page-color-blue: #7fb4f0;
-  --page-color-blue-bg: #17294a;
+  --page-color-blue-bg: #0c3654;
   --page-color-purple: #b9a0ee;
-  --page-color-purple-bg: #2a2347;
+  --page-color-purple-bg: #372a52;
   --page-color-pink: #f29ac8;
-  --page-color-pink-bg: #3a1e33;
+  --page-color-pink-bg: #4a233d;
   --page-color-red: #ff8a7a;
-  --page-color-red-bg: #3a1e1f;
+  --page-color-red-bg: #51231f;
   --page-hl-keyword: #ff8a7a;
   --page-hl-string: #5fd39a;
   --page-hl-comment: #9aa3b8;
@@ -143,24 +143,24 @@
     --page-callout-warning: #fca311;
     --page-callout-caution: #ff8a7a;
     --page-callout-other: #9aa3b8;
-    --page-color-gray: #9aa3b8;
-    --page-color-gray-bg: #25324f;
-    --page-color-brown: #c9a48c;
-    --page-color-brown-bg: #33281f;
-    --page-color-orange: #f5a06a;
-    --page-color-orange-bg: #3d2617;
-    --page-color-yellow: #fca311;
-    --page-color-yellow-bg: #3a2b14;
+    --page-color-gray: #a9aeb8;
+    --page-color-gray-bg: #323335;
+    --page-color-brown: #d8a385;
+    --page-color-brown-bg: #3c2518;
+    --page-color-orange: #ff933b;
+    --page-color-orange-bg: #4c2904;
+    --page-color-yellow: #d2aa01;
+    --page-color-yellow-bg: #3c3200;
     --page-color-green: #5fd39a;
-    --page-color-green-bg: #16352b;
+    --page-color-green-bg: #0c3d22;
     --page-color-blue: #7fb4f0;
-    --page-color-blue-bg: #17294a;
+    --page-color-blue-bg: #0c3654;
     --page-color-purple: #b9a0ee;
-    --page-color-purple-bg: #2a2347;
+    --page-color-purple-bg: #372a52;
     --page-color-pink: #f29ac8;
-    --page-color-pink-bg: #3a1e33;
+    --page-color-pink-bg: #4a233d;
     --page-color-red: #ff8a7a;
-    --page-color-red-bg: #3a1e1f;
+    --page-color-red-bg: #51231f;
     --page-hl-keyword: #ff8a7a;
     --page-hl-string: #5fd39a;
     --page-hl-comment: #9aa3b8;
@@ -956,15 +956,12 @@
 .page-editor [color="pink_bg"] { background: var(--page-color-pink-bg); }
 .page-editor [color="red_bg"] { background: var(--page-color-red-bg); }
 .page-editor .ProseMirror [color$="_bg"] { border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.page-menu-heading {
-  padding: 8px 10px 4px;
-  font: 600 12px var(--page-font-ui);
-  text-transform: uppercase;
-  color: var(--page-muted);
-}
 .page-color-swatch { color: var(--page-text); font-size: 14px; }
 .page-toolbar-color { font-weight: 600; }
 .page-toolbar-color span[aria-hidden] { font-size: 10px; font-weight: 400; color: var(--page-muted); }
+/* The background button's icon sits on the background it would give. */
+.page-toolbar-background .page-toolbar-color-icon { display: inline-grid; place-items: center; padding: 2px; border-radius: 3px; }
+.page-toolbar-background .page-toolbar-color-icon svg { display: block; }
 
 /* --- Blocks: the handle, its menu, dragging and selected blocks ------------ */
 

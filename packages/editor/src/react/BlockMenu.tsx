@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { type Block, blockStartingAt, focusBlock, moveBlockStep } from "../blocks.ts";
 import { formatState } from "../commands.ts";
-import { colorBetween, hasColorableText } from "../colors.ts";
-import { COLOR_CHOICES, ColorMenu } from "./ColorMenu.tsx";
+import { type ColorKind, colorBetween, hasColorableText } from "../colors.ts";
+import { ColorMenu, colorChoices } from "./ColorMenu.tsx";
 import type { PageEditor } from "../editor.ts";
 import { BLOCKS } from "./blocks.ts";
 import { placeBeside, showRow } from "../placement.ts";
 import { type Line, useMenuPlacement } from "./position.ts";
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, ColorIcon, CopyIcon, DuplicateIcon, TrashIcon, TurnIntoIcon } from "./icons.tsx";
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, ColorIcon, CopyIcon, DuplicateIcon, HighlighterIcon, TrashIcon, TurnIntoIcon } from "./icons.tsx";
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = MAC ? "⌘" : "Ctrl+";
@@ -16,7 +16,7 @@ const SHIFT = MAC ? "⇧" : "Shift+";
 /** Blocks "Turn into" works on: ones made of text. */
 const TURNABLE = new Set(["paragraph", "heading", "list_item", "toggle", "blockquote", "callout", "code_block"]);
 
-type Submenu = "turnInto" | "color";
+type Submenu = "turnInto" | ColorKind;
 
 interface Action {
   id: string;
@@ -30,7 +30,7 @@ interface Action {
   run: () => void;
 }
 
-/** What the grip's menu does to a block: turn into, colour, duplicate, copy, move, delete. */
+/** What the grip's menu does to a block: turn into, colour, background, duplicate, copy, move, delete. */
 export function BlockMenu({ editor, block, anchor, onClose }: {
   editor: PageEditor;
   block: Block;
@@ -44,6 +44,7 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
   const [active, setActive] = useState(0);
   // The open submenu, and its active row (-1 for none, when opened by the pointer).
   const [sub, setSub] = useState<{ id: Submenu; row: number } | null>(null);
+  const colorSub = sub && sub.id !== "turnInto" ? { id: sub.id, row: sub.row } : null;
 
   const current = () => blockStartingAt(view.state.doc, block.pos) ?? block;
   const canTurn = TURNABLE.has(block.node.type.name) && (block.node.type.name !== "heading" || block.node.attrs.level <= 3);
@@ -52,11 +53,11 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
   const format = inside ? formatState(view.state.apply(inside)).block : null;
   const turnOptions = BLOCKS.filter((b) => b.turnInto);
   const canColor = hasColorableText(block.node);
-  const color = colorBetween(view.state.doc, block.pos, block.pos + block.node.nodeSize);
+  const color = (kind: ColorKind) => colorBetween(view.state.doc, block.pos, block.pos + block.node.nodeSize, kind);
   // A submenu opens on the block's own kind or colour, as Notion's do.
   const opening = (id: Submenu) =>
-    Math.max(0, id === "turnInto" ? turnOptions.findIndex((b) => b.format === format) : COLOR_CHOICES.findIndex((c) => c.color === color));
-  const rows = (id: Submenu) => (id === "turnInto" ? turnOptions.length : COLOR_CHOICES.length);
+    Math.max(0, id === "turnInto" ? turnOptions.findIndex((b) => b.format === format) : colorChoices(id).findIndex((c) => c.color === color(id)));
+  const rows = (id: Submenu) => (id === "turnInto" ? turnOptions : colorChoices(id)).length;
 
   const done = (run: () => void) => () => {
     run();
@@ -64,7 +65,12 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
   };
   const actions: Action[] = [
     ...(canTurn ? [{ id: "turnInto", label: "Turn into", icon: <TurnIntoIcon />, submenu: true, run: () => setSub({ id: "turnInto", row: opening("turnInto") }) }] : []),
-    ...(canColor ? [{ id: "color", label: "Colour", icon: <ColorIcon />, submenu: true, run: () => setSub({ id: "color", row: opening("color") }) }] : []),
+    ...(canColor
+      ? [
+          { id: "text", label: "Text colour", icon: <ColorIcon />, submenu: true, run: () => setSub({ id: "text", row: opening("text") }) },
+          { id: "background", label: "Background", icon: <HighlighterIcon />, submenu: true, run: () => setSub({ id: "background", row: opening("background") }) },
+        ]
+      : []),
     { id: "duplicate", label: "Duplicate", icon: <DuplicateIcon />, shortcut: `${MOD}D`, run: done(() => commands.duplicateBlock(current())) },
     { id: "copy", label: "Copy", icon: <CopyIcon />, shortcut: `${MOD}C`, run: done(() => copyBlock(editor, current())) },
     {
@@ -116,8 +122,8 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
       const option = turnOptions[index];
       if (option) commands.turnBlockInto(current(), option.format);
     } else {
-      const choice = COLOR_CHOICES[index];
-      if (choice) commands.colorBlock(current(), choice.color);
+      const choice = colorChoices(id)[index];
+      if (choice) commands.colorBlock(current(), id, choice.color);
     }
     onClose();
   };
@@ -222,14 +228,15 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
               ))}
             </div>
           )}
-          {action.id === "color" && sub?.id === "color" && (
+          {colorSub?.id === action.id && (
             <ColorMenu
               menuRef={submenu}
               className="page-block-submenu"
-              current={color}
-              active={sub.row}
-              onHover={(i) => setSub({ id: "color", row: i })}
-              onPick={(picked) => pick("color", COLOR_CHOICES.findIndex((c) => c.color === picked))}
+              kind={colorSub.id}
+              current={color(colorSub.id)}
+              active={colorSub.row}
+              onHover={(i) => setSub({ ...colorSub, row: i })}
+              onPick={(picked) => pick(colorSub.id, colorChoices(colorSub.id).findIndex((c) => c.color === picked))}
             />
           )}
         </div>
