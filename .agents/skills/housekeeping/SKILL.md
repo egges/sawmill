@@ -186,7 +186,7 @@ piece of code.
 3. **Suppressions.** Is every `#[allow(...)]`, lint-disable comment,
    `@ts-expect-error` and skipped or ignored test still needed? Take it
    out and run the checks: if they pass, it stays out.
-4. **Skills.** Is every gotcha in `.claude/skills/` still true? Does the
+4. **Skills.** Is every gotcha in `.agents/skills/` still true? Does the
    file, function or setting it names still exist? Fix or remove the ones
    that aren't, and merge the ones that say the same thing.
 5. **The repo.** Close issues whose work is done and tick their roadmap

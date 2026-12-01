@@ -4,7 +4,7 @@ name: Release
 # with the files the installed app's updater reads (latest.json). Start one
 # by pushing a tag: `git tag v0.2.0 && git push origin v0.2.0`. The tag sets
 # the version, and CHANGELOG.md must have a section for it: that section
-# opens the release's description. The steps: .claude/skills/release.
+# opens the release's description. The steps: .agents/skills/release.
 #
 # macOS (Apple Silicon) only for now. Signed with a self-made certificate
 # until there is an Apple Developer account, so the first install needs
