@@ -41,6 +41,8 @@ pub const AGENT_NOTES: &str = "notes.md";
 pub const AGENT_RUNS: &str = "runs";
 /// The field of agent.json that holds its icon, as a page's meta.json does.
 pub const AGENT_ICON: &str = "icon";
+/// The longest `description` the open format allows a skill, in characters.
+pub const MAX_SKILL_DESCRIPTION: usize = 1024;
 /// A skill's file longer than this isn't read for showing.
 const SHOWN_FILE_LIMIT: u64 = 256 * 1024;
 
@@ -102,26 +104,57 @@ impl Skill {
                 .filter(|s| !s.is_empty())
                 .map(String::from)
         };
-        let title = text(properties.get("metadata").and_then(|m| m.get("title")));
+        let title =
+            text(properties.get("metadata").and_then(|m| m.get("title"))).unwrap_or_else(|| readable(id));
+        // The title stands in for a description not written yet (`to_markdown`).
+        let description = text(properties.get("description")).filter(|d| *d != title);
         Skill {
             id: id.to_string(),
-            title: title.unwrap_or_else(|| readable(id)),
-            description: text(properties.get("description")).unwrap_or_default(),
+            title,
+            description: description.unwrap_or_default(),
             // As written: the blank line after the front matter isn't part of it.
             instructions: instructions.trim_start_matches(['\r', '\n']).to_string(),
         }
     }
 
-    fn to_markdown(&self) -> String {
-        // JSON strings are YAML's double-quoted strings, escapes and all.
-        let quote = |s: &str| Value::from(s).to_string();
-        format!(
-            "---\nname: {}\ndescription: {}\nmetadata:\n  title: {}\n---\n\n{}",
+    /// The file, with `kept`: the fields of the front matter on disk that
+    /// this doesn't read (`license`, `allowed-tools`, other `metadata`), so
+    /// a skill written for another harness keeps them.
+    fn to_markdown(&self, mut kept: Map<String, Value>) -> String {
+        // JSON is YAML (strings double-quoted, escapes and all; objects and
+        // lists in flow style), so every value is written as JSON.
+        let mut metadata = match kept.remove("metadata") {
+            Some(Value::Object(map)) => map,
+            _ => Map::new(),
+        };
+        metadata.remove("title");
+        for field in ["name", "description", "title"] {
+            kept.remove(field);
+        }
+        // The open format needs a description: the title until there is one.
+        let description = [&self.description, &self.title, &self.id]
+            .into_iter()
+            .find(|s| !s.is_empty())
+            .expect("a skill has an id");
+        let mut text = format!(
+            "---\nname: {}\ndescription: {}\n",
             self.id,
-            quote(&self.description),
-            quote(&self.title),
-            self.instructions.trim_start_matches('\n'),
-        )
+            Value::from(description.as_str())
+        );
+        for (key, value) in &kept {
+            text.push_str(&format!("{}: {value}\n", yaml_key(key)));
+        }
+        // The title first, where people look for it.
+        text.push_str(&format!(
+            "metadata:\n  title: {}\n",
+            Value::from(self.title.as_str())
+        ));
+        for (key, value) in &metadata {
+            text.push_str(&format!("  {}: {value}\n", yaml_key(key)));
+        }
+        text.push_str("---\n\n");
+        text.push_str(self.instructions.trim_start_matches('\n'));
+        text
     }
 }
 
@@ -145,6 +178,21 @@ pub fn is_skill_id(id: &str) -> bool {
         && !id.starts_with('-')
         && !id.ends_with('-')
         && !id.contains("--")
+}
+
+/// A key as YAML reads it: as it is when it's a plain word
+/// (`allowed-tools`), else quoted.
+fn yaml_key(key: &str) -> String {
+    let plain = !key.is_empty()
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && !key.starts_with('-');
+    if plain {
+        key.to_string()
+    } else {
+        Value::from(key).to_string()
+    }
 }
 
 /// `check-hook` as "Check hook".
@@ -352,10 +400,16 @@ impl Workspace {
     }
 
     /// Write a skill, new or changed. Its id must be one the open format
-    /// allows ([`is_skill_id`]).
+    /// allows ([`is_skill_id`]). Front matter fields a [`Skill`] doesn't
+    /// hold stay as the file on disk has them.
     pub fn write_skill(&self, agent: &str, skill: &Skill) -> Result<()> {
         let path = self.checked_skill_path(agent, &skill.id)?;
-        self.write_file(&path, skill.to_markdown().as_bytes())
+        let kept = fs::read_to_string(&path)
+            .ok()
+            .and_then(|markdown| front_matter::parse(&markdown))
+            .map(|fm| fm.properties)
+            .unwrap_or_default();
+        self.write_file(&path, skill.to_markdown(kept).as_bytes())
     }
 
     /// The files in a skill's folder besides its `SKILL.md`, by path, with
@@ -584,6 +638,53 @@ mod tests {
         assert!(text.starts_with("---\nname: check-hook\n"), "{text}");
         assert_eq!(ws.read_skill(&agent, "check-hook").unwrap(), skill);
         assert_eq!(ws.list_skills(&agent).unwrap(), vec![skill]);
+    }
+
+    #[test]
+    fn a_skill_without_a_description_is_still_a_valid_one() {
+        let (_dir, ws) = workspace();
+        let agent = ws.create_agent("Email", "").unwrap();
+        let skill = Skill {
+            id: "triage".into(),
+            title: "Triage the inbox".into(),
+            description: String::new(),
+            instructions: String::new(),
+        };
+        ws.write_skill(&agent, &skill).unwrap();
+        let text = fs::read_to_string(ws.skill_path(&agent, "triage")).unwrap();
+        assert!(text.contains("\ndescription: \"Triage the inbox\"\n"), "{text}");
+        assert_eq!(ws.read_skill(&agent, "triage").unwrap(), skill);
+    }
+
+    #[test]
+    fn a_rewritten_skill_keeps_the_fields_it_does_not_know() {
+        let (_dir, ws) = workspace();
+        let agent = ws.create_agent("Email", "").unwrap();
+        let path = ws.skill_path(&agent, "reply");
+        ws.write_file(
+            &path,
+            b"---\nname: reply\ndescription: Drafts replies.\nlicense: MIT\n\
+              \"odd key\": 1\nallowed-tools: Read Grep\nmetadata:\n  author: anna\n  version: \"1.0\"\n---\nSteps\n",
+        )
+        .unwrap();
+        let mut skill = ws.read_skill(&agent, "reply").unwrap();
+        skill.title = "Reply to mail".into();
+        ws.write_skill(&agent, &skill).unwrap();
+        assert_eq!(ws.read_skill(&agent, "reply").unwrap(), skill);
+        let text = fs::read_to_string(&path).unwrap();
+        let fm = front_matter::parse(&text).unwrap();
+        assert_eq!(fm.title.as_deref(), Some("reply"));
+        assert_eq!(fm.properties["license"], "MIT");
+        assert_eq!(fm.properties["allowed-tools"], "Read Grep");
+        assert_eq!(fm.properties["odd key"], 1);
+        assert_eq!(
+            fm.properties["metadata"],
+            json!({ "author": "anna", "title": "Reply to mail", "version": "1.0" })
+        );
+        assert!(
+            text.starts_with("---\nname: reply\ndescription: \"Drafts replies.\"\n"),
+            "{text}"
+        );
     }
 
     #[test]

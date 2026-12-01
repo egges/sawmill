@@ -3,7 +3,7 @@
 //! for an agent has them, and only for that agent; one started to make a
 //! new agent can make one, and then has them for it.
 
-use docsync::agent::{Skill, is_skill_id};
+use docsync::agent::{MAX_SKILL_DESCRIPTION, Skill, is_skill_id};
 use serde_json::{Value, json};
 
 use super::{Tools, optional, required};
@@ -76,7 +76,7 @@ pub fn definitions(who: &For) -> Vec<Value> {
                 "properties": {
                     "id": { "type": "string", "description": "Lowercase letters, digits and hyphens, such as “check-hook”. Never changes once made." },
                     "title": { "type": "string", "description": "What the person sees, such as “Check the hook”." },
-                    "description": { "type": "string", "description": "What it does and when to use it, in a sentence or two." },
+                    "description": { "type": "string", "description": "What it does and when to use it, in a sentence or two; at most 1,024 characters." },
                     "instructions": { "type": "string", "description": "The steps, as Markdown, written to the agent." },
                 },
                 "required": ["id", "title", "description", "instructions"],
@@ -167,10 +167,17 @@ impl Tools {
                 "“{id}” can't be a skill's id: use lowercase letters, digits and single hyphens."
             ));
         }
+        let description = required(args, "description")?.trim();
+        if description.chars().count() > MAX_SKILL_DESCRIPTION {
+            return Err(format!(
+                "A skill's description is at most {MAX_SKILL_DESCRIPTION} characters: \
+                 say what it does and when to use it, and put the rest in its instructions."
+            ));
+        }
         let skill = Skill {
             id: id.to_string(),
             title: required(args, "title")?.trim().to_string(),
-            description: required(args, "description")?.trim().to_string(),
+            description: description.to_string(),
             instructions: format!("{}\n", required(args, "instructions")?.trim()),
         };
         let new = self.ws().read_skill(&agent, id).is_err();
