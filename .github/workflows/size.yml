@@ -1,0 +1,17 @@
+name: File length
+
+# No Rust or TypeScript file may grow past 1,000 lines
+# (scripts/check-file-length.sh). On every PR: it needs no toolchain and
+# takes seconds.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Files under 1,000 lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-file-length.sh
