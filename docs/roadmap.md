@@ -125,7 +125,7 @@ Right after step 4 and in this order, so both can be used daily.
       scopes the agent may use.
 - [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
       agents; "New agent" asks which space it lives in.
-- [x] **Skills as pages.** (#184) An agent's skills under it in the
+- [x] **Skills as pages.** (#184, #185) An agent's skills under it in the
       sidebar, opening in the page editor; "+" makes a new one. "Run" and
       the schedule on a skill's page come with the two items they need.
 - [ ] **The agent page.** A page, not tabs: its picture, name and
