@@ -366,7 +366,11 @@ itself when asked: its name and what it does, its skills and its notes
 and only itself. "New agent", last in the picker, makes one: Sawyer asks
 what it should do, then writes its name, description and first skills in
 the open space (`--agent new`), and from then on the chat is with the new
-agent. Running it, with its run records and its own folder, comes next
+agent. With an agent chosen, the picker also leads to its page
+(`src/AgentPage.tsx`), an overview where its name and icon are changed by
+hand, and "Edit" opens a skill or its notes in the page editor
+(`src/AgentDocView.tsx`). The lines on what it and each skill do are
+always the AI's: written again when a skill is left changed. Running it, with its run records and its own folder, comes next
 ([roadmap](../../docs/roadmap.md)). The line above
 the message box says what the conversation is about: the open page, or the
 space when none is.

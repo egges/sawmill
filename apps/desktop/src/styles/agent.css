@@ -11,9 +11,8 @@
   text-align: left;
 }
 
-.agent-page-icon {
-  display: block;
-  margin-bottom: 8px;
+/* Without an icon of its own, the robot, in the accent colour. */
+.agent-page .page-icon-button > svg {
   color: var(--accent);
 }
 
@@ -52,19 +51,116 @@
   list-style: none;
 }
 
-.agent-skills li {
+/* A skill, or the Notes heading, with its Edit button at the end. */
+.agent-section-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-edit {
+  flex: none;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.agent-notes-header {
+  align-items: baseline;
+  margin: 36px 0 10px;
+}
+
+.agent-page .agent-notes-header h2 {
+  margin: 0;
+}
+
+.agent-skill-label {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.agent-skills span,
+.agent-skill-label span,
 .agent-page-none {
   color: var(--muted);
 }
 
 .agent-page-none {
   margin: 0;
+}
+
+/* A skill or the notes in the editor: back to the agent above the title. */
+.agent-doc-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.agent-doc h1.page-title {
+  margin: 0;
+}
+
+.agent-doc .agent-page-about {
+  margin: 6px 0 18px;
+}
+
+.agent-skill-files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 36px;
+}
+
+.agent-skill-files h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.agent-skill-file {
+  align-self: stretch;
+}
+
+.agent-skill-file-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.agent-skill-file-toggle:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.agent-skill-file-toggle:disabled {
+  cursor: default;
+}
+
+/* A file's text in a frame of its own, apart from the skill's. */
+.agent-skill-file-text {
+  margin: 2px 0 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+pre.agent-skill-file-text {
+  border: 0;
+  background: var(--hover);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .agents + .space {

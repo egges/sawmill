@@ -203,3 +203,75 @@ fn pasted_images_go_into_the_page_assets_and_sync() {
         b"one"
     );
 }
+
+#[test]
+fn a_skill_edited_by_hand_merges_with_the_agents_own_change() {
+    use docsync::agent::Skill;
+    let net = Net::new();
+    let a = net.device("laptop");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    let skill = Skill {
+        id: "reply".into(),
+        title: "Reply".into(),
+        description: "Answers an email.".into(),
+        instructions: "Read it.\n\nWrite back.\n\nSign off.\n".into(),
+    };
+    a.ws.write_skill(&agent, &skill).unwrap();
+    let base = a.ws.read_skill(&agent, "reply").unwrap().instructions;
+    assert_eq!(base, skill.instructions);
+
+    // Meanwhile the agent changed its last step.
+    let mut changed = skill.clone();
+    changed.instructions = "Read it.\n\nWrite back.\n\nSign off as Anna.\n".into();
+    a.ws.write_skill(&agent, &changed).unwrap();
+
+    let write = a
+        .engine
+        .write_skill_instructions(
+            &agent,
+            "reply",
+            &base,
+            "Read it twice.\n\nWrite back.\n\nSign off.\n",
+        )
+        .unwrap();
+    let merged = "Read it twice.\n\nWrite back.\n\nSign off as Anna.\n";
+    assert_eq!(
+        write,
+        PageWrite::Merged {
+            body: merged.into(),
+            conflicts: 0
+        }
+    );
+    let now = a.ws.read_skill(&agent, "reply").unwrap();
+    assert_eq!(now.instructions, merged);
+    assert_eq!(
+        (now.title.as_str(), now.description.as_str()),
+        ("Reply", "Answers an email.")
+    );
+
+    assert_eq!(
+        a.engine
+            .write_skill_instructions(&agent, "gone", "", "x")
+            .unwrap(),
+        PageWrite::PageGone
+    );
+}
+
+#[test]
+fn notes_edited_by_hand_are_written_as_they_are() {
+    let net = Net::new();
+    let a = net.device("laptop");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    a.ws.add_note(&agent, "Keep it short.").unwrap();
+    let base = a.ws.read_notes(&agent).unwrap();
+    let body = "- Keep it short.\n- British spelling.\n";
+    assert_eq!(
+        a.engine.write_agent_notes(&agent, &base, body).unwrap(),
+        PageWrite::Written
+    );
+    assert_eq!(a.ws.read_notes(&agent).unwrap(), body);
+    assert_eq!(
+        a.engine.write_agent_notes("nobody", "", body).unwrap(),
+        PageWrite::PageGone
+    );
+}

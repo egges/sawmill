@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Bot, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import type { AgentSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
+import { AgentIcon } from "./IconPicker.tsx";
 import { Popover } from "./Popover.tsx";
 import { agentsOpen } from "./preferences.ts";
 
@@ -101,7 +102,7 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
                   onClick={() => onSelect(space.path, agent.id)}
                 >
                   <span className="tree-icon" aria-hidden>
-                    <Bot size={15} />
+                    <AgentIcon icon={agent.icon} agent={agent.id} workspace={space.path} size={16} />
                   </span>
                   <span className="tree-title">{agent.name}</span>
                 </button>

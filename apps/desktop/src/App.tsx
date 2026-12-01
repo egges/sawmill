@@ -17,6 +17,7 @@ import {
   spaceApi,
   updates,
 } from "./api.ts";
+import { type AgentDoc, AgentDocView } from "./AgentDocView.tsx";
 import { AgentPage } from "./AgentPage.tsx";
 import { ChatButton, ChatPanel } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
@@ -126,7 +127,8 @@ function WorkspaceView({
   const [selected, setSelected] = useState<Selected | null>(null);
   // Each open space's agents, and the one whose page is open in place of a page.
   const [agents, setAgents] = useState<Record<string, AgentSummary[]>>({});
-  const [openAgent, setOpenAgent] = useState<{ space: string; agent: string } | null>(null);
+  // With `doc`, one of its skills or its notes is open in the editor instead.
+  const [openAgent, setOpenAgent] = useState<{ space: string; agent: string; doc?: AgentDoc } | null>(null);
   // The open page's space, or with none open the space last worked in.
   const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
   const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
@@ -480,6 +482,11 @@ function WorkspaceView({
     [selectedPage],
   );
   const reloadCurrent = useCallback(() => void reload(currentRef.current), [reload]);
+  // An agent changed from its page or the editor: the sidebar, and the open view, read it again.
+  const agentChanged = useCallback(() => {
+    reloadCurrent();
+    setDiskVersion((n) => n + 1);
+  }, [reloadCurrent]);
   // A database's row open beside its database page (a side peek), shown
   // only while that page is: opening another page puts it away.
   const [peek, setPeek] = useState<{ space: string; host: string; row: string } | null>(null);
@@ -645,7 +652,18 @@ function WorkspaceView({
             </div>
           )}
           <div className="main-scroll">
-            {openAgent && openAgent.space === current.path ? (
+            {openAgent && openAgent.space === current.path && openAgent.doc ? (
+              <AgentDocView
+                key={`${openAgent.space}\n${openAgent.agent}\n${JSON.stringify(openAgent.doc)}`}
+                agent={openAgent.agent}
+                doc={openAgent.doc}
+                diskVersion={diskVersion}
+                onBack={() => setOpenAgent({ space: openAgent.space, agent: openAgent.agent })}
+                onChanged={agentChanged}
+                onOpenLink={openLink}
+                onError={setError}
+              />
+            ) : openAgent && openAgent.space === current.path ? (
               <AgentPage
                 key={`${openAgent.space}\n${openAgent.agent}`}
                 id={openAgent.agent}
@@ -655,6 +673,8 @@ function WorkspaceView({
                   setChatWith(openAgent.agent);
                   showChat();
                 }}
+                onEdit={(doc) => setOpenAgent({ ...openAgent, doc })}
+                onChanged={agentChanged}
                 onError={setError}
               />
             ) : selectedPage ? (
@@ -720,6 +740,7 @@ function WorkspaceView({
             onBeforeAsk={async () => void (await page.current?.flush())}
             onOpenLink={openLink}
             onOpenPage={(id) => void select(current.path, id)}
+            onOpenAgent={(id) => void selectAgent(current.path, id)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatOpen.set("off")}
             startWith={chatWith}
