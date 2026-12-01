@@ -9,6 +9,16 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-01: Agent settings before running agents
+
+An agent can be made and changed by talking to it (#167), but what it
+became can't be seen or corrected by hand: its name, icon and description,
+and the skills it wrote for itself. So a settings page for each agent comes
+next, before running agents, and the agent page (with its list, activity
+and run records) later grows from it. Skills there are read the way the
+open format writes them, which can be several files: a `SKILL.md` and the
+files it points to.
+
 ## 2026-11-30: The window for agents, and several spaces sooner
 
 How agents show in the window was worked out before building them
