@@ -33,7 +33,11 @@ jobs:
   browser:
     name: Browser tests (WebKit)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Playwright's image has WebKit and its system libraries. Installing
+    # those each run took 139 MB from Ubuntu's mirror, which at times crawled
+    # past any timeout. The tag must be playwright-core's version (checked below).
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 5
     defaults:
       run:
         working-directory: packages/editor
@@ -45,13 +49,11 @@ jobs:
           cache: npm
           cache-dependency-path: packages/editor/package-lock.json
       - run: npm ci
-      # WebKit itself is cached per playwright-core version; its system
-      # libraries come from apt each time.
-      - id: playwright
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-webkit-${{ steps.playwright.outputs.version }}
-      - run: npx playwright-core install --with-deps webkit
+      - name: Check the image is for this playwright-core
+        run: |
+          version=$(node -p "require('playwright-core/package.json').version")
+          if [ "$version" != 1.65.1 ]; then
+            echo "::error::playwright-core is $version: set the container image in editor.yml to playwright:v$version-noble"
+            exit 1
+          fi
       - run: npm run test:browser
