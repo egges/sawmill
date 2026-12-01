@@ -20,7 +20,7 @@ import { BLOCK_KEYS, blockStatePlugin } from "./blocks.ts";
 import { placeholderPlugin } from "./placeholder.ts";
 import { lists } from "./lists.ts";
 import { openOnly, openToggles, toggles } from "./toggles.ts";
-import { callouts } from "./callouts.ts";
+import { type CalloutOptions, callouts, calloutsPlugin } from "./callouts.ts";
 import { colors } from "./colors.ts";
 import { type ImageOptions, imagesPlugin } from "./images.ts";
 import { SaveRefusedError, findLostContent } from "./check.ts";
@@ -31,7 +31,7 @@ import { writingPlugin } from "./writing.ts";
 import { type ConflictBlock, type Reader, conflictBlocks, conflictsPlugin, refreshConflicts } from "./conflicts.ts";
 import { configureHouseStyle, joinPage, prepareForSave, splitFrontMatter } from "./markdown.ts";
 
-export interface PageEditorOptions extends ImageOptions {
+export interface PageEditorOptions extends ImageOptions, CalloutOptions {
   /** Element the editor is mounted in. */
   root: HTMLElement;
   /** Contents of page.md. */
@@ -109,6 +109,7 @@ async function createMilkdown(
   handleKeyDown?: (event: KeyboardEvent) => boolean,
   reader: () => Reader = () => NOBODY,
   images: ImageOptions = {},
+  calloutOptions: CalloutOptions = {},
 ): Promise<Editor> {
   // Runs synchronously after every change, unlike Milkdown's listener plugin,
   // so `dirty` is always current.
@@ -130,6 +131,7 @@ async function createMilkdown(
     .use(lists)
     .use(toggles)
     .use(callouts)
+    .use($prose(() => calloutsPlugin(calloutOptions)))
     .use(colors)
     .use(tableWidthsPlugins)
     .use(codeBlocks)
@@ -178,7 +180,7 @@ export async function createPageEditor(options: PageEditorOptions): Promise<Page
     imageSrc: options.imageSrc,
     addImage: options.addImage,
     downloadImage: options.downloadImage,
-  });
+  }, { pickIcon: options.pickIcon, iconPicture: options.iconPicture });
   const view = editor.action((ctx) => ctx.get(editorViewCtx));
   const parse = editor.action((ctx) => ctx.get(parserCtx));
   const serialize = editor.action((ctx) => ctx.get(serializerCtx));

@@ -54,6 +54,13 @@ export function useIconPicture(value: string): IconChoice | null {
   return byValue.get(key(value)) ?? null;
 }
 
+/** The picture for an icon or emoji, once they've loaded, as an address for an `<img>`; null when there's none. */
+export async function iconPicture(value: string): Promise<string | null> {
+  load();
+  await loading;
+  return byValue.get(key(value))?.src ?? null;
+}
+
 /** The icons and emoji whose name has every word of `query`, in list order. */
 export function searchIcons(list: IconChoice[], query: string): IconChoice[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

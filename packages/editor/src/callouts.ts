@@ -6,9 +6,10 @@
 //     > Footage for this episode lives on the external drive.
 //
 // The five GitHub types (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`)
-// each have a fixed icon and colour; any other type (`> [!💡]`) is shown
-// with that text, an emoji, as its icon. The type is kept as written.
-// Clicking the icon picks one of the five types.
+// each have a fixed icon and colour; any other type is the callout's own
+// icon, an emoji (`> [!💡]`) or one of the app's icons (`> [!fluent:…]`),
+// on grey. The type is kept as written. Clicking the icon picks one of the
+// five types or, when the app has a picker (`CalloutOptions`), any icon.
 //
 // Obsidian also writes a title after the marker, and `-` or `+` to start
 // the callout folded or open:
@@ -23,10 +24,10 @@
 // for a marker alone on its line, so we never add a title ourselves.
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import type { Node } from "@milkdown/kit/prose/model";
-import type { EditorState, Transaction } from "@milkdown/kit/prose/state";
+import { type EditorState, Plugin, PluginKey, type Transaction } from "@milkdown/kit/prose/state";
 import { findWrapping } from "@milkdown/kit/prose/transform";
 import type { EditorView, NodeView } from "@milkdown/kit/prose/view";
-import { $nodeSchema, $remark, $view } from "@milkdown/kit/utils";
+import { $nodeSchema, $remark } from "@milkdown/kit/utils";
 import { placeInArea, placeMenu, visibleArea } from "./placement.ts";
 
 const svg = (body: string) =>
@@ -177,24 +178,80 @@ export function wrapInCallout(state: EditorState, type = "NOTE"): Transaction | 
   return range && wrapping ? state.tr.wrap(range, wrapping) : null;
 }
 
-/** Changes the callout at `pos` to `type`. */
+/** Changes the callout at `pos` to `type`: one of the five, or an icon of its own. */
 export function setCalloutType(state: EditorState, pos: number, type: string): Transaction {
   return state.tr.setNodeAttribute(pos, "type", type);
 }
 
+// --- Picking an icon ------------------------------------------------------------
+
+export interface CalloutOptions {
+  /** Whether the app has an icon picker (`PageEditorViewProps.renderIconPicker`), offered in the icon's menu. */
+  pickIcon?: boolean;
+  /** The picture of an icon of a callout's own (an emoji, `fluent:…`), as an address for an `<img>`; null for none. */
+  iconPicture?: (icon: string) => Promise<string | null>;
+}
+
+const pickerKey = new PluginKey<number | null>("calloutIconPicker");
+
+/** Opens the app's icon picker for the callout at `pos`. */
+export function openIconPicker(view: EditorView, pos: number) {
+  view.dispatch(view.state.tr.setMeta(pickerKey, pos));
+}
+
+export function closeIconPicker(view: EditorView) {
+  view.dispatch(view.state.tr.setMeta(pickerKey, null));
+}
+
+/** The callout the icon picker is open for, with its own icon (null for one of the five types); null when it's closed. */
+export function iconPicker(state: EditorState): { pos: number; icon: string | null } | null {
+  const pos = pickerKey.getState(state);
+  const node = pos == null ? null : state.doc.nodeAt(pos);
+  if (pos == null || node?.type.name !== "callout") return null;
+  return { pos, icon: knownType(node.attrs.type) ? null : node.attrs.type };
+}
+
+/** Draws callouts (`CalloutView`) and keeps which one the icon picker is open for. */
+export function calloutsPlugin(options: CalloutOptions): Plugin {
+  return new Plugin({
+    key: pickerKey,
+    state: {
+      init: () => null,
+      apply(tr, pos: number | null): number | null {
+        const meta = tr.getMeta(pickerKey) as number | null | undefined;
+        if (meta !== undefined) return meta;
+        if (pos == null || !tr.docChanged) return pos;
+        const mapped = tr.mapping.mapResult(pos, 1);
+        return mapped.deleted ? null : mapped.pos;
+      },
+    },
+    props: {
+      nodeViews: { callout: (node, view, getPos) => new CalloutView(node, view, getPos, options) },
+    },
+  });
+}
+
+/** Lucide's smile-plus (ISC licence), for the menu's row that opens the picker. */
+const PICK_ICON = svg(
+  '<path d="M22 11v1a10 10 0 1 1-9-10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/><path d="M16 5h6"/><path d="M19 2v6"/>',
+);
+
 // --- Drawing ------------------------------------------------------------------
 
-/** A callout: its icon (a button that opens the menu of types) and its blocks. */
+/** A callout: its icon (a button that opens the menu of types and the picker) and its blocks. */
 class CalloutView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
   private button: HTMLButtonElement;
   private menu: HTMLElement | null = null;
+  /** The type the icon shows, so it's only drawn again when that changes. */
+  private shown: string | null = null;
 
   constructor(
     private node: Node,
     private view: EditorView,
     private getPos: () => number | undefined,
+    private options: CalloutOptions,
   ) {
     const doc = view.dom.ownerDocument;
     this.dom = doc.createElement("div");
@@ -204,7 +261,7 @@ class CalloutView implements NodeView {
     this.button.className = "page-callout-icon";
     this.button.contentEditable = "false";
     this.button.tabIndex = -1;
-    this.button.title = "Change type";
+    this.button.title = "Change icon";
     this.button.setAttribute("aria-haspopup", "menu");
     this.button.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -219,11 +276,31 @@ class CalloutView implements NodeView {
 
   private render() {
     const type = this.node.attrs.type as string;
+    if (type === this.shown) return;
+    this.shown = type;
     const known = knownType(type);
     this.dom.dataset.callout = known?.type ?? "OTHER";
-    if (known) this.button.innerHTML = known.icon;
-    else this.button.textContent = type;
-    this.button.setAttribute("aria-label", `${known?.label ?? type}: change type`);
+    this.button.setAttribute("aria-label", `${known?.label ?? type}: change icon`);
+    if (known) {
+      this.button.innerHTML = known.icon;
+      return;
+    }
+    // An icon of its own: its picture once the app has it, else the type as text.
+    const { iconPicture } = this.options;
+    this.button.textContent = iconPicture ? "" : type;
+    void iconPicture?.(type).then((src) => {
+      if (this.shown !== type) return;
+      if (!src) {
+        this.button.textContent = type;
+        return;
+      }
+      const img = this.dom.ownerDocument.createElement("img");
+      img.className = "page-callout-picture";
+      img.src = src;
+      img.alt = "";
+      img.draggable = false;
+      this.button.replaceChildren(img);
+    });
   }
 
   private openMenu() {
@@ -246,6 +323,24 @@ class CalloutView implements NodeView {
         this.choose(type);
       });
       menu.append(row);
+    }
+    if (this.options.pickIcon) {
+      const line = doc.createElement("div");
+      line.className = "page-callout-separator";
+      line.setAttribute("role", "separator");
+      const row = doc.createElement("button");
+      row.type = "button";
+      row.className = "page-callout-choice page-callout-pick";
+      row.setAttribute("role", "menuitem");
+      row.innerHTML = `<span class="page-callout-choice-icon">${PICK_ICON}</span>`;
+      row.append("Emoji or icon…");
+      row.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.closeMenu();
+        const pos = this.getPos();
+        if (pos !== undefined) openIconPicker(this.view, pos);
+      });
+      menu.append(line, row);
     }
     this.menu = menu;
     this.dom.append(menu);
@@ -313,6 +408,5 @@ class CalloutView implements NodeView {
   }
 }
 
-const calloutView = $view(calloutSchema.node, () => (node, view, getPos) => new CalloutView(node, view, getPos));
-
-export const callouts: MilkdownPlugin[] = [calloutSchema, remarkCallouts, calloutView].flat();
+/** The callout's schema and Markdown; it's drawn by `calloutsPlugin`. */
+export const callouts: MilkdownPlugin[] = [calloutSchema, remarkCallouts].flat();
