@@ -1,0 +1,280 @@
+// Icons for pages and workspaces: an emoji, one of the Fluent UI icons or
+// an uploaded image, kept as `icon` in the page's meta.json or the
+// workspace's workspace.json. A page's is shown in the sidebar, the
+// breadcrumb, search and above its title, where it's picked; a workspace's
+// in place of its letter, and picked in Settings or its menu.
+import { type CSSProperties, type RefObject, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ImageUp, SmilePlus } from "lucide-react";
+import { errorText } from "./api.ts";
+import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
+import { useDismiss } from "./menu.ts";
+import { fileUrl, imageUrl } from "./pageAssets.ts";
+import { SpaceContext, useSpace } from "./space.ts";
+
+/** Bigger files would weigh on every device's copy of the space. */
+const MAX_UPLOAD = 5 * 1024 * 1024;
+
+/** The icon of page `page`, `size` pixels square. */
+export function PageIcon({ icon, page, size }: { icon: string; page: string; size: number }) {
+  const workspace = useContext(SpaceContext);
+  return <Icon icon={icon} size={size} image={workspace && imageUrl(workspace, page, icon)} />;
+}
+
+/** The icon of the space in folder `workspace`, `size` pixels square. */
+export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspace: string; size: number }) {
+  return <Icon icon={icon} size={size} image={fileUrl(workspace, icon)} />;
+}
+
+/** `image`: where an uploaded image (`assets/<file>`) loads from. */
+function Icon({ icon, size, image }: { icon: string; size: number; image: string | null }) {
+  if (!isImageIcon(icon)) return <PictureIcon icon={icon} size={size} />;
+  if (!image) return null;
+  return <img className="page-icon page-icon-image" src={image} width={size} height={size} alt="" draggable={false} />;
+}
+
+function PictureIcon({ icon, size }: { icon: string; size: number }) {
+  const picture = useIconPicture(icon);
+  if (!picture) {
+    // An emoji is a character too; an icon's name isn't worth showing, so its place stays empty.
+    return (
+      <span className="page-icon page-icon-text" style={{ "--icon-size": `${size}px` } as CSSProperties}>
+        {isNamedIcon(icon) ? null : icon}
+      </span>
+    );
+  }
+  return <img className="page-icon" src={picture.src} width={size} height={size} alt="" draggable={false} />;
+}
+
+/**
+ * A page's icon as its view shows it: `reread` takes the one a reread of
+ * the page found, `change` sets a new one (null removes it) and saves it.
+ */
+export function usePageIcon(
+  page: string,
+  initial: string | null,
+  { onSaved, onError }: { onSaved: () => void; onError: (message: string) => void },
+) {
+  const api = useSpace();
+  const [icon, setIcon] = useState(initial);
+  const change = async (next: string | null) => {
+    const before = icon;
+    setIcon(next);
+    try {
+      await api.setPageIcon(page, next);
+      onSaved();
+    } catch (e) {
+      setIcon(before);
+      onError(errorText(e));
+    }
+  };
+  return { icon, reread: setIcon, change };
+}
+
+/**
+ * Above a page's title: its icon, which opens the picker, or "Add icon",
+ * shown while the pointer is over the title.
+ */
+export function PageIconControl({
+  page,
+  icon,
+  onChange,
+}: {
+  page: string;
+  icon: string | null;
+  onChange: (icon: string | null) => Promise<void>;
+}) {
+  const api = useSpace();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLButtonElement>(null);
+  useDismiss(root, open, () => setOpen(false));
+
+  const pick = (next: string | null) => {
+    setOpen(false);
+    void onChange(next);
+  };
+
+  return (
+    <div ref={root} className={"page-icon-bar" + (icon ? "" : " empty")}>
+      {icon ? (
+        <button
+          ref={anchor}
+          className="page-icon-button"
+          title="Change icon"
+          aria-label="Change icon"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <PageIcon icon={icon} page={page} size={64} />
+        </button>
+      ) : (
+        <button ref={anchor} className="page-icon-add" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <SmilePlus size={14} aria-hidden /> Add icon
+        </button>
+      )}
+      {open && (
+        <IconPicker anchor={anchor} hasIcon={!!icon} onPick={pick} onSaveImage={(file) => api.addPageAsset(page, file)} />
+      )}
+    </div>
+  );
+}
+
+type Tab = "pick" | "upload";
+
+/**
+ * Icons and emoji to choose from, by section or found by name, and a tab to
+ * upload an image, which `onSaveImage` saves, returning its link
+ * (`assets/<file>`). Placed under `anchor`; the caller closes it on a click
+ * outside (`useDismiss` on an element holding both).
+ */
+export function IconPicker({
+  anchor,
+  hasIcon,
+  onPick,
+  onSaveImage,
+}: {
+  anchor: RefObject<HTMLElement | null>;
+  hasIcon: boolean;
+  onPick: (icon: string | null) => void;
+  onSaveImage: (file: File) => Promise<string>;
+}) {
+  const [tab, setTab] = useState<Tab>("pick");
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+
+  // Under the icon, kept inside the window.
+  useLayoutEffect(() => {
+    const r = anchor.current?.getBoundingClientRect();
+    if (!r) return;
+    const width = Math.min(380, window.innerWidth - 16);
+    const top = r.bottom + 6;
+    setPlace({
+      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
+      top,
+      width,
+      maxHeight: Math.max(200, Math.min(420, window.innerHeight - top - 8)),
+    });
+  }, [anchor]);
+
+  if (!place) return null;
+  return (
+    <div className="menu icon-picker" role="dialog" aria-label="Page icon" style={place}>
+      <div className="icon-picker-tabs" role="tablist">
+        {(["pick", "upload"] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className="icon-picker-tab" onClick={() => setTab(t)}>
+            {t === "pick" ? "Icons & emoji" : "Upload"}
+          </button>
+        ))}
+        <div className="spacer" />
+        {hasIcon && (
+          <button className="icon-picker-tab" onClick={() => onPick(null)}>
+            Remove
+          </button>
+        )}
+      </div>
+      {tab === "pick" ? (
+        <PickTab onPick={onPick} />
+      ) : (
+        <UploadTab onUpload={async (file) => onPick(await onSaveImage(iconFile(file)))} />
+      )}
+    </div>
+  );
+}
+
+/** One field searches both sets; what it finds is listed as "Icons", then "Emoji". */
+function PickTab({ onPick }: { onPick: (icon: string) => void }) {
+  const list = useIconList();
+  const [query, setQuery] = useState("");
+  const sections = useMemo(() => {
+    const searching = !!query.trim();
+    const bySection = new Map<string, IconChoice[]>();
+    for (const c of searchIcons(list ?? [], query)) {
+      const section = searching && !isNamedIcon(c.value) ? "Emoji" : c.section;
+      bySection.set(section, [...(bySection.get(section) ?? []), c]);
+    }
+    return [...bySection];
+  }, [list, query]);
+  const first = sections[0]?.[1][0];
+
+  return (
+    <>
+      <input
+        className="input icon-picker-search"
+        placeholder="Search icons and emoji"
+        aria-label="Search icons and emoji"
+        value={query}
+        autoFocus
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        {...{ writingsuggestions: "false" }}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && first) {
+            e.preventDefault();
+            onPick(first.value);
+          }
+        }}
+      />
+      <div className="icon-picker-scroll">
+        {!list && <p className="icon-picker-note">Loading…</p>}
+        {list && !first && <p className="icon-picker-note">Nothing called “{query.trim()}”.</p>}
+        {sections.map(([section, choices]) => (
+          <section key={section}>
+            <h3 className="icon-picker-heading">{section}</h3>
+            <div className="icon-picker-grid">
+              {choices.map((c) => (
+                <button key={c.value} className="icon-picker-choice" title={c.name} aria-label={c.name} onClick={() => onPick(c.value)}>
+                  <img src={c.src} width={24} height={24} alt="" draggable={false} loading="lazy" />
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** An uploaded image as it's saved: `icon.<ext>`; refused when it isn't an image or is too big. */
+function iconFile(file: File): File {
+  if (!file.type.startsWith("image/")) throw new Error("That file isn't an image.");
+  if (file.size > MAX_UPLOAD) throw new Error("That image is over 5 MB. Choose a smaller one.");
+  const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] ?? "";
+  return new File([file], `icon${ext.toLowerCase()}`, { type: file.type });
+}
+
+function UploadTab({ onUpload }: { onUpload: (file: File) => Promise<void> }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const take = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await onUpload(file);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : errorText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="icon-picker-upload">
+      <button className="button" disabled={busy} onClick={() => input.current?.click()}>
+        <ImageUp size={14} aria-hidden /> {busy ? "Uploading…" : "Choose an image"}
+      </button>
+      <p className="icon-picker-note">A square image looks best.</p>
+      {problem && <p className="icon-picker-note icon-picker-problem">{problem}</p>}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          void take(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}

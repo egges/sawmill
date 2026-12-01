@@ -22,6 +22,8 @@ pub struct Page {
     title: String,
     body: String,
     conflicts: Vec<Conflict>,
+    /// An emoji, `fluent:<name>` or `assets/<file>` (see `docsync::workspace::page_icon`).
+    icon: Option<String>,
     display: PageDisplay,
     /// Set for a page that shows a database instead of text.
     database: Option<DatabasePageInfo>,
@@ -120,6 +122,7 @@ fn read_page_from(ws: &Workspace, id: &str) -> CmdResult<Page> {
         id: id.to_string(),
         title,
         conflicts: conflicts_in(&body),
+        icon: docsync::workspace::page_icon(&meta).map(str::to_string),
         body,
         display: PageDisplay {
             width: display_option(&meta, "width"),
@@ -380,6 +383,55 @@ pub async fn set_page_display(
     .await
 }
 
+/// Give a page an icon (see `docsync::workspace::page_icon`), or remove it
+/// with null.
+#[tauri::command]
+pub async fn set_page_icon(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    icon: Option<String>,
+) -> CmdResult<()> {
+    let icon = icon.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
+    if let Some(icon) = &icon {
+        check_icon(icon)?;
+    }
+    let (engine, edited) = state.engine(&workspace)?;
+    blocking("set_page_icon", move || {
+        Workspace::new(engine.root())
+            .set_page_icon(&id, icon.as_deref())
+            .map_err(text)?;
+        devlog::debug(
+            "app",
+            format!("Page {id}: icon {}", icon.as_deref().unwrap_or("removed")),
+        );
+        edited();
+        Ok(())
+    })
+    .await
+}
+
+/// An icon is an emoji (a few characters, no spaces), one of the Fluent UI
+/// icons by name (`fluent:calendar`), or an image in the page's own
+/// `assets/` folder.
+pub(super) fn check_icon(icon: &str) -> CmdResult<()> {
+    let ok = if let Some(file) = icon.strip_prefix("assets/") {
+        !file.is_empty() && !file.contains(['/', '\\']) && file != ".."
+    } else if let Some(name) = icon.strip_prefix("fluent:") {
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    } else {
+        icon.chars().count() <= 16 && !icon.chars().any(|c| c.is_whitespace() || c.is_control())
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err("That isn't an icon, an emoji or an image of this page.".into())
+    }
+}
+
 /// Delete a page with the pages inside it. A database page takes its
 /// database with it, unless a page that stays shows it too.
 #[tauri::command]
@@ -432,8 +484,35 @@ pub async fn resolve_conflict(
 
 #[cfg(test)]
 mod tests {
-    use super::display_option;
+    use super::{check_icon, display_option};
     use serde_json::json;
+
+    #[test]
+    fn an_icon_is_an_emoji_a_named_icon_or_an_image_of_the_page() {
+        for icon in [
+            "🚀",
+            "👩🏽‍💻",
+            "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+            "fluent:calendar-clock",
+            "assets/logo.png",
+            "assets/my%20logo.png",
+        ] {
+            assert!(check_icon(icon).is_ok(), "{icon}");
+        }
+        for icon in [
+            "a long piece of text",
+            "assets/",
+            "assets/../../x.png",
+            "assets/a/b.png",
+            "assets/..",
+            "fluent:",
+            "fluent:Calendar",
+            "fluent:../x",
+            "x\ny",
+        ] {
+            assert!(check_icon(icon).is_err(), "{icon}");
+        }
+    }
 
     #[test]
     fn display_options_outside_the_known_choices_read_as_the_default() {

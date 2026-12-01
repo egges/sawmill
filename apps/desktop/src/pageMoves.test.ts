@@ -9,6 +9,7 @@ const page = (id: string, parent: string | null = null, position: number | null 
   kind: "page",
   database: null,
   position,
+  icon: null,
 });
 
 // In sidebar order: a (with a1, a2 inside), b, c.

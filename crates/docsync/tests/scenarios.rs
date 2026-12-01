@@ -261,6 +261,51 @@ fn display_options_of_one_page_merge_and_reset() {
 }
 
 #[test]
+fn a_page_icon_syncs_and_merges_with_a_rename() {
+    let net = Net::new();
+    let a = net.device("a");
+    let page = a.ws.create_page("Launch", None).unwrap();
+    a.sync();
+    let b = net.device("b");
+    a.ws.set_page_icon(&page, Some("🚀")).unwrap();
+    b.ws.set_title(&page, "Launch plan").unwrap();
+    a.sync();
+    assert!(b.sync().conflicts.is_empty());
+    settle(&[&a, &b]);
+    let meta = b.ws.read_page_meta(&page).unwrap();
+    assert_eq!(docsync::workspace::page_icon(&meta), Some("🚀"));
+    assert_eq!(docsync::workspace::page_name(&meta), "Launch plan");
+
+    // Removing it removes the field.
+    b.ws.set_page_icon(&page, None).unwrap();
+    assert!(b.ws.read_page_meta(&page).unwrap().get("icon").is_none());
+}
+
+#[test]
+fn a_workspace_icon_and_its_image_sync() {
+    let net = Net::new();
+    let a = net.device("a");
+    a.sync();
+    let b = net.device("b");
+    let link = a.ws.add_workspace_asset("logo.png", b"png").unwrap();
+    assert_eq!(link, "assets/logo.png");
+    a.ws.set_icon(Some(&link)).unwrap();
+    b.ws.set_name("Team").unwrap();
+    a.sync();
+    assert!(b.sync().conflicts.is_empty());
+    settle(&[&a, &b]);
+    assert_eq!(b.ws.icon().as_deref(), Some("assets/logo.png"));
+    assert_eq!(b.ws.name().as_deref(), Some("Team"));
+    assert_eq!(
+        std::fs::read(b.ws.root().join("assets/logo.png")).unwrap(),
+        b"png"
+    );
+
+    b.ws.set_icon(None).unwrap();
+    assert_eq!(b.ws.icon(), None);
+}
+
+#[test]
 fn same_property_most_recent_edit_wins_regardless_of_sync_order() {
     for later_device_syncs_first in [false, true] {
         let net = Net::new();

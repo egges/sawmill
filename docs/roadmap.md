@@ -439,9 +439,10 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       edited time. Person comes with People in step 7; formulas and
       rollups later. Each needs a merge rule in `docsync::database`
       (multi-select merges as a set) and a cell in `DatabaseCell`.
-- [ ] **Page icons.** An emoji per page, picked from a menu by the title
-      and shown in the sidebar, the breadcrumb, search and links. Kept as
-      `icon` in the page's `meta.json`, so it syncs.
+- [x] **Page icons.** (#163, #165) An icon or emoji (Microsoft's Fluent sets) or
+      an uploaded image per page, picked above the title and shown in the
+      sidebar, the breadcrumb and search; workspaces have one too. Still to
+      do: in links in the text.
 - [ ] **Favorites in the sidebar.** "Add to favorites" on a page, and a
       Favorites section at the top of the sidebar. Favorites are a
       person's, not the workspace's: kept in this device's settings until
@@ -449,7 +450,8 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [ ] **More view types.** List and calendar, next to table and board.
 - [ ] **Images, the rest.** Resizing, captions, crop, expand and download
       (#90) done; still an "Image" slash command, and removing files in
-      `assets/` that no page links to any more.
+      `assets/` that no page links to any more (an uploaded icon counts
+      as a link).
 - [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
       Notion and Slack, and inserts the emoji itself, so the Markdown stays
       plain. The same picker serves page icons and callout icons.

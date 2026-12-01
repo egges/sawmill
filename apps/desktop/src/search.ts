@@ -11,6 +11,8 @@ export type SearchAction =
 export interface SearchResult {
   key: string;
   icon: "page" | "text" | "create";
+  /** The page's own icon, shown instead of `icon` (see `PageSummary.icon`). */
+  pageIcon?: { space: string; page: string; icon: string };
   title: string;
   /** Where it is: the space (when there's more than one) and the parent pages. */
   detail?: string;
@@ -61,6 +63,7 @@ export function searchSections(
       results: titled.map(({ space, page }) => ({
         key: `page:${space.path}\n${page.id}`,
         icon: "page",
+        pageIcon: page.icon ? { space: space.path, page: page.id, icon: page.icon } : undefined,
         title: page.title || "Untitled",
         detail: where(space, pathOf(space, page.id)),
         action: { kind: "openPage", space: space.path, id: page.id },
@@ -83,6 +86,7 @@ export function searchSections(
       results: inText.map(({ space, page, m }) => ({
         key: `text:${space.path}\n${m.page}`,
         icon: "text",
+        pageIcon: page.icon ? { space: space.path, page: page.id, icon: page.icon } : undefined,
         title: page.title || "Untitled",
         detail: where(space, m.count > 1 ? `${m.count} matches` : undefined),
         snippet: { before: m.before, matched: m.matched, after: m.after },

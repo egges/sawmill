@@ -79,6 +79,9 @@ fn copy_key(root: &Path) -> String {
 pub struct WorkspaceInfo {
     pub path: String,
     pub name: String,
+    /// An emoji, `fluent:<name>`, or `assets/<file>` for an image in the
+    /// workspace's own folder (see `docsync::Workspace::icon`).
+    pub icon: Option<String>,
     pub device: String,
     /// What tells this device apart from others with the same name: the
     /// app install's id. Conflict blocks record it with each version.
@@ -204,6 +207,7 @@ impl Session {
         let info = WorkspaceInfo {
             path: root.display().to_string(),
             name: String::new(),
+            icon: None,
             device: engine.device_name(),
             device_id: install_id().to_string(),
             person: None,
@@ -287,8 +291,10 @@ impl Session {
     pub fn info(&self) -> WorkspaceInfo {
         let root = self.engine.root();
         let writer = self.engine.writer();
+        let ws = Workspace::new(root);
         WorkspaceInfo {
-            name: Workspace::new(root).name().unwrap_or_else(|| folder_label(root)),
+            name: ws.name().unwrap_or_else(|| folder_label(root)),
+            icon: ws.icon(),
             person: writer.person,
             person_id: writer.person_id,
             ..self.info.clone()
@@ -302,6 +308,16 @@ impl Session {
             .set_name(name)
             .map_err(|e| e.to_string())?;
         devlog::info("app", format!("Renamed the workspace to \"{}\"", name.trim()));
+        self.worker.edit_notifier()();
+        Ok(self.info())
+    }
+
+    /// Give the workspace an icon on every device, or remove it with `None`.
+    pub fn set_icon(&self, icon: Option<&str>) -> Result<WorkspaceInfo, String> {
+        Workspace::new(self.engine.root())
+            .set_icon(icon)
+            .map_err(|e| e.to_string())?;
+        devlog::info("app", format!("Workspace icon: {}", icon.unwrap_or("removed")));
         self.worker.edit_notifier()();
         Ok(self.info())
     }

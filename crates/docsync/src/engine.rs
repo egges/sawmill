@@ -715,6 +715,13 @@ impl SyncEngine {
         workspace.add_page_asset(id, name, bytes)
     }
 
+    /// Save a file in the workspace's own `assets/` (an uploaded icon); see
+    /// [`Workspace::add_workspace_asset`].
+    pub fn add_workspace_asset(&self, name: &str, bytes: &[u8]) -> Result<String> {
+        let _lock = self.lock()?;
+        Workspace::new(&self.root).add_workspace_asset(name, bytes)
+    }
+
     /// Import Markdown files and folders as pages under `parent` (see
     /// [`crate::import`]). Waits for a running sync, so a sync never
     /// publishes half an import. Doesn't commit.

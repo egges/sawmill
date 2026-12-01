@@ -2,14 +2,14 @@ import { expect, test } from "vitest";
 import { ancestry, displayOrder, insideText, pagesInside, search, trail } from "./pageTree.ts";
 
 const pages = [
-  { id: "a", title: "Alpha", parent: null, kind: "page" as const, database: null, position: null },
-  { id: "b", title: "Beta plan", parent: null, kind: "page" as const, database: null, position: null },
-  { id: "a1", title: "Plans", parent: "a", kind: "page" as const, database: null, position: null },
-  { id: "a1x", title: "Launch", parent: "a1", kind: "page" as const, database: null, position: null },
+  { id: "a", title: "Alpha", parent: null, kind: "page" as const, database: null, position: null, icon: null },
+  { id: "b", title: "Beta plan", parent: null, kind: "page" as const, database: null, position: null, icon: null },
+  { id: "a1", title: "Plans", parent: "a", kind: "page" as const, database: null, position: null, icon: null },
+  { id: "a1x", title: "Launch", parent: "a1", kind: "page" as const, database: null, position: null, icon: null },
 ];
 
 test("pages inside a page are counted at any depth, without rows", () => {
-  const withRow = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null }];
+  const withRow = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null, icon: null }];
   expect(pagesInside(withRow, "a")).toEqual(["a1", "a1x"]);
   expect(pagesInside(withRow, "a1x")).toEqual([]);
   expect(insideText(0)).toBe("");

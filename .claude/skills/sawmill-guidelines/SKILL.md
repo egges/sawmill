@@ -191,6 +191,13 @@ git worktree; nobody edits the main checkout directly.
   `spellCheck={false}` and `writingsuggestions="false"` (by a spread:
   React's types don't know it yet), as Search.tsx does. Playwright's
   WebKit never shows them, so a browser check won't catch it.
+- Page icons' pictures (icons and emoji) are built by
+  `apps/desktop/icons.vite.ts` (a Vite plugin serving `virtual:icons`,
+  loaded lazily by `icons.ts`). A
+  scratch Vite config that mounts something showing an icon needs that
+  plugin too. Files next to vite.config.ts are type-checked with the app,
+  whose `types` leave out Node's: such a file says
+  `/// <reference types="node" />`.
 - `textarea` doesn't take the app's font by itself (styles/base.css sets
   it for `button` and `input` only): give it `font: inherit`.
 

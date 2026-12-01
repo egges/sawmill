@@ -12,6 +12,7 @@ import {
   RotateCw,
   Settings,
   Sheet,
+  SmilePlus,
   Trash2,
   X,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { type WorkspaceEntry, type WorkspaceInfo, api, errorText, spaceApi } fro
 import { onMenuKeyDown, pickFolder, useDismiss } from "./menu.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
+import { IconPicker } from "./IconPicker.tsx";
 import { tip } from "./shortcuts.ts";
 import { locateFolder } from "./trust.ts";
 import { WorkspaceNameInput } from "./WorkspaceName.tsx";
@@ -39,7 +41,7 @@ async function pickMarkdown(folder: boolean): Promise<string[]> {
 /**
  * A space's row in the sidebar, above its page tree: clicking the name
  * shows or hides the tree, "+" starts a page, and "…" has the rest
- * (renaming, a database, importing, its settings, deleting).
+ * (renaming, its icon, a database, importing, its settings, deleting).
  * A space that isn't open shows why, with "Locate…" for one whose folder
  * has gone, "Try again" for one that didn't open, and "Remove".
  */
@@ -73,6 +75,7 @@ export function SpaceHeader({
 }) {
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [pickingIcon, setPickingIcon] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -83,12 +86,23 @@ export function SpaceHeader({
     trigger.current?.focus();
   }, []);
   useDismiss(root, menu, close);
+  useDismiss(root, pickingIcon, () => setPickingIcon(false));
 
   const rename = async (name: string | null) => {
     setRenaming(false);
     if (!name || !info) return;
     try {
       onRenamed(await spaceApi(info.path).renameWorkspace(name));
+    } catch (e) {
+      onError(errorText(e));
+    }
+  };
+
+  const setIcon = async (icon: string | null) => {
+    setPickingIcon(false);
+    if (!info) return;
+    try {
+      onRenamed(await spaceApi(info.path).setWorkspaceIcon(icon));
     } catch (e) {
       onError(errorText(e));
     }
@@ -172,7 +186,7 @@ export function SpaceHeader({
         <span className="space-chevron" aria-hidden>
           {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         </span>
-        <WorkspaceAvatar name={info.name} size={18} />
+        <WorkspaceAvatar name={info.name} icon={info.icon} workspace={info.path} size={18} />
         <span className="space-name">{info.name}</span>
         {trouble && <CloudAlert size={13} className="space-mark" aria-label={trouble} />}
       </button>
@@ -198,6 +212,7 @@ export function SpaceHeader({
       {menu && (
         <div className="menu space-menu" role="menu" aria-label={info.name} onKeyDown={onMenuKeyDown}>
           {item(<Pencil size={14} />, "Rename", () => setRenaming(true))}
+          {item(<SmilePlus size={14} />, info.icon ? "Change icon…" : "Add icon…", () => setPickingIcon(true))}
           {item(<Sheet size={14} />, "New database", onCreateDatabase)}
           {item(<FileText size={14} />, "Import Markdown files…", () => void pickMarkdown(false).then((s) => s.length && onImport(s)))}
           {item(<FolderOpen size={14} />, "Import a folder…", () =>
@@ -207,6 +222,14 @@ export function SpaceHeader({
           <div className="menu-separator" role="separator" />
           {item(<Trash2 size={14} />, "Delete workspace…", () => setDeleting(true))}
         </div>
+      )}
+      {pickingIcon && (
+        <IconPicker
+          anchor={root}
+          hasIcon={!!info.icon}
+          onPick={(icon) => void setIcon(icon)}
+          onSaveImage={spaceApi(info.path).addWorkspaceAsset}
+        />
       )}
       {deleting && <DeleteWorkspace workspace={info.path} onDelete={onSpacesChange} onClose={() => setDeleting(false)} />}
     </div>

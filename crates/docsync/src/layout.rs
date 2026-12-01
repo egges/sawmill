@@ -1,7 +1,8 @@
 //! How a workspace is laid out on disk.
 //!
 //! ```text
-//! workspace.json                      workspace settings: {"format", "id", "name", "kept_in"}
+//! workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"}
+//! assets/...                          the workspace's own files (an uploaded icon)
 //! pages/<page-id>/meta.json           name, parent, properties (+ their types), display, database, row
 //! pages/<page-id>/page.md             page body
 //! pages/<page-id>/assets/...          attachments
@@ -35,6 +36,8 @@ pub const WORKSPACE_ID: &str = "id";
 pub const PAGE_META: &str = "meta.json";
 pub const PAGE_BODY: &str = "page.md";
 pub const PAGE_ASSETS: &str = "assets";
+/// The workspace's own files, beside `pages/`: an uploaded icon.
+pub const WORKSPACE_ASSETS: &str = "assets";
 pub const DATABASE_SCHEMA: &str = "schema.json";
 /// Where rows were kept before they were pages (workspace format 1):
 /// `databases/<db-id>/rows/<row>.json` and `.md`. See

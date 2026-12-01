@@ -2,6 +2,7 @@
 // friendly. Colours come from styles/graphics.css (the `.art-*` classes), so they follow
 // light and dark mode.
 import { useId } from "react";
+import { WorkspaceIcon } from "./IconPicker.tsx";
 import { BLADE, LOGO, RING, SPARKLES, WORDMARK } from "./logoShapes.ts";
 
 /** The ring and the sparkles, in `color`. */
@@ -192,14 +193,28 @@ function toneOf(name: string): number {
   return hash % AVATAR_TONES;
 }
 
-/** The first letter of the workspace's name on a soft colour of its own. */
+/**
+ * The workspace's icon, when it has one (`icon`, with `workspace` its
+ * folder); otherwise the first letter of its name on a soft colour of its own.
+ */
 export function WorkspaceAvatar({
   name,
+  icon,
+  workspace,
   size = 20,
 }: {
   name: string;
+  icon?: string | null;
+  workspace?: string;
   size?: number;
 }) {
+  if (icon && workspace) {
+    return (
+      <span className="workspace-avatar" aria-hidden style={{ width: size, height: size }}>
+        <WorkspaceIcon icon={icon} workspace={workspace} size={size} />
+      </span>
+    );
+  }
   const letter = [...name.trim()][0]?.toUpperCase() ?? "?";
   return (
     <span

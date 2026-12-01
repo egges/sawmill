@@ -1,6 +1,7 @@
-//! Images and other attachments in a page's `assets/` folder: saving the
-//! ones pasted or dropped into the editor, saving a copy elsewhere
-//! (Download), and the `page-asset:` protocol the editor loads them through.
+//! Images and other attachments in a page's `assets/` folder, and the
+//! workspace's own (`assets/` beside `pages/`, for its icon): saving the
+//! ones pasted, dropped or uploaded, saving a copy elsewhere (Download), and
+//! the `page-asset:` protocol the window loads them through.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -12,15 +13,17 @@ use tauri::{AppHandle, Manager, State, UriSchemeContext, UriSchemeResponder};
 use crate::commands::{AppState, CmdResult, blocking, text};
 use crate::devlog;
 
-/// The protocol's name. The window asks for
-/// `page-asset://localhost/<page-id>%2Fassets%2F<file>?workspace=<folder>`
-/// (via `convertFileSrc`), the folder URI-encoded.
+/// The protocol's name. The window asks for a file by its path in the
+/// workspace, `page-asset://localhost/pages%2F<page-id>%2Fassets%2F<file>?workspace=<folder>`
+/// (via `convertFileSrc`), the folder URI-encoded. Only files in `pages/`
+/// and the workspace's `assets/` are served.
 pub const PROTOCOL: &str = "page-asset";
 
 /// Save a file pasted or dropped into page `page` of the space `workspace`
-/// (headers) as `name` (header); headers are URI-encoded, and the body is
-/// the file's bytes. Returns the link
-/// to it for the page's text, `assets/<name>`.
+/// (headers) as `name` (header), or into the workspace's own `assets/`
+/// without a `page` header (its icon). Headers are URI-encoded, and the
+/// body is the file's bytes. Returns the link to it from the page or the
+/// workspace, `assets/<name>`.
 #[tauri::command]
 pub async fn add_page_asset(
     state: State<'_, AppState>,
@@ -37,22 +40,24 @@ pub async fn add_page_asset(
             .map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned())
             .ok_or_else(|| format!("Missing the {name} header"))
     };
-    let (page, name, bytes) = (header("page")?, header("name")?, bytes.clone());
+    let (page, name, bytes) = (header("page").ok(), header("name")?, bytes.clone());
     let (engine, edited) = state.engine(Path::new(&header("workspace")?))?;
     blocking("add_page_asset", move || {
-        let link = engine.add_page_asset(&page, &name, &bytes).map_err(text)?;
-        devlog::info(
-            "save",
-            format!("Added {link} ({} bytes) to page {page}", bytes.len()),
-        );
+        let link = match &page {
+            Some(page) => engine.add_page_asset(page, &name, &bytes),
+            None => engine.add_workspace_asset(&name, &bytes),
+        }
+        .map_err(text)?;
+        let to = page.map_or("the workspace".to_string(), |p| format!("page {p}"));
+        devlog::info("save", format!("Added {link} ({} bytes) to {to}", bytes.len()));
         edited();
         Ok(link)
     })
     .await
 }
 
-/// Copy the file at `path` (under the workspace's `pages/`, as the
-/// protocol takes it, not URI-encoded) to `dest`, chosen by the person.
+/// Copy the file at `path` (in the workspace, as the protocol takes it, not
+/// URI-encoded) to `dest`, chosen by the person.
 #[tauri::command]
 pub async fn save_page_asset(
     state: State<'_, AppState>,
@@ -100,16 +105,21 @@ fn read(app: &AppHandle, workspace: &Path, path: &str) -> Option<Vec<u8>> {
     std::fs::read(asset_file(engine.root(), &rel)?).ok()
 }
 
-/// The file at `rel` under the workspace's `pages/` folder, and nothing outside it.
+/// The file at `rel` in the workspace, if it's in `pages/` or the
+/// workspace's own `assets/`, and nothing outside them.
 fn asset_file(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     if !rel.components().all(|c| matches!(c, Component::Normal(_))) {
         return None;
     }
-    let pages = root.join(docsync::layout::PAGES_DIR).canonicalize().ok()?;
-    // Canonical, so a symlink can't lead out of the workspace either.
-    let file = pages.join(rel).canonicalize().ok()?;
-    file.starts_with(&pages).then_some(file)
+    let top = rel.components().next()?.as_os_str();
+    if top != docsync::layout::PAGES_DIR && top != docsync::layout::WORKSPACE_ASSETS {
+        return None;
+    }
+    let folder = root.join(top).canonicalize().ok()?;
+    // Canonical, so a symlink can't lead out of the folder either.
+    let file = root.join(rel).canonicalize().ok()?;
+    file.starts_with(&folder).then_some(file)
 }
 
 fn content_type(path: &str) -> &'static str {
@@ -138,14 +148,22 @@ mod tests {
     }
 
     #[test]
-    fn asset_files_stay_inside_the_pages_folder() {
+    fn asset_files_stay_inside_the_pages_and_assets_folders() {
         let dir = tempfile::tempdir().unwrap();
         let assets = dir.path().join(docsync::layout::PAGES_DIR).join("p1/assets");
         std::fs::create_dir_all(&assets).unwrap();
         std::fs::write(assets.join("photo.png"), b"x").unwrap();
+        std::fs::create_dir_all(dir.path().join("assets")).unwrap();
+        std::fs::write(dir.path().join("assets/logo.png"), b"x").unwrap();
         std::fs::write(dir.path().join("secret.txt"), b"x").unwrap();
-        assert!(asset_file(dir.path(), "p1/assets/photo.png").is_some());
-        assert!(asset_file(dir.path(), "p1/assets/missing.png").is_none());
+        std::fs::write(dir.path().join("workspace.json"), b"{}").unwrap();
+        assert!(asset_file(dir.path(), "pages/p1/assets/photo.png").is_some());
+        assert!(asset_file(dir.path(), "assets/logo.png").is_some());
+        assert!(asset_file(dir.path(), "pages/p1/assets/missing.png").is_none());
+        assert!(asset_file(dir.path(), "p1/assets/photo.png").is_none());
+        assert!(asset_file(dir.path(), "workspace.json").is_none());
+        assert!(asset_file(dir.path(), "secret.txt").is_none());
+        assert!(asset_file(dir.path(), "assets/../secret.txt").is_none());
         assert!(asset_file(dir.path(), "../secret.txt").is_none());
         assert!(asset_file(dir.path(), "/etc/hosts").is_none());
     }

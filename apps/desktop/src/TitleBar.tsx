@@ -7,6 +7,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from "lucide-react";
 import type { PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
+import { PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
 import { tip } from "./shortcuts.ts";
 import { WINDOW_DRAG } from "./windowChrome.ts";
@@ -96,7 +97,8 @@ export function PageTitleBar({
                 title={title}
                 onClick={() => onSelect(page.id)}
               >
-                {title}
+                {page.icon && <PageIcon icon={page.icon} page={page.id} size={16} />}
+                <span className="breadcrumb-title">{title}</span>
               </button>
             </Fragment>
           );

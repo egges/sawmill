@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet } from "lucide-
 import type { PageSummary } from "./api.ts";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
 import { childrenOf } from "./pageTree.ts";
+import { PageIcon } from "./IconPicker.tsx";
 
 /** How far the pointer moves before a press on a page becomes a drag. */
 const DRAG_DISTANCE = 4;
@@ -279,7 +280,15 @@ function TreeItem({
           {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         <span className="tree-icon" aria-hidden>
-          {page.kind === "database" ? <Sheet size={15} /> : kids.length ? <Files size={15} /> : <FileText size={15} />}
+          {page.icon ? (
+            <PageIcon icon={page.icon} page={page.id} size={16} />
+          ) : page.kind === "database" ? (
+            <Sheet size={15} />
+          ) : kids.length ? (
+            <Files size={15} />
+          ) : (
+            <FileText size={15} />
+          )}
         </span>
         <span className={"tree-title" + (page.title ? "" : " untitled")}>{page.title || "Untitled"}</span>
         <button

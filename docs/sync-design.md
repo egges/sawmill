@@ -12,8 +12,9 @@ its own.
 ## On-disk format
 
 ```text
-workspace.json                      workspace settings: {"format", "id", "name", "kept_in"}
-pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "properties": {...}, "display": {...}, "row"?: {...}}
+workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"?}
+assets/...                          the workspace's own files (an uploaded icon)
+pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}, "agent"?}
@@ -86,6 +87,14 @@ properties too: `meta.json` keeps their values in `properties` and their
 types in `property_schema`, in the format of a database's `columns`. A
 value without a type (front matter, an agent) reads as a text property
 named by its key.
+
+A page's `icon` is an emoji (`"🚀"`), one of Fluent UI's colour icons by
+name (`"fluent:calendar"`), or `"assets/<file>"` for an image in its own
+`assets/` folder, written as the page's text links to it. The app draws
+both sets from Microsoft's packages (`apps/desktop/icons.vite.ts`), so they
+look the same on every system; any other tool can show an emoji's
+character itself. A workspace's `icon` in `workspace.json` is the same,
+with an uploaded image in the workspace's own `assets/`.
 
 A database page is a page whose `meta.json` has a `database` field:
 `{"id": "<db-id>", "views": {"<view-id>": {"name", "type", "position",

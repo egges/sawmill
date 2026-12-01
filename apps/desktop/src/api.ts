@@ -5,6 +5,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 export interface WorkspaceInfo {
   path: string;
   name: string;
+  /** An emoji, `fluent:<name>`, or `assets/<file>` for an image in the workspace's own folder. */
+  icon: string | null;
   /** This device's name, as it appears with the person's in conflict blocks. Set in Settings. */
   device: string;
   /** What tells this device apart from others with the same name: the app install's id. */
@@ -85,6 +87,8 @@ export interface PageSummary {
   database: string | null;
   /** Where it was put by hand among the pages next to it; pages without one come after, by name. */
   position: number | null;
+  /** An emoji, `fluent:<name>` for an icon, or `assets/<file>` for an image in the page's folder. */
+  icon: string | null;
 }
 
 /** A place in a page's text where a search query appears. */
@@ -119,6 +123,8 @@ export interface Page {
   title: string;
   body: string;
   conflicts: Conflict[];
+  /** An emoji, `fluent:<name>` for an icon, or `assets/<file>` for an image in the page's folder. */
+  icon: string | null;
   display: PageDisplay;
   /** Set for a page that shows a database instead of text. */
   database: DatabasePageInfo | null;
@@ -339,6 +345,11 @@ export type SpaceApi = ReturnType<typeof spaceApi>;
 
 function makeSpaceApi(workspace: string) {
   const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { workspace, ...args });
+  // A file's bytes go as the body, so what else the command needs goes in headers.
+  const addAsset = async (file: File, to: { page?: string }) =>
+    invoke<string>("add_page_asset", new Uint8Array(await file.arrayBuffer()), {
+      headers: { workspace: encodeURIComponent(workspace), ...to, name: encodeURIComponent(file.name || "image") },
+    });
   const api = {
     workspace,
     /** The space, read fresh: a sync may have renamed it. */
@@ -346,6 +357,8 @@ function makeSpaceApi(workspace: string) {
     showWorkspaceFolder: () => call<void>("show_workspace_folder"),
     /** Rename the workspace on every device; folders and remotes keep their names. */
     renameWorkspace: (name: string) => call<WorkspaceInfo>("rename_workspace", { name }),
+    /** An emoji, `fluent:<name>`, or `assets/<file>` (from `addWorkspaceAsset`); null removes it. */
+    setWorkspaceIcon: (icon: string | null) => call<WorkspaceInfo>("set_workspace_icon", { icon }),
     /** Close it and take it off the list; its files stay. */
     closeWorkspace: () => call<void>("close_workspace"),
     /** Move it into a new folder inside `parent`. On failure it reopens where it was. */
@@ -372,11 +385,10 @@ function makeSpaceApi(workspace: string) {
     searchText: (query: string) => call<TextMatch[]>("search_text", { query }),
     writePage: (id: string, base: string, body: string) => call<WriteResult>("write_page", { id, base, body }),
     /** Save a pasted or dropped file in the page's `assets/`; returns the link to it for the page's text. */
-    addPageAsset: async (page: string, file: File) =>
-      invoke<string>("add_page_asset", new Uint8Array(await file.arrayBuffer()), {
-        headers: { workspace: encodeURIComponent(workspace), page, name: encodeURIComponent(file.name || "image") },
-      }),
-    /** Copy the file at `path` under the workspace's `pages/` (see `assetPath`) to `dest`. */
+    addPageAsset: (page: string, file: File) => addAsset(file, { page }),
+    /** Save an uploaded file in the workspace's own `assets/`; returns `assets/<file>`. */
+    addWorkspaceAsset: (file: File) => addAsset(file, {}),
+    /** Copy the file at `path` in the workspace (`pages/` + `assetPath`) to `dest`. */
     savePageAsset: (path: string, dest: string) => call<void>("save_page_asset", { path, dest }),
     createPage: (title: string, parent: string | null) => call<string>("create_page", { title, parent }),
     /** Put a page under `parent` (null: the top level) with these positions; null removes one. */
@@ -411,6 +423,8 @@ function makeSpaceApi(workspace: string) {
       call<void>("set_page_property_value", { id, key, value }),
     /** Renames a page, or sets a row's title cell. */
     renamePage: (id: string, title: string) => call<void>("rename_page", { id, title }),
+    /** An emoji, `fluent:<name>`, or `assets/<file>` (from `addPageAsset`); null removes it. */
+    setPageIcon: (id: string, icon: string | null) => call<void>("set_page_icon", { id, icon }),
     setPageDisplay: <K extends PageDisplayKey>(id: string, key: K, value: PageDisplay[K]) =>
       call<void>("set_page_display", { id, key, value }),
     /** A database page takes its database along, unless another page shows it too. A row is deleted from its database. */
