@@ -59,24 +59,32 @@ test("the toolbar appears on a selection and formats it", async () => {
   expect(bold!.getAttribute("aria-pressed")).toBe("true");
 });
 
-test("the toolbar colours the selection", async () => {
+test("the toolbar colours the selection's text and background, each from its own button", async () => {
   const editor = await mount("Some words here.\n");
   const { view } = editor;
   await act(() => {
     view.focus();
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6, 11)));
   });
-  const color = container.querySelector<HTMLButtonElement>('.page-toolbar button[aria-label="Colour"]')!;
-  await act(() => color.click());
+  const button = (label: string) => container.querySelector<HTMLButtonElement>(`.page-toolbar button[aria-label="${label}"]`)!;
   const pick = (label: string) =>
     [...container.querySelectorAll<HTMLButtonElement>(".page-color-menu button")].find((b) => b.textContent?.includes(label))!;
+  await act(() => button("Text colour").click());
+  expect(container.querySelector(".page-color-menu")?.getAttribute("aria-label")).toBe("Text colour");
   await act(() => pick("Red").click());
   expect(editor.save()).toBe('Some <span color="red">words</span> here.\n');
   expect(container.querySelector(".page-color-menu")).toBeNull();
-  await act(() => color.click());
+
+  await act(() => button("Background").click());
+  expect(container.querySelector(".page-color-menu")?.getAttribute("aria-label")).toBe("Background");
+  expect(container.querySelector('.page-color-menu [aria-checked="true"]')?.textContent).toContain("Default");
+  await act(() => pick("Yellow").click());
+  expect(editor.save()).toBe('Some <span color="red"><span color="yellow_bg">words</span></span> here.\n');
+
+  await act(() => button("Text colour").click());
   expect(container.querySelector('.page-color-menu [aria-checked="true"]')?.textContent).toContain("Red");
   await act(() => pick("Default").click());
-  expect(editor.save()).toBeNull();
+  expect(editor.save()).toBe('Some <span color="yellow_bg">words</span> here.\n');
 });
 
 describe("writing commands", () => {
@@ -424,7 +432,7 @@ describe("block handle", () => {
     const menu = await openMenu(editor, "Second");
     expect(editor.view.state.selection).toBeInstanceOf(NodeSelection);
     expect([...menu.querySelectorAll(":scope > div > button .page-menu-label")].map((l) => l.textContent)).toEqual([
-      "Turn into", "Colour", "Duplicate", "Copy", "Move up", "Move down", "Delete",
+      "Turn into", "Text colour", "Background", "Duplicate", "Copy", "Move up", "Move down", "Delete",
     ]);
     expect(item(menu, "Move down").disabled).toBe(true);
     await act(() => item(menu, "Move up").click());
@@ -450,24 +458,33 @@ describe("block handle", () => {
     expect(editor.save()).toBe("## First.\n\nFirst.\n");
   });
 
-  test("Colour colours the block's text, and opens on its colour", async () => {
+  test("Text colour and Background colour the block, and open on its colour", async () => {
     const editor = await mount("First **words**.\n\nSecond.\n");
     let menu = await openMenu(editor, "First");
-    await act(() => item(menu, "Colour").dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    await act(() => item(menu, "Background").dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
     let submenu = menu.querySelector<HTMLElement>(".page-block-submenu")!;
+    expect(submenu.getAttribute("aria-label")).toBe("Background");
     expect(submenu.querySelector("[aria-checked=true]")?.textContent).toContain("Default");
-    await act(() => item(submenu, "Green background").click());
+    await act(() => item(submenu, "Green").click());
     expect(editor.save()).toBe('<span color="green_bg">First **words**.</span>\n\nSecond.\n');
 
     menu = await openMenu(editor, "First");
+    await act(() => item(menu, "Text colour").dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    submenu = menu.querySelector<HTMLElement>(".page-block-submenu")!;
+    expect(submenu.getAttribute("aria-label")).toBe("Text colour");
+    await act(() => item(submenu, "Blue").click());
+    expect(editor.save()).toBe('<span color="blue"><span color="green_bg">First **words**.</span></span>\n\nSecond.\n');
+
+    menu = await openMenu(editor, "First");
     const key = (k: string) => act(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
-    await key("ArrowDown"); // Colour
+    await key("ArrowDown"); // Text colour
+    await key("ArrowDown"); // Background
     await key("ArrowRight");
     submenu = menu.querySelector<HTMLElement>(".page-block-submenu")!;
-    expect(submenu.querySelector(".active")?.textContent).toContain("Green background");
-    for (let i = 0; i < 14; i++) await key("ArrowUp"); // to Default
+    expect(submenu.querySelector(".active")?.textContent).toContain("Green");
+    for (let i = 0; i < 5; i++) await key("ArrowUp"); // to Default
     await key("Enter");
-    expect(editor.save()).toBeNull();
+    expect(editor.save()).toBe('<span color="blue">First **words**.</span>\n\nSecond.\n');
   });
 
   test("Turn into opens on the block's own kind, a toggle list too", async () => {
@@ -485,7 +502,8 @@ describe("block handle", () => {
     const menu = await openMenu(editor, "First");
     const key = (k: string) => act(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
     expect(document.activeElement).toBe(menu);
-    await key("ArrowDown"); // Colour
+    await key("ArrowDown"); // Text colour
+    await key("ArrowDown"); // Background
     await key("ArrowDown"); // Duplicate
     await key("ArrowDown"); // Copy
     await key("ArrowDown"); // Move up: disabled, skipped

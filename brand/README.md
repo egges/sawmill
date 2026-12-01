@@ -139,22 +139,26 @@ A warning uses Amber 700 on Amber 100.
 
 The colours people give text in a page (as in Notion), and nothing else.
 They're the only hues beyond the palette above: the app's own controls
-never use brown, orange, purple or pink. Where they can, they reuse the
-palette (gray is Slate, yellow is Amber, green, blue and red are the status
-colours). Every text colour reads at 4.5 to 1 or better on the page, and the
-page's text on every background.
+never use brown, orange, purple or pink. Green, blue and red text reuse the
+status colours; gray is a plain neutral and yellow a true yellow (Slate and
+Amber read as blue and orange next to the others). Every text colour reads
+at 4.5 to 1 or better on the page and on every background (text can have
+both), and the page's text on every background. The backgrounds share one
+lightness and saturation so only the hue tells them apart (brown is paler
+and greyer than orange, gray has no hue), which keeps every pair visibly
+different.
 
 | Name | Text on light | Background on light | Text on dark | Background on dark |
 |---|---|---|---|---|
-| Gray | `#5F6B85` | `#EEEEE7` | `#9AA3B8` | `#25324F` |
-| Brown | `#7D5A45` | `#F2E9E2` | `#C9A48C` | `#33281F` |
-| Orange | `#B5531A` | `#FBE9DC` | `#F5A06A` | `#3D2617` |
-| Yellow | `#9A5600` | `#FFF2D9` | `#FCA311` | `#3A2B14` |
-| Green | `#1B6B43` | `#E0F2E7` | `#5FD39A` | `#16352B` |
-| Blue | `#255F9C` | `#E3EDF8` | `#7FB4F0` | `#17294A` |
-| Purple | `#6B4FA0` | `#EEE8F7` | `#B9A0EE` | `#2A2347` |
-| Pink | `#A33D7A` | `#F9E6F0` | `#F29AC8` | `#3A1E33` |
-| Red | `#B42F25` | `#FBE6E3` | `#FF8A7A` | `#3A1E1F` |
+| Gray | `#60656E` | `#E6E8EA` | `#A9AEB8` | `#323335` |
+| Brown | `#8D5C41` | `#FAEBE2` | `#D8A385` | `#3C2518` |
+| Orange | `#A74D02` | `#FFE2CA` | `#FF933B` | `#4C2904` |
+| Yellow | `#7C6301` | `#F2E9BF` | `#D2AA01` | `#3C3200` |
+| Green | `#1B6B43` | `#CCF3D8` | `#5FD39A` | `#0C3D22` |
+| Blue | `#255F9C` | `#D5EBFE` | `#7FB4F0` | `#0C3654` |
+| Purple | `#6B4FA0` | `#EAE3FE` | `#B9A0EE` | `#372A52` |
+| Pink | `#A33D7A` | `#FEDDF0` | `#F29AC8` | `#4A233D` |
+| Red | `#B42F25` | `#FFE0DC` | `#FF8A7A` | `#51231F` |
 
 ### Dark mode
 

@@ -149,6 +149,7 @@ const MARK_TAGS: Record<string, (mark: Mark) => [open: string, close: string]> =
   strike_through: () => ["<del>", "</del>"],
   inlineCode: () => ["<code>", "</code>"],
   text_color: (mark) => [`<span color="${mark.attrs.color}">`, "</span>"],
+  text_background: (mark) => [`<span color="${mark.attrs.color}">`, "</span>"],
 };
 
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
