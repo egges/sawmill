@@ -50,7 +50,7 @@ pub struct Person {
     /// The commit author's email.
     pub email: String,
     /// What tells them apart from others with the same name. Ours, not a
-    /// Git host's: the app decides it (see the desktop app's `session.rs`).
+    /// Git host's: the app decides it (see the desktop app's `session/`).
     /// Recorded in every commit they make as a [`PERSON_ID_TRAILER`], and
     /// read back from there when a merge labels a conflict block.
     pub id: Option<String>,
