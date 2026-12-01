@@ -1,15 +1,13 @@
-// An agent's page, opened from the sidebar or the chat's picker: an
-// overview of who it is, the jobs it does (its skills) and what people told
-// it about its work (its notes), with a button to talk to it. Its name and
-// icon are changed here by hand; a skill or the notes open in the editor
-// with "Edit" (AgentDocView.tsx), or are changed by asking it in a chat. The
-// lines on what it and each skill do are the AI's, never edited by hand
-// (agents-design.md).
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
-import { MessageSquare, Pencil } from "lucide-react";
+// An agent's page, opened from the sidebar or the chat's picker: who it is
+// and what people told it about its work (its notes, edited right here as a
+// page is), with a button to talk to it. Its skills are listed under it in
+// the sidebar and open in the editor from there (AgentDocView.tsx). Its name
+// and icon are changed here by hand; the line on what it does is the AI's,
+// never edited by hand (agents-design.md).
+import { type KeyboardEvent, useEffect, useState } from "react";
+import { MessageSquare } from "lucide-react";
 import { type AgentDetails, type WorkspaceInfo, errorText } from "./api.ts";
-import type { AgentDoc } from "./AgentDocView.tsx";
-import { answerHtml } from "./chat.ts";
+import { AgentTextEditor } from "./AgentDocView.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
 import { useSpace } from "./space.ts";
@@ -22,22 +20,26 @@ interface AgentPageProps {
   diskVersion: number;
   /** Start a new chat with it. */
   onChat: () => void;
-  /** Open a skill or the notes in the editor. */
-  onEdit: (doc: AgentDoc) => void;
   /** Its name or icon changed here: the sidebar shows them too. */
   onChanged: () => void;
+  onOpenLink: (href: string) => void;
   onError: (message: string) => void;
 }
 
-export function AgentPage({ id, space, diskVersion, onChat, onEdit, onChanged, onError }: AgentPageProps) {
+export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLink, onError }: AgentPageProps) {
   const agents = useSpace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
     agents.read(id).then(setAgent, (e) => onError(errorText(e)));
   }, [agents, id, diskVersion, onError]);
-  const notes = useMemo(() => (agent?.notes.trim() ? answerHtml(agent.notes) : ""), [agent?.notes]);
+  // The notes as first read: the editor loads them once, and takes later versions as they come.
+  const [initialNotes, setInitialNotes] = useState<string | null>(null);
+  useEffect(() => {
+    if (agent && initialNotes === null) setInitialNotes(agent.notes);
+  }, [agent]);
+  const [gone, setGone] = useState(false);
 
-  if (!agent || agent.id !== id) return <div className="page" />;
+  if (!agent || agent.id !== id || initialNotes === null) return <div className="page" />;
 
   const change = async (field: "name" | "icon", value: string | null) => {
     const before = agent;
@@ -72,41 +74,19 @@ export function AgentPage({ id, space, diskVersion, onChat, onEdit, onChanged, o
         <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
       </button>
 
-      <h2>Skills</h2>
-      {agent.skills.length ? (
-        <ul className="agent-skills">
-          {agent.skills.map((skill) => (
-            <li key={skill.id} className="agent-section-row">
-              <span className="agent-skill-label">
-                <strong>{skill.title}</strong>
-                {skill.description && <span>{skill.description}</span>}
-              </span>
-              <EditButton what={skill.title} onClick={() => onEdit({ kind: "skill", id: skill.id })} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="agent-page-none">No skills yet. Ask it in a chat to learn a job.</p>
-      )}
-
-      <div className="agent-section-row agent-notes-header">
-        <h2>Notes</h2>
-        <EditButton what="the notes" onClick={() => onEdit({ kind: "notes" })} />
-      </div>
-      {notes ? (
-        <div className="chat-answer" dangerouslySetInnerHTML={{ __html: notes }} />
-      ) : (
-        <p className="agent-page-none">Nothing yet. What you tell it about how you like things done is kept here.</p>
-      )}
+      <h2>Notes</h2>
+      <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
+      {gone && <div className="banner banner-warn">This agent was removed meanwhile. Your latest edits weren't saved.</div>}
+      <AgentTextEditor
+        agent={id}
+        doc={{ kind: "notes" }}
+        initial={initialNotes}
+        latest={agent.notes}
+        onChanged={onChanged}
+        onGone={() => setGone(true)}
+        onOpenLink={onOpenLink}
+      />
     </article>
-  );
-}
-
-function EditButton({ what, onClick }: { what: string; onClick: () => void }) {
-  return (
-    <button className="button agent-edit" aria-label={`Edit ${what}`} onClick={onClick}>
-      <Pencil size={13} aria-hidden /> Edit
-    </button>
   );
 }
 

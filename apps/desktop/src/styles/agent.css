@@ -59,64 +59,18 @@ button.tree-row.agent-row {
   font-size: 18px;
 }
 
-.agent-skills {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The notes: a line on what they are, then the editor. */
+.agent-page h2 + .agent-page-about {
+  margin: 0 0 18px;
 }
 
-/* A skill, or the Notes heading, with its Edit button at the end. */
-.agent-section-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.agent-edit {
-  flex: none;
-  padding: 3px 10px;
-  font-size: 13px;
-}
-
-.agent-notes-header {
-  align-items: baseline;
-  margin: 36px 0 10px;
-}
-
-.agent-page .agent-notes-header h2 {
-  margin: 0;
-}
-
-.agent-skill-label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.agent-skill-label span,
-.agent-page-none {
-  color: var(--muted);
-}
-
-.agent-page-none {
-  margin: 0;
-}
-
-/* A skill or the notes in the editor: back to the agent above the title. */
+/* A skill in the editor: back to the agent above the title. */
 .agent-doc-back {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   margin-bottom: 18px;
   font-size: 13px;
-}
-
-.agent-doc h1.page-title {
-  margin: 0;
 }
 
 .agent-doc .agent-page-about {
