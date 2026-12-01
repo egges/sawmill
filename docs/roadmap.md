@@ -439,7 +439,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       edited time. Person comes with People in step 7; formulas and
       rollups later. Each needs a merge rule in `docsync::database`
       (multi-select merges as a set) and a cell in `DatabaseCell`.
-- [x] **Page icons.** (#163) An icon or emoji (Microsoft's Fluent sets) or
+- [x] **Page icons.** (#163, #165) An icon or emoji (Microsoft's Fluent sets) or
       an uploaded image per page, picked above the title and shown in the
       sidebar, the breadcrumb and search; workspaces have one too. Still to
       do: in links in the text.
