@@ -1,5 +1,6 @@
 import { CircleArrowUp, Plus, Search, Settings, Sparkles, SquareTerminal } from "lucide-react";
-import type { PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
+import { AgentList } from "./AgentList.tsx";
+import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
 import type { PageMove } from "./pageMoves.ts";
 import { PageTree } from "./PageTree.tsx";
 import { Resizer } from "./Resizer.tsx";
@@ -23,6 +24,13 @@ interface SidebarProps {
   current: string;
   /** The open page. */
   selected: { space: string; page: string } | null;
+  /** Each open space's agents, by its folder. */
+  agents: Record<string, AgentSummary[]>;
+  /** The agent whose page is open. */
+  openAgent: { space: string; agent: string } | null;
+  onSelectAgent: (space: string, id: string) => void;
+  /** Make a new agent that lives in `space`. */
+  onNewAgent: (space: string) => void;
   /** The spaces whose page tree is hidden. */
   collapsed: Set<string>;
   onToggleSpace: (space: string) => void;
@@ -57,7 +65,7 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
-/** Search, then every space one below the other, each with its page tree, and the sync line at the bottom. */
+/** Search, the agents, then every space one below the other with its page tree, and the sync line at the bottom. */
 export function Sidebar(props: SidebarProps) {
   const { spaces, pages, statuses, selected } = props;
   const order = useSpaceDrag(
@@ -78,7 +86,15 @@ export function Sidebar(props: SidebarProps) {
             <span>Search</span>
             <kbd>{keysLabel(SHORTCUTS.search.keys)}</kbd>
           </button>
-          <nav className="tree" aria-label="Workspaces" {...order.handlers}>
+          {/* In the list that scrolls, above the spaces; it's no space, so it can't be dragged. */}
+          <nav className="tree" aria-label="Agents and workspaces" {...order.handlers}>
+            <AgentList
+              spaces={open.map((s) => s.workspace)}
+              agents={props.agents}
+              open={props.openAgent}
+              onSelect={props.onSelectAgent}
+              onNew={props.onNewAgent}
+            />
             {spaces.map((entry) => {
               const info = entry.info;
               const path = entry.path;

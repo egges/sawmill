@@ -96,12 +96,16 @@ interface ChatPanelProps {
   /** Opens Settings › AI. */
   onConnect: () => void;
   onClose: () => void;
+  /** A new chat to start with this agent (from its page), or making one (`NEW_AGENT`); null: none asked for. */
+  startWith: string | null;
+  /** The chat asked for in `startWith` is showing. */
+  onStarted: () => void;
 }
 
 export function ChatPanel(props: ChatPanelProps) {
   const { hidden, opened, layout, page, aiVersion, onBeforeAsk } = props;
   const floating = layout === "overlay";
-  const chatApi = useSpace().chat;
+  const { chat: chatApi, agents: agentApi } = useSpace();
   const workspace = useContext(SpaceContext)!;
   // Every chat, the one asked in last first; null until they've been listed.
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
@@ -150,7 +154,7 @@ export function ChatPanel(props: ChatPanelProps) {
     input.current?.focus();
   };
 
-  const listAgents = () => chatApi.agents().then(setAgents, () => {});
+  const listAgents = () => agentApi.list().then(setAgents, () => {});
   // The chats again, and who the one showing is with: a "New agent" chat
   // is with the agent it made once it has.
   const relist = () =>
@@ -172,6 +176,17 @@ export function ChatPanel(props: ChatPanelProps) {
     }, fail);
     void listAgents();
   }, [aiVersion]);
+
+  // A chat with an agent asked for from its page: a new one, not the last.
+  const { startWith, onStarted } = props;
+  useEffect(() => {
+    if (!startWith) return;
+    started.current = true;
+    startNew(startWith);
+    // It may be new since the agents were listed.
+    void listAgents();
+    onStarted();
+  }, [startWith]);
 
   // An answer that ends shows in its chat, if that's the one showing.
   useEffect(
@@ -418,8 +433,8 @@ export function ChatPanel(props: ChatPanelProps) {
                     <>
                       <h2>Make a new agent</h2>
                       <p>
-                        Say what it should do. It's set up in this space with a name and its first skills, and you can
-                        talk to it here from then on.
+                        Say what it should do. It's set up in “{props.spaceName}” with a name and its first skills, and
+                        you can talk to it here from then on.
                       </p>
                     </>
                   ) : ai && agent ? (

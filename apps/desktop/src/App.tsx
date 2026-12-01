@@ -4,6 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  type AgentSummary,
   type PageDisplay,
   type PageDisplayKey,
   type PageSummary,
@@ -16,7 +17,9 @@ import {
   spaceApi,
   updates,
 } from "./api.ts";
+import { AgentPage } from "./AgentPage.tsx";
 import { ChatButton, ChatPanel } from "./ChatPanel.tsx";
+import { NEW_AGENT } from "./chat.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { importNotice } from "./importing.ts";
@@ -42,9 +45,11 @@ import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
 import {
   keepCollapsed,
+  keepLastAgent,
   keepLastPage,
   keepLastSpace,
   readCollapsed,
+  readLastAgent,
   readLastPage,
   readLastSpace,
 } from "./windowPlace.ts";
@@ -119,6 +124,9 @@ function WorkspaceView({
   const [pages, setPages] = useState<Record<string, PageSummary[]>>({});
   const [statuses, setStatuses] = useState<Record<string, SyncStatus | null>>({});
   const [selected, setSelected] = useState<Selected | null>(null);
+  // Each open space's agents, and the one whose page is open in place of a page.
+  const [agents, setAgents] = useState<Record<string, AgentSummary[]>>({});
+  const [openAgent, setOpenAgent] = useState<{ space: string; agent: string } | null>(null);
   // The open page's space, or with none open the space last worked in.
   const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
   const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
@@ -159,6 +167,9 @@ function WorkspaceView({
     chatOpen.set("on");
     setChatOpened((n) => n + 1);
   };
+  // A new chat with an agent (or one making an agent), until the chat has started it.
+  const [chatWith, setChatWith] = useState<string | null>(null);
+  const clearChatWith = useCallback(() => setChatWith(null), []);
   // Another AI may have been connected in Settings.
   const [aiVersion, setAiVersion] = useState(0);
   useEffect(() => {
@@ -192,6 +203,10 @@ function WorkspaceView({
 
   const reload = useCallback(
     async (space: string) => {
+      // Files changed: an agent may have been made, changed or removed too.
+      spaceApi(space)
+        .agents.list()
+        .then((list) => setAgents((now) => ({ ...now, [space]: list })), () => {});
       try {
         const list = await spaceApi(space).listPages();
         setPages((now) => ({ ...now, [space]: list }));
@@ -215,14 +230,32 @@ function WorkspaceView({
     }
   }, [openPaths, reload]);
 
-  // Start on the page that was open last, if it's still there.
+  // Start on the page that was open last, if it's still there, or the
+  // agent's page, once the agents are listed.
   const currentPages = pages[current.path];
+  const lastAgent = useRef<string | null>(null);
   useEffect(() => {
     if (listed || !currentPages) return;
+    lastAgent.current = readLastAgent(current.path);
     const last = readLastPage(current.path);
-    if (last && currentPages.some((p) => p.id === last)) setSelected((now) => now ?? { space: current.path, page: last });
+    if (!lastAgent.current && last && currentPages.some((p) => p.id === last))
+      setSelected((now) => now ?? { space: current.path, page: last });
     setListed(true);
   }, [listed, currentPages, current.path]);
+  const currentAgents = agents[current.path];
+  useEffect(() => {
+    const last = lastAgent.current;
+    if (!last || !currentAgents) return;
+    lastAgent.current = null;
+    if (selected || openAgent) return;
+    if (currentAgents.some((a) => a.id === last)) setOpenAgent({ space: current.path, agent: last });
+    else {
+      // It's gone: the last page, then.
+      keepLastAgent(current.path, null);
+      const page = readLastPage(current.path);
+      if (page && currentPages?.some((p) => p.id === page)) setSelected({ space: current.path, page });
+    }
+  }, [listed, currentAgents]);
 
   useEffect(() => {
     const unlisten = [
@@ -313,7 +346,23 @@ function WorkspaceView({
 
   useEffect(() => {
     if (selected) keepLastPage(selected.space, selected.page);
+    // A page opened, however it was: in place of an agent's page.
+    if (selected) {
+      setOpenAgent(null);
+      keepLastAgent(selected.space, null);
+    }
   }, [selected]);
+  useEffect(() => {
+    if (openAgent) keepLastAgent(openAgent.space, openAgent.agent);
+  }, [openAgent]);
+
+  // If the open agent disappears (deleted, or its space closed), close its page.
+  useEffect(() => {
+    if (!openAgent) return;
+    const list = agents[openAgent.space];
+    const gone = !open.some((w) => w.path === openAgent.space) || (list && !list.some((a) => a.id === openAgent.agent));
+    if (gone) setOpenAgent(null);
+  }, [agents, openAgent, openPaths]);
   useEffect(() => keepLastSpace(current.path), [current.path]);
 
   // A space just added shows, open, with nothing selected yet.
@@ -332,6 +381,24 @@ function WorkspaceView({
     setReveal(find);
     setChosenSpace(space);
     setSelected(id ? { space, page: id } : null);
+  };
+
+  const selectAgent = async (space: string, id: string) => {
+    await page.current?.flush();
+    setPeek(null);
+    setChosenSpace(space);
+    setSelected(null);
+    setOpenAgent({ space, agent: id });
+  };
+
+  // The chat that makes an agent is the space's own: chats belong to a space.
+  const newAgent = async (space: string) => {
+    if (space !== current.path) {
+      await select(space, null);
+      setOpenAgent(null);
+    }
+    setChatWith(NEW_AGENT);
+    showChat();
   };
 
   const create = async (space: string, parent: string | null, title = "", kind: "page" | "database" = "page") => {
@@ -531,6 +598,10 @@ function WorkspaceView({
           statuses={statuses}
           current={current.path}
           selected={selected}
+          agents={agents}
+          openAgent={openAgent}
+          onSelectAgent={(space, id) => void selectAgent(space, id)}
+          onNewAgent={(space) => void newAgent(space)}
           collapsed={collapsed}
           onToggleSpace={toggleSpace}
           onReorder={reorderSpaces}
@@ -574,7 +645,19 @@ function WorkspaceView({
             </div>
           )}
           <div className="main-scroll">
-            {selectedPage ? (
+            {openAgent && openAgent.space === current.path ? (
+              <AgentPage
+                key={`${openAgent.space}\n${openAgent.agent}`}
+                id={openAgent.agent}
+                space={current}
+                diskVersion={diskVersion}
+                onChat={() => {
+                  setChatWith(openAgent.agent);
+                  showChat();
+                }}
+                onError={setError}
+              />
+            ) : selectedPage ? (
               <PageView
                 key={`${current.path}\n${selectedPage}`}
                 ref={page}
@@ -639,6 +722,8 @@ function WorkspaceView({
             onOpenPage={(id) => void select(current.path, id)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatOpen.set("off")}
+            startWith={chatWith}
+            onStarted={clearChatWith}
           />
         )}
         {!chatShown && <ChatButton onOpen={showChat} />}

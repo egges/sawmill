@@ -121,13 +121,14 @@ Right after step 4 and in this order, so both can be used daily.
 - [ ] **Connections,** for credentials: they stay in the system keychain
       and never sync. Later outside services through MCP servers, with the
       scopes the agent may use.
-- [ ] **Agents in the sidebar, and the agent page.** "Agents" above the page
-      tree opens the list. An agent's page says in plain words what it may
-      do, lists its skills, which open in the page editor, and shows its
-      activity from the run records, so on every device. How long records
-      are kept is a setting (7, 30 or 90 days, a year, never clear), and one
-      can be deleted by hand. "New agent" there starts the same
-      conversation as in the panel; pause, duplicate and delete.
+- [ ] **Agents in the sidebar, and the agent page.** (#172) "Agents" lists
+      every space's agents in one list; one opens its page, with "Chat",
+      and "New agent" asks which space it lives in. Still to come: the
+      page says in plain words what the agent may do, its skills open in
+      the page editor, and it shows its activity from the run records, so
+      on every device. How long records are kept is a setting (7, 30 or 90
+      days, a year, never clear), and one can be deleted by hand; pause,
+      duplicate and delete.
 - [ ] **Inbox, for agents.** "Inbox" above the page tree: runs that need
       you and runs that finished, with what they did. The approval queue is
       its first view: each item with its answers, and one button for all.
