@@ -87,11 +87,12 @@ check. Drafts with review and apply come in step 5.
 ## 5. Agents as files
 
 An agent becomes something that lasts: a teammate defined by files in the
-space, with instructions, rules and connections
+space, with skills, notes, what it asks first and connections
 ([agents-design.md](agents-design.md)). How agents show in the window was
 decided on 2026-11-30
 ([product-design.md](product-design.md#the-window),
-[agents-design.md](agents-design.md#in-the-window)).
+[agents-design.md](agents-design.md#in-the-window)), and on 2026-12-01 the
+agent became a page with its skills under it.
 
 ### First: the email agent and the video pipeline
 
@@ -111,20 +112,30 @@ Right after step 4 and in this order, so both can be used daily.
       straight in, as the chat's do, until drafts arrive below. An agent's
       scripts need the harness's own tools for files and commands, so its
       permission requests are answered in the conversation.
-- [ ] **Rules,** in a simple form: an action with side effects, such as
-      sending an email, waits for approval. Later the full rules: what an
-      agent does alone and what it asks first, enforced by the app.
+- [ ] **Asks first.** Every action with side effects, such as sending an
+      email, waits for approval, enforced by the app: its tool makes
+      something to approve, and only approving acts. "Always allow" on an
+      approval lets the agent do it alone from then on; the agent page's
+      "Asks first" puts it back. No rule language: finer rules wait for an
+      agent that needs one
+      ([agents-design.md](agents-design.md#asks-first)).
 - [ ] **Connections,** for credentials: they stay in the system keychain
       and never sync. Later outside services through MCP servers, with the
       scopes the agent may use.
-- [ ] **Agents in the sidebar, and the agent page.** (#172) "Agents" lists
-      every space's agents in one list; one opens its page, with "Chat",
-      and "New agent" asks which space it lives in. Still to come: the
-      page says in plain words what the agent may do, its skills open in
-      the page editor, and it shows its activity from the run records, so
-      on every device. How long records are kept is a setting (7, 30 or 90
-      days, a year, never clear), and one can be deleted by hand; pause,
-      duplicate and delete.
+- [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
+      agents; "New agent" asks which space it lives in.
+- [ ] **Skills as pages.** Each agent's skills are pages under it in the
+      sidebar, opening in the page editor; "+" beside the agent makes a new
+      one. A skill's page has "Run" and its schedule at the top
+      ([agents-design.md](agents-design.md#skills)).
+- [ ] **The agent page.** A page, not tabs: its picture, name and
+      description; properties in plain words (where it lives, what it asks
+      first, connections, how long finished items are kept); its notes as
+      the body, edited in place, with links to pages and views of its
+      tables; its latest activity from the run records, so on every device,
+      with "All activity". A record can be deleted by hand; pause,
+      duplicate and delete in the `...` menu
+      ([agents-design.md](agents-design.md#the-agent-page)).
 - [ ] **Inbox, for agents.** "Inbox" above the page tree: runs that need
       you and runs that finished, with what they did. The approval queue is
       its first view: each item with its answers, and one button for all.
@@ -132,10 +143,17 @@ Right after step 4 and in this order, so both can be used daily.
       others. A run finishes on the device it started on, and any device
       can cancel one that hasn't. Mentions and replies join in step 7.
 - [ ] **Notes.** "Tell it why" on an item or a run adds a line to the
-      agent's notes, which it reads at the start of every run. Later "Tidy
-      up", which folds the notes into the skills as suggestions.
+      agent's notes, the body of its page, which it reads at the start of
+      every run. Later "Tidy up", which moves notes about one job into that
+      skill as suggestions.
+- [ ] **Agent data stays small.** Store what the agent made and refer to
+      what it read: a draft row holds the reply and the message's id, never
+      the email. Queue tables say which statuses are finished, and finished
+      rows and run records are cleared after the agent's "Keep" time
+      ([agents-design.md](agents-design.md#keeping-the-data-small)).
 - [ ] **First agent: email.** Triage, drafts and sending after approval.
-- [ ] **Schedules on one device.** A skill starts on set days and times.
+- [ ] **Schedules on one device.** A skill starts on set days and times,
+      shown on the skill's page.
       Each schedule is tied to a device and runs only while that device is
       on with the app open; every device shows which one, and can take the
       schedule over. A missed time is caught up once. Moved up from step 9,
@@ -174,9 +192,16 @@ an agent in one space uses what another makes
 - [ ] **Drafts.** Each run works on a hidden branch in its own working
       copy, so nothing changes until it is applied, and applying merges with
       the rules a sync uses ([agents-design.md](agents-design.md#drafts)).
+      Whether an agent's drafts apply themselves or wait for review
+      (`changes`) becomes a property on its page.
 - [ ] **Sync changes.** A plain-text merge kind for code, and broader ignore
-      rules with a size limit and a secrets check
+      rules with a size limit and a secrets check, which also covers what
+      agents write into rows
       ([agents-design.md](agents-design.md#what-it-changes-in-the-sync-engine)).
+- [ ] **A space's size.** Shown in its settings, split into pages, media,
+      agent data and history, with an agent whose data grows fast pointed
+      out ([agents-design.md](agents-design.md#keeping-the-data-small)).
+      Folder remotes gaining a pack with every sync is #181.
 - [ ] **Review and apply.** The draft's changes shown as outcomes, never as
       file paths or diffs: the agent's summary, each page with its changes
       marked, the rows added. Apply, ask for changes (the agent continues on

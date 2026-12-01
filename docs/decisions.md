@@ -9,6 +9,34 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-01: An agent is a page, rules are what it asks first
+
+An agent had skills, notes, linked instructions and rules, each with a
+place of its own, and a page with five tabs. That was more to learn than
+the agent needed. Now it is built like a Notion page
+([agents-design.md](agents-design.md#the-agent-page)):
+
+- **Skills are pages under the agent** in the sidebar, opened and edited
+  like any page, with "+" for a new one, and "Run" and the schedule at the
+  top. Several skills share the agent's connections, approvals, notes and
+  tables; a skill holds only the steps of its job.
+- **Notes are the agent page's body,** edited in place. Links to the pages
+  the agent must follow replace the manifest's `instructions`, and views of
+  its tables replace the Data tab.
+- **Rules became "Asks first",** a property on each action with side
+  effects that the app enforces. Everything asks first by default, and
+  "Always allow" on an approval changes it, so nobody writes rules up
+  front. Rules are a guarantee, so they can't be text the agent reads. The
+  `changes` switch moved to drafts, where it means something.
+- **Agent data stays small:** store what the agent made and refer to what
+  it read, and clear finished rows of queue tables after a set time, along
+  with run records. Rewriting history to make a space smaller waits until
+  a real space needs it.
+
+In the roadmap, "Rules" became "Asks first", the agent page split into
+"Skills as pages" and "The agent page", and "Agent data stays small" and
+"A space's size" were added.
+
 ## 2026-12-01: What a person edits by hand on an agent
 
 An agent's page is an overview. By hand a person changes its name and

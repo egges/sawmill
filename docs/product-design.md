@@ -83,12 +83,13 @@ Three nouns:
   owner and a status. Mention an agent in a thread and it does the work,
   then posts its changes for review in that same thread.
 - **Agents:** teammates with a page of their own, defined by files in a
-  space: their instructions (skills, and ordinary pages they should follow),
-  their connections, what they do alone and what they ask first
-  ([agents-design.md](agents-design.md)). A **skill** is one job an agent
-  can do, such as "Check the hook": a Markdown file to read, and the button
-  that starts it. Which harness runs an agent is a setting on it; the app
-  enforces the rules, not the harness.
+  space. The page's properties say what the app lets them do (what they ask
+  first, their connections), its body is their notes, with links to the
+  ordinary pages they should follow, and their skills are pages under it
+  ([agents-design.md](agents-design.md#the-agent-page)). A **skill** is one
+  job an agent can do, such as "Check the hook": a Markdown file to read,
+  and the button that starts it. Which harness runs an agent is a setting
+  on it; the app enforces what it asks first, not the harness.
 
 The thread is what the three products share. In Slack it's a conversation,
 in T3 Code it's a conversation with an agent that ends in a pull request,
@@ -242,12 +243,11 @@ An agent never works in the files people are editing. Each run gets a
   agent continues on the same draft. Apply makes the changes real, merged
   with the same rules as a sync. Discard drops them. An applied change can
   be undone from History.
-- **Rules decide who applies.** Each agent's rules say what it does alone
-  and what it asks first. A draft that falls under "alone" applies itself
-  and is listed under what agents did without you. Anything with an effect
-  outside the space, such as sending an email, happens only on approval,
-  and the app enforces that
-  ([agents-design.md](agents-design.md#harnesses-claude-code-and-codex)).
+- **The agent's properties decide who applies.** A draft from an agent
+  whose changes apply themselves does so, and is listed under what agents
+  did without you. Anything with an effect outside the space, such as
+  sending an email, asks first until a person allows it, and the app
+  enforces that ([agents-design.md](agents-design.md#asks-first)).
 - **Nobody judges a shell command.** Most people can't answer "allow this
   command?". Agents run sandboxed under rules set up front, and ask only
   about effects outside the space.
@@ -299,8 +299,10 @@ from now on changes itself wherever it is (decided on 2026-12-01).
   row has its menu (rename, a database, importing, settings, deleting), and
   "Add workspace…" ends the list.
 - **Agents' files stay out of the page tree.** The `agents/` folders never
-  show in it, and neither do an agent's own tables, which are on the
-  agent's page.
+  show in it, and neither do an agent's own tables, which show as views in
+  the agent's page. Under Agents, each agent lists its skills as pages
+  under it, with "+" for a new one (decided on 2026-12-01,
+  [agents-design.md](agents-design.md#skills)).
 - **The sync status stays one calm line.** A space with a problem gets a
   mark on its own row.
 - **Later:** Tasks joins Inbox and Agents when people do (step 7), and each
