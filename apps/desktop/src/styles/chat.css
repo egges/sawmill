@@ -72,6 +72,19 @@
   transform: none;
 }
 
+/* An answer is being written while the chat is closed. */
+.chat-button.working::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--brand);
+}
+
 .chat {
   min-width: 0;
   min-height: 0;
@@ -193,6 +206,12 @@
   display: block;
 }
 
+.chat-list-open .chat-list-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .chat-list-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -215,6 +234,57 @@
 .titlebar-name {
   padding-left: 8px;
   font-weight: 600;
+}
+
+/* Who the conversation is with, in the title bar: a menu of Sawyer and the space's agents. */
+.chat-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  margin-left: -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-picker svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.chat-picker:hover,
+.chat-picker[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+/* A name with what it does under it. */
+.menu > .chat-picker-item {
+  height: auto;
+  min-height: 28px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  align-items: flex-start;
+}
+
+.chat-picker-item .menu-check {
+  margin-top: 1px;
+}
+
+.chat-picker-item .menu-label span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
 }
 
 .chat-scroll {
@@ -436,6 +506,18 @@
 
 .chat-problem {
   margin: 0 16px 8px;
+}
+
+/* What the conversation is about: what goes along with the question. */
+.chat-about {
+  margin: 0 16px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-about span {
+  color: var(--text);
 }
 
 .chat-ask {

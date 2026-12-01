@@ -458,24 +458,38 @@ function makeSpaceApi(workspace: string) {
       call<void>("set_row_positions", { db, view, positions }),
     deleteRow: (db: string, row: string) => call<void>("delete_row", { db, row }),
   };
-  /** Chats with the AI about this space, kept on this device (src-tauri/src/chat.rs). */
+  /**
+   * Chats with Sawyer or the space's agents, kept on this device
+   * (src-tauri/src/chat.rs). Several can be answering at once.
+   */
   const chatApi = {
     /** Every chat, the one asked in last first, and the connected AI's name (null: nobody to ask). */
     list: () => call<{ chats: ChatSummary[]; ai: string | null }>("chat_list"),
     read: (chat: string) => call<ChatTurn[]>("chat_read", { chat }),
     /**
-     * Ask the next question of `chat`, or the first of a new chat (null);
-     * `page` is the one that's open. The turn comes back at the end with its
-     * chat, also when the answer failed or was stopped (`aiApi.stop`): it
-     * says so itself.
+     * Ask the next question of `chat`, or the first of a new one with
+     * `agent` (null: Sawyer); a new chat is named by when it started
+     * (`newChatId`). `page` is the one that's open. The turn comes back at
+     * the end, also when the answer failed or was stopped (`stop`): it says
+     * so itself.
      */
-    ask: (chat: string | null, question: string, page: string | null, onProgress: (progress: ChatProgress) => void) => {
+    ask: (
+      chat: string,
+      agent: string | null,
+      question: string,
+      page: string | null,
+      onProgress: (progress: ChatProgress) => void,
+    ) => {
       const channel = new Channel<ChatProgress>();
       channel.onmessage = onProgress;
-      return call<{ chat: string; turn: ChatTurn }>("chat_ask", { chat, question, page, onProgress: channel });
+      return call<ChatTurn>("chat_ask", { chat, agent, question, page, onProgress: channel });
     },
+    /** Stop the answer being written in `chat`. */
+    stop: (chat: string) => call<void>("chat_stop", { chat }),
     /** Forget a chat on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
+    /** The space's agents, by name, to talk to (src-tauri/src/agents.rs). */
+    agents: () => call<AgentSummary[]>("agent_list"),
   };
   /** The connected AI, asked about this space. */
   const askApi = {
@@ -625,7 +639,7 @@ export const aiApi = {
   /** Opens the provider's sign-in in the browser; resolves when that's done or cancelled. */
   signIn: (id: string) => invoke<AiProvider>("ai_sign_in", { id }),
   signInCancel: () => invoke<void>("ai_sign_in_cancel"),
-  /** Stop the answer being written: here, in the chat or for a writing command. */
+  /** Stop the answer being written here or for a writing command. A chat's has `chat.stop`. */
   stop: () => invoke<void>("ai_stop"),
 };
 
@@ -667,6 +681,16 @@ export interface ChatSummary {
   title: string;
   /** When its last question was asked, in milliseconds since the Unix epoch. */
   asked: number;
+  /** The agent it's with, by id; null: Sawyer. */
+  agent: string | null;
+}
+
+/** An agent of a space, as the agent panel's picker shows it. */
+export interface AgentSummary {
+  id: string;
+  name: string;
+  /** One line on what it does. */
+  description: string;
 }
 
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */

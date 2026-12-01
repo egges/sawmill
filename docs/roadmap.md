@@ -99,11 +99,13 @@ Right after step 4 and in this order, so both can be used daily.
 
 - [x] **Agent format.** (#157, #160) `agents/<id>/` in the docsync crate, an
       entity in sync; its tables are databases that name it.
-- [ ] **Agent panel.** The AI chat becomes the place to talk to any agent:
-      a picker with the built-in Assistant (the chat as it is now) and the
-      space's agents, a line above the message box that says what the
-      conversation is about, and several conversations going on at once
-      (today there is one answer at a time).
+- [x] **Agent panel.** (#161, #166) A picker with Sawyer and the space's
+      agents, an "About" line, several chats answering at once.
+- [ ] **Making an agent by talking to it.** "New agent" in the panel's
+      picker starts a conversation that asks what the agent should do, then
+      writes its name, description and first skills. With an agent picked,
+      the conversation can add or change its skills and notes ("Improving:
+      Script coach"). The agent page and its list come later, below.
 - [ ] **Running an agent.** Start an agent from the panel: a skill's button
       on the pages the agent works on, or a message to it. Its changes go
       straight in, as the chat's do, until drafts arrive below. An agent's
@@ -120,8 +122,8 @@ Right after step 4 and in this order, so both can be used daily.
       do, lists its skills, which open in the page editor, and shows its
       activity from the run records, so on every device. How long records
       are kept is a setting (7, 30 or 90 days, a year, never clear), and one
-      can be deleted by hand. A new agent starts as a conversation; pause,
-      duplicate and delete.
+      can be deleted by hand. "New agent" there starts the same
+      conversation as in the panel; pause, duplicate and delete.
 - [ ] **Inbox, for agents.** "Inbox" above the page tree: runs that need
       you and runs that finished, with what they did. The approval queue is
       its first view: each item with its answers, and one button for all.

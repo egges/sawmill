@@ -1,8 +1,9 @@
-// The AI chat's logic, apart from how it looks (ChatPanel.tsx): an answer
-// as it grows, its Markdown as HTML, and what it did in words.
+// The agent panel's logic, apart from how it looks (ChatPanel.tsx): the
+// answers being written, an answer as it grows, its Markdown as HTML, and
+// what it did in words.
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
-import type { ChatProgress, ChatStep, ChatTurn, PageSummary } from "./api.ts";
+import { type ChatProgress, type ChatStep, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
 
 /** The turn for a question that was just asked, before anything came back. */
 export function asked(question: string, now = Date.now()): ChatTurn {
@@ -63,4 +64,107 @@ export function changedPages(steps: ChatStep[], pages: PageSummary[]): { id: str
     if (page) changed.push({ id: page.id, title: page.title || "Untitled" });
   }
   return changed;
+}
+
+/** A name for a new chat: when it started, as the Rust side expects (digits only). */
+export function newChatId(now = Date.now()): string {
+  return String(now).padStart(13, "0");
+}
+
+/** An answer being written, in which space and chat. */
+export interface Answering {
+  workspace: string;
+  chat: string;
+  /** The agent the chat is with; null: Sawyer. */
+  agent: string | null;
+  turn: ChatTurn;
+}
+
+/** How an answer ended: its turn, or why it was never asked. */
+export type Answered = Omit<Answering, "turn"> & ({ turn: ChatTurn } | { question: string; problem: string });
+
+type ChatAsker = (
+  chat: string,
+  agent: string | null,
+  question: string,
+  page: string | null,
+  onProgress: (progress: ChatProgress) => void,
+) => Promise<ChatTurn>;
+
+/**
+ * The answers being written, in every space. They're kept here rather than
+ * in the panel, so an answer carries on while the panel shows another chat
+ * or another space's, and several chats can be answering at once.
+ */
+export class Answers {
+  private writing: Answering[] = [];
+  private changed = new Set<() => void>();
+  private ended = new Set<(answered: Answered) => void>();
+
+  /** Every answer being written; a new array each time one changes. */
+  all = (): Answering[] => this.writing;
+
+  /** The answer being written in `chat`, if there is one. */
+  in(workspace: string, chat: string | null): Answering | undefined {
+    return this.writing.find((a) => a.workspace === workspace && a.chat === chat);
+  }
+
+  subscribe = (listener: () => void) => {
+    this.changed.add(listener);
+    return () => void this.changed.delete(listener);
+  };
+
+  /** Hear of each answer as it ends. */
+  onEnded(listener: (answered: Answered) => void) {
+    this.ended.add(listener);
+    return () => void this.ended.delete(listener);
+  }
+
+  /** Ask `question` in `chat` with `ask`, one answer per chat at a time. */
+  async ask(
+    ask: ChatAsker,
+    where: Omit<Answering, "turn">,
+    question: string,
+    page: string | null,
+    before?: () => Promise<void>,
+  ): Promise<void> {
+    if (this.in(where.workspace, where.chat)) return;
+    const mine: Answering = { ...where, turn: asked(question) };
+    this.set([...this.writing, mine]);
+    let answered: Answered;
+    try {
+      await before?.();
+      const turn = await ask(where.chat, where.agent, question, page, (progress) => {
+        const now = this.writing.find((a) => a.workspace === where.workspace && a.chat === where.chat);
+        if (now) this.set(this.writing.map((a) => (a === now ? { ...a, turn: withProgress(a.turn, progress) } : a)));
+      });
+      answered = { ...where, turn };
+    } catch (e) {
+      answered = { ...where, question, problem: errorText(e) };
+    }
+    this.set(this.writing.filter((a) => !(a.workspace === where.workspace && a.chat === where.chat)));
+    this.ended.forEach((listener) => listener(answered));
+  }
+
+  private set(writing: Answering[]) {
+    this.writing = writing;
+    this.changed.forEach((listener) => listener());
+  }
+}
+
+/**
+ * The list of chats with those being written in added: a new chat isn't
+ * kept until its first answer is done, but it's going on. Each says
+ * whether it's answering.
+ */
+export function chatsWithAnswers(
+  chats: ChatSummary[],
+  writing: Answering[],
+  workspace: string,
+): (ChatSummary & { answering: boolean })[] {
+  const here = writing.filter((a) => a.workspace === workspace);
+  const started = here
+    .filter((a) => !chats.some((c) => c.id === a.chat))
+    .map((a) => ({ id: a.chat, title: a.turn.question.split("\n")[0].trim(), asked: a.turn.asked, agent: a.agent }));
+  return [...started.reverse(), ...chats].map((c) => ({ ...c, answering: here.some((a) => a.chat === c.id) }));
 }

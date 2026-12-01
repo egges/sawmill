@@ -240,6 +240,14 @@ git worktree; nobody edits the main checkout directly.
 - `claude --print --resume <session>` continues a session under the same
   id. One it doesn't have prints "No conversation found" and fails; the
   adapter then starts a new one.
+- Answers in the making each have a place (`AiState::begin(what)`): every
+  chat its own (`chat_stop` stops it), the writing commands and "Try it"
+  share `ai::ONCE` (`ai_stop`). In the window they live in `answers`
+  (ChatPanel.tsx), not in the panel's state, so they outlast a remount
+  (the panel is keyed by space).
+- Mounting ChatPanel alone needs `SpaceContext` set and aliases for
+  `@tauri-apps/api`, `@tauri-apps/plugin-dialog` and `micromark*` too.
+  Don't render `ChatButton` beside it: it covers the send button.
 - To look at a part of the window that calls the Rust side (Settings › AI),
   mount it alone as under "Testing the editor" with `mockIPC` from
   `@tauri-apps/api/mocks`. A `Channel` argument arrives as the object: call

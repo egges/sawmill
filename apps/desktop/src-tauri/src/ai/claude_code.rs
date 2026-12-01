@@ -231,7 +231,7 @@ impl ClaudeCode {
             "",
             "--disable-slash-commands",
             "--system-prompt",
-            request.instructions,
+            &request.instructions,
         ]);
         // The workspace's tools, and those without asking.
         if request.tools {
@@ -645,7 +645,7 @@ esac
         fn request(workspace: &Path, conversation: Conversation) -> Request {
             Request {
                 prompt: "How many pages are there?".into(),
-                instructions: INSTRUCTIONS,
+                instructions: INSTRUCTIONS.into(),
                 tools: true,
                 workspace: workspace.to_path_buf(),
                 conversation,
@@ -702,7 +702,7 @@ esac
             let workspace = tempfile::tempdir().unwrap();
             let mut request = request(workspace.path(), Conversation::Once);
             request.tools = false;
-            request.instructions = "Rewrite the text.";
+            request.instructions = "Rewrite the text.".into();
             let (answer, _) = installed.ask(&request);
             assert_eq!(answer.text, "Hello!");
 

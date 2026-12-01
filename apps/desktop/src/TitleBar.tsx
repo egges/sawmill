@@ -40,7 +40,7 @@ export function SidebarToggle({ hidden, onToggle }: { hidden: boolean; onToggle:
  * page it's part of the window's title bar; `floating` over the page it's
  * only as high, and dragging it doesn't move the window.
  */
-export function ChatTitleBar({ title, floating, children }: { title: string; floating: boolean; children?: ReactNode }) {
+export function ChatTitleBar({ title, floating, children }: { title: ReactNode; floating: boolean; children?: ReactNode }) {
   const content = (
     <>
       <span className="titlebar-name">{title}</span>

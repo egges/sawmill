@@ -55,7 +55,7 @@ Decided on 2026-11-30, when the window was worked out for agents:
 - **Inbox and Agents above the page tree, and every space listed below
   them,** all open at once. No switching between spaces.
 - **One conversation with any agent.** The AI chat becomes the agent panel,
-  and what it is today becomes a built-in agent, the Assistant.
+  and what it is today becomes a built-in agent, Sawyer.
 - **An Inbox early,** for what agents need from you and what they did.
 - **An agent lives in one space and can read others**
   ([Access across spaces](#access-across-spaces)).
@@ -308,7 +308,7 @@ conversation changes how that agent works. The message box says which:
 
 - **Today's AI chat, with a picker for who you're talking to.** On a page,
   the picker lists the agents that live in the page's space or can read it.
-- **The Assistant** is built in and is what the chat is today. It belongs
+- **Sawyer,** the assistant, is built in and is what the chat is today. It belongs
   to no space and works in the space of whatever is open.
 - **Skills show as buttons.** On the pages an agent says it works on, its
   skills are buttons in the panel, and one click starts the job on that
