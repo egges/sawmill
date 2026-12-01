@@ -319,6 +319,26 @@ is also what shows as a button.
   title and folds them away as a page's are, and a new skill is given its
   title first, from which its id is made (`check-the-hook`, with a number
   after when that's taken); its instructions are written after.
+- **Readable by any harness** (2026-12-01, #191). A `SKILL.md` is a valid
+  skill in the open Agent Skills format (agentskills.io), so Codex or
+  another harness can use it as well as Claude Code, in the app or outside
+  it. `name` is the id; `description` is what it does and when to use it,
+  at most 1,024 characters, and the title stands in for it until one is
+  written, since the format requires one (the app then shows none). The
+  title is in `metadata.title`, as the format has no field for a label.
+  Fields the app doesn't use (`license`, `compatibility`, `allowed-tools`,
+  other `metadata`) stay when the app rewrites the file:
+
+  ```text
+  ---
+  name: check-hook
+  description: "Checks a script's first lines: do they make someone keep watching?"
+  metadata:
+    title: "Check the hook"
+  ---
+
+  Read the script...
+  ```
 - **Its own properties.** At the top of a skill's page: "Run", which starts
   it, and its schedule, if it has one ("Runs: weekdays 8:00 and 16:00, on
   Anna's Mac mini"). A schedule always names one skill, so it shows there

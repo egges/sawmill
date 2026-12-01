@@ -743,6 +743,14 @@ fn a_new_agent_is_made_then_changed() {
     skill["instructions"] = json!("Read the first three lines.");
     assert_eq!(agent.ask("write_skill", skill.clone())["new"], false);
     assert_eq!(ws.list_skills(&id).unwrap().len(), 1);
+    let mut long = skill.clone();
+    long["description"] = json!("x".repeat(1025));
+    assert!(
+        agent
+            .call("write_skill", long)
+            .unwrap_err()
+            .contains("at most 1024")
+    );
     skill["id"] = json!("Check Hook");
     assert!(
         agent
