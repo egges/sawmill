@@ -1,14 +1,31 @@
 /* ---- agents in the sidebar and an agent's page (AgentPage.tsx) ------------- */
 
-/* Rows like the pages', lined up with them. */
+/* Rows like the pages', lined up with them: an agent's row, and its skills under it. */
+.agents .tree-row {
+  padding-left: 8px;
+}
+
 .agent-row {
-  width: 100%;
   border: 0;
-  padding-left: 26px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
+}
+
+button.tree-row.agent-row {
+  width: 100%;
+}
+
+/* The agent itself, between its fold button and its "+". */
+.tree-row > .agent-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
 /* Without an icon of its own, the robot, in the accent colour. */

@@ -385,12 +385,13 @@ function WorkspaceView({
     setSelected(id ? { space, page: id } : null);
   };
 
-  const selectAgent = async (space: string, id: string) => {
+  // An agent's page, or with `doc` one of its skills or a new one.
+  const selectAgent = async (space: string, id: string, doc?: AgentDoc) => {
     await page.current?.flush();
     setPeek(null);
     setChosenSpace(space);
     setSelected(null);
-    setOpenAgent({ space, agent: id });
+    setOpenAgent({ space, agent: id, doc });
   };
 
   // The chat that makes an agent is the space's own: chats belong to a space.
@@ -607,7 +608,7 @@ function WorkspaceView({
           selected={selected}
           agents={agents}
           openAgent={openAgent}
-          onSelectAgent={(space, id) => void selectAgent(space, id)}
+          onSelectAgent={(space, id, doc) => void selectAgent(space, id, doc)}
           onNewAgent={(space) => void newAgent(space)}
           collapsed={collapsed}
           onToggleSpace={toggleSpace}
@@ -660,6 +661,7 @@ function WorkspaceView({
                 diskVersion={diskVersion}
                 onBack={() => setOpenAgent({ space: openAgent.space, agent: openAgent.agent })}
                 onChanged={agentChanged}
+                onOpen={(doc) => setOpenAgent({ ...openAgent, doc })}
                 onOpenLink={openLink}
                 onError={setError}
               />

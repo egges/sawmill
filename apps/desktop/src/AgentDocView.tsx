@@ -4,7 +4,8 @@
 // (pageSaver.ts). A skill's title is changed here too; its line, and the
 // agent's, are the AI's: they're written again when the skill is left
 // changed (src-tauri/src/agents/summary.rs). The files beside a skill's
-// SKILL.md are listed under it, to read.
+// SKILL.md are listed under it, to read. A new skill ("+" beside its agent
+// in the sidebar) is given its title first, as its id comes from that.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PageEditor, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
@@ -16,8 +17,11 @@ import { log } from "./devlog.ts";
 import { PageSaver } from "./pageSaver.ts";
 import { useSpace } from "./space.ts";
 
-/** What of an agent is open in the editor. */
-export type AgentDoc = { kind: "skill"; id: string } | { kind: "notes" };
+/** What of an agent is open in the editor; "new" is a skill still to be titled. */
+export type AgentDoc = { kind: "skill"; id: string } | { kind: "notes" } | { kind: "new" };
+
+/** What the editor holds. */
+type TextDoc = Exclude<AgentDoc, { kind: "new" }>;
 
 interface AgentDocViewProps {
   agent: string;
@@ -28,6 +32,8 @@ interface AgentDocViewProps {
   onBack: () => void;
   /** Saved, retitled or summarized: the agent's page and the sidebar show it too. */
   onChanged: () => void;
+  /** Open another of its skills: the one just made. */
+  onOpen: (doc: AgentDoc) => void;
   onOpenLink: (href: string) => void;
   onError: (message: string) => void;
 }
@@ -35,6 +41,7 @@ interface AgentDocViewProps {
 /** The text the editor holds: a skill's instructions or the notes. */
 function textOf(agent: AgentDetails, doc: AgentDoc): string | null {
   if (doc.kind === "notes") return agent.notes;
+  if (doc.kind === "new") return null;
   return agent.skills.find((s) => s.id === doc.id)?.instructions ?? null;
 }
 
@@ -50,8 +57,9 @@ export function AgentDocView(props: AgentDocViewProps) {
     if (agent && initial === null) setInitial(textOf(agent, props.doc));
   }, [agent]);
 
-  if (!agent || initial === null) return <div className="page" />;
-  return <LoadedDoc {...props} details={agent} initial={initial} />;
+  if (agent && props.doc.kind === "new") return <NewSkill {...props} name={agent.name} />;
+  if (!agent || initial === null || props.doc.kind === "new") return <div className="page" />;
+  return <LoadedDoc {...props} doc={props.doc} details={agent} initial={initial} />;
 }
 
 function LoadedDoc({
@@ -63,7 +71,7 @@ function LoadedDoc({
   onChanged,
   onOpenLink,
   onError,
-}: AgentDocViewProps & { details: AgentDetails; initial: string }) {
+}: AgentDocViewProps & { doc: TextDoc; details: AgentDetails; initial: string }) {
   const api = useSpace();
   const agents = api.agents;
   const skill = doc.kind === "skill" ? details.skills.find((s) => s.id === doc.id) : undefined;
@@ -160,6 +168,33 @@ function LoadedDoc({
           ))}
         </section>
       )}
+    </article>
+  );
+}
+
+/** A skill still to be made: its title first, then it opens to be written. */
+function NewSkill({ agent, name, onBack, onChanged, onOpen, onError }: AgentDocViewProps & { name: string }) {
+  const agents = useSpace().agents;
+  const make = async (title: string) => {
+    try {
+      const id = await agents.newSkill(agent, title);
+      onChanged();
+      onOpen({ kind: "skill", id });
+    } catch (e) {
+      onError(errorText(e));
+    }
+  };
+  return (
+    <article className="page agent-doc">
+      <button className="link agent-doc-back" onClick={onBack}>
+        <ChevronLeft size={14} aria-hidden /> {name}
+      </button>
+      <header className="page-header">
+        <TextField className="page-title" label="Title" value="" autoFocus onSave={(t) => void make(t)} />
+      </header>
+      <p className="agent-page-about">
+        A job {name} does, such as “Check the hook”. Give it a title, then write the steps it follows.
+      </p>
     </article>
   );
 }

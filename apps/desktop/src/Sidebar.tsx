@@ -1,4 +1,5 @@
 import { CircleArrowUp, Plus, Search, Settings, Sparkles, SquareTerminal } from "lucide-react";
+import type { AgentDoc } from "./AgentDocView.tsx";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
 import type { PageMove } from "./pageMoves.ts";
@@ -26,9 +27,9 @@ interface SidebarProps {
   selected: { space: string; page: string } | null;
   /** Each open space's agents, by its folder. */
   agents: Record<string, AgentSummary[]>;
-  /** The agent whose page is open. */
-  openAgent: { space: string; agent: string } | null;
-  onSelectAgent: (space: string, id: string) => void;
+  /** The agent whose page is open, or with `doc` one of its skills. */
+  openAgent: { space: string; agent: string; doc?: AgentDoc } | null;
+  onSelectAgent: (space: string, id: string, doc?: AgentDoc) => void;
   /** Make a new agent that lives in `space`. */
   onNewAgent: (space: string) => void;
   /** The spaces whose page tree is hidden. */

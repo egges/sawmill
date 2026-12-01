@@ -315,7 +315,10 @@ is also what shows as a button.
   without the frontmatter, to read and edit like any page. "+" beside the
   agent makes a new one; its id comes from the first title. The files
   beside a `SKILL.md` (scripts, templates) don't show in the sidebar, only
-  in developer mode.
+  in developer mode. Built on 2026-12-01: the sidebar lists the skills by
+  title and folds them away as a page's are, and a new skill is given its
+  title first, from which its id is made (`check-the-hook`, with a number
+  after when that's taken); its instructions are written after.
 - **Its own properties.** At the top of a skill's page: "Run", which starts
   it, and its schedule, if it has one ("Runs: weekdays 8:00 and 16:00, on
   Anna's Mac mini"). A schedule always names one skill, so it shows there

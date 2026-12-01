@@ -118,11 +118,13 @@ export function TextField({
   className,
   label,
   value,
+  autoFocus,
   onSave,
 }: {
   className: string;
   label: string;
   value: string;
+  autoFocus?: boolean;
   onSave: (value: string) => void;
 }) {
   const [text, setText] = useState(value);
@@ -138,6 +140,7 @@ export function TextField({
       aria-label={label}
       placeholder={label}
       value={text}
+      autoFocus={autoFocus}
       spellCheck={false}
       onChange={(e) => setText(e.target.value)}
       onBlur={save}
