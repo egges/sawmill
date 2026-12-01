@@ -6,10 +6,15 @@ use std::time::{Duration, SystemTime};
 use serde_json::json;
 
 use crate::error::IoContext;
-use crate::git::{GitBackend, Oid, PushResult, Signature, TreeEdit};
-use crate::merge::{self, ResolvedConflict};
+use crate::git::{GitBackend, Oid, Signature, TreeEdit};
 use crate::text_merge::{VersionLabel, Writer};
 use crate::{Clock, Error, Result, Workspace, conflicts, json_merge, layout, text_merge};
+
+mod remote;
+mod sync;
+
+pub use remote::{DEVICE_REFS, RemoteCheck, RemoteLayout, prepare_folder_remote};
+pub use sync::SyncReport;
 
 /// Label for the on-disk side when [`SyncEngine::write_page_body`] merges.
 pub const OTHER_CHANGES_LABEL: &str = "Changed elsewhere";
@@ -32,37 +37,6 @@ pub const WORKSPACE_FORMAT: u32 = 3;
 
 /// How a workspace's first commit names its id: a line of its message.
 const ROOT_ID_PREFIX: &str = "Workspace ";
-
-/// Where device refs live in a folder remote.
-pub const DEVICE_REFS: &str = "refs/heads/devices/";
-
-/// How devices share history through the remote.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum RemoteLayout {
-    /// One branch that every device pushes to; git refuses a push that
-    /// would lose another device's commits. For git hosts.
-    #[default]
-    SharedBranch,
-    /// A bare repository in a cloud folder (Dropbox, iCloud Drive, ...),
-    /// which copies files one by one, in any order and with delays. Each
-    /// device writes only its own ref, `refs/heads/devices/<device_id>`,
-    /// so no file has two writers, and merges everyone else's.
-    DeviceRefs { device_id: String },
-}
-
-/// What a remote holds, compared with this workspace's history: see
-/// [`SyncEngine::check_remote`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RemoteCheck {
-    /// It shares history with this workspace.
-    SameWorkspace,
-    /// No commits yet (for a folder remote: none that have fully arrived).
-    Empty,
-    /// Commits with no history in common: a different workspace.
-    OtherWorkspace,
-    /// It can't be reached right now, with git's reason.
-    Unreachable(String),
-}
 
 /// The commit trailer that records who made a commit by their
 /// [`Person::id`]: `Person-Id: 3f9a1c2b5e6d7f80`.
@@ -148,32 +122,6 @@ impl SyncConfig {
             stale_lock_age: Duration::from_secs(60),
         }
     }
-}
-
-/// What a call to [`SyncEngine::sync`] did.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SyncReport {
-    /// Local edits were committed.
-    pub committed: bool,
-    /// Remote changes were applied without needing a merge.
-    pub fast_forwarded: bool,
-    /// Local and remote changes were merged.
-    pub merged: bool,
-    /// Local commits were published to the remote.
-    pub pushed: bool,
-    /// The remote was unreachable. Local edits are committed and will be
-    /// pushed on a later sync.
-    pub offline: bool,
-    /// What git said when the remote was unreachable, for showing the user
-    /// (no network, no remote set, authentication failed, ...).
-    pub offline_reason: Option<String>,
-    /// Conflicts that were resolved automatically during the merge.
-    pub conflicts: Vec<ResolvedConflict>,
-    /// Stale git lock files that were removed before syncing.
-    pub removed_locks: Vec<String>,
-    /// Folder remotes only: devices whose latest changes haven't fully
-    /// arrived in the folder yet. They're merged on a later sync.
-    pub incomplete_devices: Vec<String>,
 }
 
 /// What [`SyncEngine::write_page_body`] wrote.
@@ -436,118 +384,6 @@ impl SyncEngine {
         }
     }
 
-    pub fn set_remote(&self, url: &str) -> Result<()> {
-        self.git.set_remote_url(&self.root, &self.config.remote, url)
-    }
-
-    /// Sync with `url` from now on, shared as `layout`, refusing a remote
-    /// that already holds a different workspace: one whose history has
-    /// nothing in common with this one's, which the next sync would mix in.
-    /// An empty remote is fine, and so is one that can't be reached right
-    /// now; a folder remote that isn't there is refused.
-    ///
-    /// Holds the sync lock, so no sync runs against `url` before it's
-    /// checked. On failure the previous remote is kept.
-    pub fn switch_remote(&self, url: &str, layout: RemoteLayout) -> Result<()> {
-        match self.switch_if(url, layout, |check| *check != RemoteCheck::OtherWorkspace)? {
-            RemoteCheck::OtherWorkspace => Err(Error::DifferentWorkspace(
-                "That already holds a different workspace. Join that one instead, or choose an empty one."
-                    .into(),
-            )),
-            _ => Ok(()),
-        }
-    }
-
-    /// What `url` holds, shared as `layout`, without switching to it.
-    pub fn check_remote(&self, url: &str, layout: RemoteLayout) -> Result<RemoteCheck> {
-        self.switch_if(url, layout, |_| false)
-    }
-
-    /// Switch to `url` only if it already holds this workspace's history,
-    /// e.g. to follow another device that moved the workspace there. An
-    /// empty remote, or one that can't be reached yet, keeps the current
-    /// one. Returns what `url` holds.
-    pub fn follow_remote(&self, url: &str, layout: RemoteLayout) -> Result<RemoteCheck> {
-        self.switch_if(url, layout, |check| *check == RemoteCheck::SameWorkspace)
-    }
-
-    /// Point the remote at `url`, check what it holds, and keep it there if
-    /// `keep` says so; otherwise go back to the previous remote. Under the
-    /// sync lock, so no sync runs against `url` meanwhile.
-    fn switch_if(
-        &self,
-        url: &str,
-        layout: RemoteLayout,
-        keep: impl FnOnce(&RemoteCheck) -> bool,
-    ) -> Result<RemoteCheck> {
-        let _lock = self.lock()?;
-        let old_url = self.git.remote_url(&self.root, &self.config.remote)?;
-        let old_layout = self.remote_layout();
-        self.git.set_remote_url(&self.root, &self.config.remote, url)?;
-        self.set_remote_layout(layout);
-        let check = self.check_current_remote();
-        if let Ok(check) = &check
-            && keep(check)
-        {
-            return Ok(check.clone());
-        }
-        if let Some(old) = old_url {
-            self.git.set_remote_url(&self.root, &self.config.remote, &old)?;
-        }
-        self.set_remote_layout(old_layout);
-        check
-    }
-
-    /// What the remote holds, compared with this workspace's history. A
-    /// folder remote that isn't there is an [`Error::Network`].
-    fn check_current_remote(&self) -> Result<RemoteCheck> {
-        let Some(local) = self.head()? else {
-            return Ok(RemoteCheck::Empty);
-        };
-        let tips = match self.remote_layout() {
-            RemoteLayout::SharedBranch => {
-                match self
-                    .git
-                    .fetch(&self.root, &self.config.remote, &self.config.branch)
-                {
-                    Ok(tip) => tip.into_iter().collect(),
-                    Err(Error::Network(reason)) => return Ok(RemoteCheck::Unreachable(reason)),
-                    Err(e) => return Err(e),
-                }
-            }
-            RemoteLayout::DeviceRefs { .. } => {
-                // Unlike a server that's down, a folder that isn't there is
-                // an error: it's usually the wrong folder.
-                prepare_folder_remote(&self.folder_path()?).map_err(Error::Network)?;
-                match self.fetch_device_refs(&mut SyncReport::default()) {
-                    Ok(tips) => tips.into_iter().map(|(_, oid)| oid).collect::<Vec<_>>(),
-                    Err(Error::Network(reason)) => return Ok(RemoteCheck::Unreachable(reason)),
-                    Err(e) => return Err(e),
-                }
-            }
-        };
-        for tip in &tips {
-            if self.git.merge_base(&self.root, &local, tip)?.is_some() {
-                return Ok(RemoteCheck::SameWorkspace);
-            }
-        }
-        Ok(if tips.is_empty() {
-            RemoteCheck::Empty
-        } else {
-            RemoteCheck::OtherWorkspace
-        })
-    }
-
-    /// How history is shared through the remote, e.g. after switching from
-    /// a git host to a cloud folder. Takes effect on the next sync.
-    pub fn set_remote_layout(&self, layout: RemoteLayout) {
-        *self.layout.lock().unwrap() = layout;
-    }
-
-    pub fn remote_layout(&self) -> RemoteLayout {
-        self.layout.lock().unwrap().clone()
-    }
-
     /// The current local commit.
     pub fn head(&self) -> Result<Option<Oid>> {
         self.git.resolve(&self.root, &self.branch_ref())
@@ -734,224 +570,6 @@ impl SyncEngine {
         crate::import::import_markdown(&Workspace::new(&self.root), sources, parent)
     }
 
-    /// Commit local edits, merge in remote changes and publish the result.
-    ///
-    /// Never leaves the repository mid-merge: conflicts are resolved
-    /// automatically and reported in [`SyncReport::conflicts`]. When the
-    /// remote is unreachable this succeeds with [`SyncReport::offline`] set.
-    pub fn sync(&self) -> Result<SyncReport> {
-        let _lock = self.lock()?;
-        let report = self.sync_locked()?;
-        // What came in may be in an older format (a device that hasn't been
-        // updated yet); the upgrade is pushed with the next sync.
-        self.upgrade_locked()?;
-        Ok(report)
-    }
-
-    fn sync_locked(&self) -> Result<SyncReport> {
-        let mut report = SyncReport {
-            removed_locks: self.remove_stale_locks()?,
-            ..SyncReport::default()
-        };
-        report.committed |= self.commit_locked("Save changes")?.is_some();
-        if let RemoteLayout::DeviceRefs { device_id } = self.remote_layout() {
-            return self.sync_device_refs(&device_id, report);
-        }
-
-        for _ in 0..self.config.max_attempts {
-            let local = self
-                .head()?
-                .ok_or_else(|| Error::InvalidState("the local branch has no commits".into()))?;
-            let remote = match self
-                .git
-                .fetch(&self.root, &self.config.remote, &self.config.branch)
-            {
-                Ok(remote) => remote,
-                Err(Error::Network(reason)) => {
-                    report.offline = true;
-                    report.offline_reason = Some(reason);
-                    return Ok(report);
-                }
-                Err(e) => return Err(e),
-            };
-
-            let to_push = match remote {
-                None => local,
-                Some(remote) if remote == local => return Ok(report),
-                Some(remote) if self.git.is_ancestor(&self.root, &remote, &local)? => local,
-                Some(remote) if self.git.is_ancestor(&self.root, &local, &remote)? => {
-                    self.check_format(&remote)?;
-                    match self.move_to(&local, &remote) {
-                        Ok(()) => {
-                            report.fast_forwarded = true;
-                            return Ok(report);
-                        }
-                        Err(Error::WorkingTreeChanged(_)) => {
-                            report.committed |= self.commit_locked("Save changes")?.is_some();
-                            continue;
-                        }
-                        Err(e) => return Err(e),
-                    }
-                }
-                Some(remote) => {
-                    self.check_format(&remote)?;
-                    let outcome =
-                        merge::merge_commits(self.git.as_ref(), &self.root, &local, &remote, &self.writer())?;
-                    let message = merge_message(&outcome.conflicts);
-                    let commit = self.commit(&outcome.tree, &[local.clone(), remote], &message)?;
-                    match self.move_to(&local, &commit) {
-                        Ok(()) => {
-                            report.merged = true;
-                            report.conflicts.extend(outcome.conflicts);
-                            commit
-                        }
-                        Err(Error::WorkingTreeChanged(_)) => {
-                            report.committed |= self.commit_locked("Save changes")?.is_some();
-                            continue;
-                        }
-                        Err(e) => return Err(e),
-                    }
-                }
-            };
-
-            match self
-                .git
-                .push(&self.root, &self.config.remote, &to_push, &self.config.branch)
-            {
-                Ok(PushResult::Pushed) => {
-                    report.pushed = true;
-                    return Ok(report);
-                }
-                Ok(PushResult::Rejected(_)) => continue,
-                Err(Error::Network(reason)) => {
-                    report.offline = true;
-                    report.offline_reason = Some(reason);
-                    return Ok(report);
-                }
-                Err(e) => return Err(e),
-            }
-        }
-        Err(Error::PushRejected(self.config.max_attempts))
-    }
-
-    /// [`SyncEngine::sync`] for a folder remote: fetch every device's ref
-    /// that has fully arrived, merge them all into the local branch, and
-    /// publish the result as this device's ref. Nobody else writes that
-    /// ref, so publishing is never rejected.
-    fn sync_device_refs(&self, device_id: &str, mut report: SyncReport) -> Result<SyncReport> {
-        let own = format!("{DEVICE_REFS}{device_id}");
-        for _ in 0..self.config.max_attempts {
-            let local = self
-                .head()?
-                .ok_or_else(|| Error::InvalidState("the local branch has no commits".into()))?;
-            report.incomplete_devices.clear();
-            if let Err(reason) = prepare_folder_remote(&self.folder_path()?) {
-                report.offline = true;
-                report.offline_reason = Some(reason);
-                return Ok(report);
-            }
-            let tips = match self.fetch_device_refs(&mut report) {
-                Ok(tips) => tips,
-                Err(Error::Network(reason)) => {
-                    report.offline = true;
-                    report.offline_reason = Some(reason);
-                    return Ok(report);
-                }
-                Err(e) => return Err(e),
-            };
-            let published = tips
-                .iter()
-                .find(|(name, _)| *name == own)
-                .map(|(_, oid)| oid.clone());
-
-            let mut target = local.clone();
-            let mut conflicts = Vec::new();
-            let mut merged = false;
-            for (_, tip) in &tips {
-                if self.git.is_ancestor(&self.root, tip, &target)? {
-                    continue;
-                }
-                self.check_format(tip)?;
-                if self.git.is_ancestor(&self.root, &target, tip)? {
-                    target = tip.clone();
-                    continue;
-                }
-                let outcome =
-                    merge::merge_commits(self.git.as_ref(), &self.root, &target, tip, &self.writer())?;
-                target = self.commit(
-                    &outcome.tree,
-                    &[target.clone(), tip.clone()],
-                    &merge_message(&outcome.conflicts),
-                )?;
-                conflicts.extend(outcome.conflicts);
-                merged = true;
-            }
-            if target != local {
-                match self.move_to(&local, &target) {
-                    Ok(()) if merged => {
-                        report.merged = true;
-                        report.conflicts.extend(conflicts);
-                    }
-                    Ok(()) => report.fast_forwarded = true,
-                    Err(Error::WorkingTreeChanged(_)) => {
-                        report.committed |= self.commit_locked("Save changes")?.is_some();
-                        continue;
-                    }
-                    Err(e) => return Err(e),
-                }
-            }
-            if published.as_ref() == Some(&target) {
-                return Ok(report);
-            }
-            let folder = self.folder_path()?;
-            return match self
-                .git
-                .publish_to_folder(&self.root, &folder, &target, published.as_ref(), &own)
-            {
-                Ok(()) => {
-                    report.pushed = true;
-                    Ok(report)
-                }
-                Err(Error::Network(reason)) => {
-                    report.offline = true;
-                    report.offline_reason = Some(reason);
-                    Ok(report)
-                }
-                Err(e) => Err(e),
-            };
-        }
-        Err(Error::PushRejected(self.config.max_attempts))
-    }
-
-    /// Every device ref in the folder remote whose objects have all
-    /// arrived, fetched, by name. The others go in
-    /// [`SyncReport::incomplete_devices`].
-    fn fetch_device_refs(&self, report: &mut SyncReport) -> Result<Vec<(String, Oid)>> {
-        let refs = self
-            .git
-            .remote_refs(&self.root, &self.config.remote, DEVICE_REFS)?;
-        let mut tips = Vec::new();
-        for (name, oid) in refs {
-            let device = name.trim_start_matches(DEVICE_REFS).to_string();
-            if self
-                .git
-                .resolve(&self.root, &format!("{oid}^{{commit}}"))?
-                .is_some()
-            {
-                tips.push((name, oid));
-                continue;
-            }
-            let branch = name.trim_start_matches("refs/heads/");
-            match self.git.fetch(&self.root, &self.config.remote, branch) {
-                Ok(Some(fetched)) => tips.push((name, fetched)),
-                // Its ref arrived before its objects, or it vanished.
-                Ok(None) | Err(Error::Network(_)) => report.incomplete_devices.push(device),
-                Err(e) => return Err(e),
-            }
-        }
-        Ok(tips)
-    }
-
     /// The folder a folder remote's URL points to.
     pub fn folder_path(&self) -> Result<PathBuf> {
         let url = self
@@ -1129,39 +747,4 @@ impl SyncEngine {
         }
         Ok(removed)
     }
-}
-
-fn merge_message(conflicts: &[ResolvedConflict]) -> String {
-    let mut message = String::from("Merge changes from other devices\n");
-    if !conflicts.is_empty() {
-        message.push_str("\nAutomatically resolved:\n");
-        for c in conflicts {
-            message.push_str(&format!("- {}: {}\n", c.path, c.resolution));
-        }
-    }
-    message
-}
-
-/// Check a folder remote before syncing with it: say why it can't be used
-/// (moved, deleted, a drive that isn't connected, not downloaded yet), and
-/// put back the empty folders git needs. Some sync services don't sync
-/// empty folders, and git won't open a repository without them.
-pub fn prepare_folder_remote(dir: &Path) -> std::result::Result<(), String> {
-    if !dir.is_dir() {
-        return Err(format!(
-            "the folder {} isn't there: it was moved or deleted, or it's on a drive that isn't connected",
-            dir.display()
-        ));
-    }
-    if !dir.join("HEAD").is_file() {
-        return Err(format!(
-            "{} isn't a workspace's sync folder, or it hasn't finished downloading",
-            dir.display()
-        ));
-    }
-    for sub in ["objects/pack", "objects/info", "refs/heads", "refs/tags"] {
-        // A read-only folder can still be read; git says so if it can't.
-        let _ = fs::create_dir_all(dir.join(sub));
-    }
-    Ok(())
 }
