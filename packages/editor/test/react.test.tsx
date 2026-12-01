@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AllSelection, NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
 import { CellSelection } from "@milkdown/kit/prose/tables";
+import { undo } from "@milkdown/kit/prose/history";
 import type { PageEditor, Writer } from "../src/index.ts";
 import { PageEditorView } from "../src/react/index.ts";
 
@@ -355,6 +356,87 @@ test("the slash menu has no Image where images can't be added", async () => {
   });
   expect(container.querySelector(".page-slash-menu")).toBeNull();
   expect(editor.commands.setBlock("image")).toBe(false);
+});
+
+describe("the emoji menu", () => {
+  const EMOJI = [
+    { emoji: "🎉", name: "party popper" },
+    { emoji: "🥳", name: "partying face" },
+    { emoji: "👍", name: "thumbs up" },
+    { emoji: "🐶", name: "dog face" },
+  ];
+  const findEmoji = (query: string) => EMOJI.filter((e) => e.name.split(" ").some((w) => w.startsWith(query)));
+  const options = () => [...container.querySelectorAll(".page-emoji-menu [role=option]")].map((o) => o.textContent);
+  const active = () => container.querySelector(".page-emoji-menu .active")?.getAttribute("aria-label");
+
+  async function mountWithEmoji(markdown: string): Promise<PageEditor> {
+    container = document.createElement("div");
+    document.body.append(container);
+    let editor!: PageEditor;
+    await act(async () => {
+      createRoot(container).render(<PageEditorView markdown={markdown} findEmoji={findEmoji} onReady={(ed) => (editor = ed)} />);
+    });
+    await act(async () => {});
+    const { view } = editor;
+    await act(() => {
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+    });
+    return editor;
+  }
+  const type = (editor: PageEditor, text: string) => act(() => editor.view.dispatch(editor.view.state.tr.insertText(text)));
+
+  test("offers only the emoji from one letter on, a grid to move through, and puts the chosen one in", async () => {
+    const editor = await mountWithEmoji("Done\n");
+    await type(editor, " :p");
+    expect(options()).toEqual(["😛", "🎉", "🥳"]); // ":P" first
+    await type(editor, "art");
+    expect(options()).toEqual(["🎉", "🥳"]);
+    expect(container.querySelector(".page-emoji-menu [role=option]")?.getAttribute("title")).toBe("party popper");
+    await press(editor, "ArrowRight");
+    expect(active()).toBe("partying face");
+    await press(editor, "ArrowDown"); // no row below: stays
+    expect(active()).toBe("partying face");
+    await press(editor, "Enter");
+    expect(container.querySelector(".page-emoji-menu")).toBeNull();
+    expect(editor.save()).toBe("Done 🥳\n");
+  });
+
+  test("an emoticon offers its emoji; a space leaves it as text, ⌘Z after choosing gives it back", async () => {
+    const editor = await mountWithEmoji("Done\n");
+    await type(editor, " :)");
+    expect(options()).toEqual(["🙂"]);
+    await type(editor, " ok ;)");
+    expect(options()).toEqual(["😉"]);
+    await press(editor, "Enter");
+    expect(editor.save()).toBe("Done :) ok 😉\n");
+    await act(() => undo(editor.view.state, editor.view.dispatch));
+    expect(editor.save()).toBe("Done :) ok ;)\n");
+  });
+
+  test("Escape closes it until the ':' is gone; no match, no menu", async () => {
+    const editor = await mountWithEmoji("Done\n");
+    await type(editor, " :thu");
+    expect(options()).toEqual(["👍"]);
+    await press(editor, "Escape");
+    expect(container.querySelector(".page-emoji-menu")).toBeNull();
+    await type(editor, " :zzz");
+    expect(container.querySelector(".page-emoji-menu")).toBeNull();
+  });
+
+  test("the slash menu's Emoji opens it with every emoji", async () => {
+    const editor = await mountWithEmoji("Intro.\n\nx\n");
+    const { view } = editor;
+    await act(() => view.dispatch(view.state.tr.insertText("/emo", view.state.selection.from - 1, view.state.selection.from)));
+    expect([...container.querySelectorAll(".page-slash-menu .page-menu-label")].map((o) => o.textContent)).toEqual(["Emoji"]);
+    await press(editor, "Enter");
+    expect(options()).toEqual(["🎉", "🥳", "👍", "🐶"]);
+    await type(editor, "d");
+    expect(options()).toEqual(["😄", "🐶"]); // ":D" first
+    await press(editor, "ArrowRight");
+    await press(editor, "Enter");
+    expect(editor.save()).toBe("Intro.\n\n🐶\n");
+  });
 });
 
 test("clicking a link opens it; with a selection it doesn't", async () => {

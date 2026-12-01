@@ -2,7 +2,8 @@
 // Emoji (icons.vite.ts), in colour and the same on every system. They
 // (about 3.5 MB) load the first time an icon is shown; until then an emoji
 // is shown as text.
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import type { EmojiChoice, FindEmoji } from "@sawmill/editor/react";
 
 export interface IconChoice {
   /** As it's kept in a page's meta.json: an emoji, or `fluent:<name>` for an icon. */
@@ -61,6 +62,25 @@ export function searchIcons(list: IconChoice[], query: string): IconChoice[] {
     const names = c.name.split(" ");
     return words.every((w) => names.some((n) => n.startsWith(w)) || c.value === w);
   });
+}
+
+/**
+ * The emoji (not icons) for `query` as typed after ":" ("thumbs_u"), at
+ * most `limit`: the shortest names first, as the plainest ("fire", "red
+ * heart") are what's meant most. With no query yet, in chart order.
+ */
+export function findEmoji(list: IconChoice[], query: string, limit = 80): EmojiChoice[] {
+  const found = searchIcons(list, query.replaceAll("_", " ")).filter((c) => !isNamedIcon(c.value));
+  if (query) found.sort((a, b) => a.name.length - b.name.length);
+  return found
+    .slice(0, limit)
+    .map((c) => ({ emoji: c.value, name: c.name }));
+}
+
+/** `findEmoji` over every emoji; it finds none until they've loaded. */
+export function useFindEmoji(): FindEmoji {
+  const list = useIconList();
+  return useMemo(() => (query) => (list ? findEmoji(list, query) : []), [list]);
 }
 
 /** Whether a page's icon is an image in its folder. */

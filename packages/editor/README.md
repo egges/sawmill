@@ -35,6 +35,14 @@ In React, `<PageEditorView>` is the editor with its menus:
   the table (`src/writing.ts`).
 - **Slash menu**: type `/` on an empty line, filter by typing, pick with the
   arrow keys and Enter (or the mouse), close with Escape.
+- **Emoji**, when the app passes `findEmoji`: `:` and a letter (`:t`), or
+  an emoticon (`:)`, `;)`, `<3`), offers matching emoji as a grid (names on
+  pointing; an emoticon's emoji first), picked with the arrow keys and
+  Enter; a space or Escape leaves the text as typed. `:` alone on a line,
+  or "Emoji" in the slash menu, offers them all. The emoji itself goes in
+  the text, so the Markdown stays plain (`src/emoji.ts`), and ⌘Z right
+  after gives back what was typed. Not in code. `useEmojiMenu` and
+  `EmojiMenu` give a text field of the app the same menu.
 - **To-dos**: click the box to tick an item.
 - **Lists**, as in Notion: a list item is a block of its own, with no list
   around it; items side by side read as a list (`src/lists.ts`). An item

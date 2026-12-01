@@ -4,6 +4,8 @@ export { insertImages } from "./images.ts";
 export type { ImageOptions } from "./images.ts";
 export { SaveRefusedError, findLostContent, visibleContent } from "./check.ts";
 export { joinPage, prepareForSave, splitFrontMatter, withoutEmptyParagraphs, withoutTrailingWhitespace } from "./markdown.ts";
+export { emojiTyped } from "./emoji.ts";
+export type { EmojiTyped } from "./emoji.ts";
 export { findText, formatState, linkAt, slashState } from "./commands.ts";
 export type { BlockFormat, Commands, FormatState, InlineFormat, LinkRange, SlashState } from "./commands.ts";
 export { LANGUAGES, detectLanguage, findLanguage } from "./code/index.ts";

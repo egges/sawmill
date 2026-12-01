@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { ask as confirm } from "@tauri-apps/plugin-dialog";
 import { type AgentSummary, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
 import {
@@ -131,6 +132,7 @@ export function ChatPanel(props: ChatPanelProps) {
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const emoji = useEmojiInput(input, draft, setDraft);
   const scroller = useRef<HTMLDivElement>(null);
   // Follow the answer down, unless the person scrolled up to read.
   const following = useRef(true);
@@ -515,8 +517,9 @@ export function ChatPanel(props: ChatPanelProps) {
               placeholder={!ai ? "Connect an AI to ask" : agent === NEW_AGENT ? "What should it do?" : `Ask ${who}…`}
               aria-label="Your question"
               disabled={!ai}
-              onChange={(e) => setDraft(e.target.value)}
+              {...emoji.fieldProps}
               onKeyDown={(e) => {
+                if (emoji.onKeyDown(e)) return;
                 // Enter asks; with Shift it's a new line. Not while a word is still being composed.
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) ask(e);
               }}
@@ -530,6 +533,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 <ArrowUp size={16} />
               </button>
             )}
+            {emoji.menu}
           </form>
         </div>
       </div>

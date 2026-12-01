@@ -521,6 +521,8 @@
 }
 
 .chat-ask {
+  /* For the emoji menu (EmojiInput.tsx). */
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 8px;

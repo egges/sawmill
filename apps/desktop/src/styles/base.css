@@ -142,9 +142,11 @@
 
 /*
  * The editor follows the app's fonts and colours, in either theme (as
- * specific as the editor's own dark colours, and later, so it wins).
+ * specific as the editor's own dark colours, and later, so it wins). So
+ * does its emoji menu in the chat's question.
  */
-:root[data-theme] .page-editor {
+:root[data-theme] .page-editor,
+:root[data-theme] .chat-ask {
   --page-text: var(--text);
   --page-font: var(--page-font-choice);
   --page-font-ui: var(--font);

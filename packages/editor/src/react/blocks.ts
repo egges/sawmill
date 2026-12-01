@@ -35,11 +35,17 @@ export const BLOCKS: BlockOption[] = [
   { format: "image", label: "Image", icon: createElement(ImageIcon, { size: 14 }), keywords: "picture photo upload file", turnInto: false },
 ];
 
-/** Blocks matching what's typed after "/": any word of the label or keywords starts with the query. */
-export function matchBlocks(query: string): BlockOption[] {
+/** What the slash menu offers: a block, or "emoji" for the emoji menu. */
+export type SlashOption = Omit<BlockOption, "format" | "turnInto"> & { format: BlockFormat | "emoji" };
+
+/** In the slash menu after the blocks, when the app offers emoji: puts a ":" in, which opens the emoji menu. */
+export const EMOJI_OPTION: SlashOption = { format: "emoji", label: "Emoji", icon: "☺︎", keywords: "smiley emoticon face" };
+
+/** Options matching what's typed after "/": any word of the label or keywords starts with the query. */
+export function matchBlocks(query: string, options: SlashOption[] = BLOCKS): SlashOption[] {
   const q = query.trim().toLowerCase();
-  if (!q) return BLOCKS;
-  return BLOCKS.filter((block) =>
+  if (!q) return options;
+  return options.filter((block) =>
     `${block.label} ${block.keywords}`.toLowerCase().split(/[\s-]+/).some((word) => word.startsWith(q)) ||
     block.label.toLowerCase().startsWith(q),
   );

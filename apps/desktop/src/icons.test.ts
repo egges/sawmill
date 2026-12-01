@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { iconList } from "../icons.vite.ts";
-import { type IconChoice, isImageIcon, isNamedIcon, searchIcons } from "./icons.ts";
+import { type IconChoice, findEmoji, isImageIcon, isNamedIcon, searchIcons } from "./icons.ts";
 
 const list: IconChoice[] = iconList().map(([value, name, section]) => ({ value, name, section, src: "" }));
 const find = (name: string) => list.filter((c) => c.name === name).map((c) => c.value);
@@ -33,4 +33,17 @@ test("an icon is an image of the page's, a named icon or an emoji", () => {
   expect(isImageIcon("assets/icon.png")).toBe(true);
   expect(isNamedIcon("fluent:calendar")).toBe(true);
   expect([isImageIcon("🚀"), isNamedIcon("🚀")]).toEqual([false, false]);
+});
+
+test("emoji for a :name: no icons, the shortest names first, at most `limit`", () => {
+  const found = findEmoji(list, "heart", 8);
+  expect(found.length).toBe(8);
+  expect(found.every((e) => !isNamedIcon(e.emoji))).toBe(true);
+  expect(found[0]).toEqual({ emoji: "❤️", name: "red heart" });
+  expect(findEmoji(list, "fire")[0].emoji).toBe("🔥");
+  expect(findEmoji(list, "thumbs_up")).toEqual([{ emoji: "👍", name: "thumbs up" }]);
+  expect(findEmoji(list, "Party").map((e) => e.emoji)).toEqual(["🎉", "🥳"]);
+  expect(findEmoji(list, "tada")).toEqual([]);
+  // A ":" alone: every emoji, faces first.
+  expect(findEmoji(list, "").slice(0, 2).map((e) => e.emoji)).toEqual(["😀", "😁"]);
 });
