@@ -101,7 +101,7 @@ Right after step 4 and in this order, so both can be used daily.
       entity in sync; its tables are databases that name it.
 - [x] **Agent panel.** (#161, #166) A picker with Sawyer and the space's
       agents, an "About" line, several chats answering at once.
-- [x] **Making an agent by talking to it.** (#167) "New agent" in the
+- [x] **Making an agent by talking to it.** (#167, #171) "New agent" in the
       picker; any agent changes its own skills and notes when asked.
 - [ ] **Agent settings.** A settings page for each agent, opened from the
       panel's picker: its name, icon (with the page icons' picker) and the
