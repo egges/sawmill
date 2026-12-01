@@ -4,7 +4,7 @@
 One section per release, newest first, written for the people who use the
 app: what they can do now, not how it was built. The app shows this file
 under "What's New…", and the Release workflow puts a version's section in
-its GitHub release. How to write it: .claude/skills/release/SKILL.md.
+its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
 ## 0.4.0 — 30 November 2026

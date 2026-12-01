@@ -57,7 +57,8 @@ git worktree; nobody edits the main checkout directly.
 
 ## Capture lessons as skills
 
-- When you learn something during development that would make the work go better next time (a gotcha, a working command, a pattern that fits this codebase, a mistake to avoid), record it as a skill in `.claude/skills/`.
+- When you learn something during development that would make the work go better next time (a gotcha, a working command, a pattern that fits this codebase, a mistake to avoid), record it as a skill in `.agents/skills/`.
+- Skills live only in `.agents/skills/` (the open Agent Skills format), so every coding agent can read them: `.claude/skills` is a symlink to that folder because Claude Code only looks there, and the root `AGENTS.md` points other agents at it (don't list the skills there).
 - Add it to an existing skill when it fits one (including this file); otherwise create a new skill with a focused name and a clear `description` saying when to use it.
 - Keep entries short and concrete. Update or remove ones that turn out to be wrong.
 
