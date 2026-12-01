@@ -122,8 +122,11 @@ written as a GitHub blockquote alert, which GitHub and Obsidian both render:
 - **Types.** `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION` each have a
   fixed icon and colour; the menu on the icon picks one of them. The type
   is matched in any case (Obsidian writes `[!tip]`) and kept as written.
-- **Other types** (`> [!💡]`, as Notion's emoji callouts are imported) are
-  shown with the type itself as the icon.
+- **Other types** are the callout's own icon, on grey: an emoji (`> [!💡]`,
+  as Notion's emoji callouts are imported) or one of the app's icons
+  (`> [!fluent:<name>]`). The menu on the icon picks one with the page icon
+  picker ("Emoji or icon…"); "Remove" there makes it a `NOTE` again.
+  GitHub shows such a callout as a quote starting with its marker.
 - **The marker** is `[!TYPE]` alone on the first line of the quote. A
   paragraph goes directly on the next line; any other first block (a
   heading, a table, a list) gets a `>` blank line before it.

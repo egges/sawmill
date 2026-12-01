@@ -8,12 +8,12 @@ import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
 import { log } from "./devlog.ts";
-import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
+import { PageIconControl, renderCalloutIconPicker, usePageIcon } from "./IconPicker.tsx";
 import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
-import { useFindEmoji } from "./icons.ts";
+import { iconPicture, useFindEmoji } from "./icons.ts";
 import { SpaceContext, useSpace } from "./space.ts";
 
 export interface PageViewHandle {
@@ -382,6 +382,8 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         downloadImage={(src) => void downloadImage(src)}
         writer={writer}
         findEmoji={findEmoji}
+        renderIconPicker={renderCalloutIconPicker}
+        iconPicture={iconPicture}
       />
     </article>
   );

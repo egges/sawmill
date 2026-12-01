@@ -15,7 +15,8 @@ import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
 import { PageSaver } from "./pageSaver.ts";
-import { useFindEmoji } from "./icons.ts";
+import { renderCalloutIconPicker } from "./IconPicker.tsx";
+import { iconPicture, useFindEmoji } from "./icons.ts";
 import { useSpace } from "./space.ts";
 
 /** Which skill of an agent is open in the editor; "new" is one still to be titled. */
@@ -198,6 +199,8 @@ export function AgentTextEditor({
       onOpenLink={onOpenLink}
       writer={writer}
       findEmoji={findEmoji}
+      renderIconPicker={renderCalloutIconPicker}
+      iconPicture={iconPicture}
     />
   );
 }

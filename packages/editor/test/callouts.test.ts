@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { type PageEditor, createPageEditor, formatPage, formatState, setCalloutType } from "../src/index.ts";
+import { iconPicker } from "../src/callouts.ts";
 import { editOneWord, render } from "./helpers.ts";
 
 const open = (markdown: string) => createPageEditor({ root: document.createElement("div"), markdown });
@@ -32,6 +33,7 @@ describe("callouts in Markdown", () => {
       "> [!TIP]\n> One.\n>\n> Two.\n",
       "> [!IMPORTANT]\n> **Bold** first.\n",
       "> [!💡]\n> An emoji callout.\n",
+      "> [!fluent:lightbulb]\n> An icon of the app's.\n",
       "> [!note]\n> Obsidian writes them in lowercase.\n",
       "> [!CAUTION]\n>\n> - a list\n> - of things\n",
       "> [!NOTE]\n>\n> ## A heading\n>\n> Text.\n",
@@ -156,6 +158,50 @@ describe("callout commands", () => {
     warning.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     expect(editor.save()).toBe("> [!WARNING]\n> Text.\n\n> [!🎬]\n> Film.\n");
     expect(root.querySelector(".page-callout-menu")).toBeNull();
+    await editor.destroy();
+    root.remove();
+  });
+
+  test("the menu opens the app's icon picker, and what's picked is the callout's icon", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const pictures: string[] = [];
+    const editor = await createPageEditor({
+      root,
+      markdown: "> [!TIP]\n> Text.\n",
+      pickIcon: true,
+      iconPicture: async (icon) => (pictures.push(icon), icon === "🎬" ? "data:image/svg+xml,film" : null),
+    });
+    const callout = root.querySelector<HTMLElement>(".page-callout")!;
+    callout.querySelector(".page-callout-icon")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    callout.querySelector(".page-callout-pick")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(root.querySelector(".page-callout-menu")).toBeNull();
+    expect(iconPicker(editor.view.state)).toEqual({ pos: 0, icon: null });
+
+    editor.view.dispatch(setCalloutType(editor.view.state, 0, "🎬"));
+    expect(iconPicker(editor.view.state)).toEqual({ pos: 0, icon: "🎬" });
+    expect(editor.save()).toBe("> [!🎬]\n> Text.\n");
+    expect(callout.dataset.callout).toBe("OTHER");
+    await Promise.resolve();
+    expect(callout.querySelector<HTMLImageElement>(".page-callout-icon img")!.src).toBe("data:image/svg+xml,film");
+
+    // Without a picture, the type is shown as text; typing in the callout doesn't draw the icon again.
+    editor.view.dispatch(setCalloutType(editor.view.state, 0, "fluent:unknown"));
+    await Promise.resolve();
+    expect(callout.querySelector(".page-callout-icon")!.textContent).toBe("fluent:unknown");
+    editor.view.dispatch(editor.view.state.tr.insertText("More ", 2));
+    expect(pictures).toEqual(["🎬", "fluent:unknown"]);
+    await editor.destroy();
+    root.remove();
+  });
+
+  test("without a picker, the menu offers only the five types", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const editor = await createPageEditor({ root, markdown: "> [!TIP]\n> Text.\n" });
+    root.querySelector(".page-callout-icon")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(root.querySelectorAll(".page-callout-choice")).toHaveLength(5);
+    expect(root.querySelector(".page-callout-pick")).toBeNull();
     await editor.destroy();
     root.remove();
   });
