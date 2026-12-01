@@ -948,7 +948,7 @@ pub fn page_name(meta: &Value) -> &str {
 /// taken. `name` is only a suggestion: anything before the last `/` or `\\`
 /// is dropped. Returns the link to it from `dir`'s parent: `assets/<file>`
 /// (see [`layout::asset_link`]).
-fn save_new_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<String> {
+pub(crate) fn save_new_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<String> {
     fs::create_dir_all(dir).at(dir)?;
     let name = name
         .rsplit(['/', '\\'])

@@ -2,11 +2,13 @@
 //! (`docs/agents-design.md`).
 //!
 //! ```text
-//! agents/<agent>/agent.json                   {"id", "name", "description", "harness"?, ...}
+//! agents/<agent>/agent.json                   {"id", "name", "description", "icon"?, "harness"?, ...}
 //! agents/<agent>/skills/<skill>/SKILL.md      one job, in the open Agent Skills format
+//! agents/<agent>/skills/<skill>/...           files the skill points to, as it likes
 //! agents/<agent>/notes.md                     feedback, read at the start of every run
 //! agents/<agent>/runs/<run>.json              what one run did
-//! agents/<agent>/scripts/, assets/, ui/       the agent's own, as it likes
+//! agents/<agent>/assets/                     its uploaded icon, and the agent's own files
+//! agents/<agent>/scripts/, ui/                the agent's own, as it likes
 //! databases/<db>/schema.json                  with "agent": "<agent>": its own tables
 //! .docsync/agents/<agent>/                    this device's own: downloads, caches
 //! ```
@@ -28,8 +30,8 @@ use serde_json::{Map, Value, json};
 
 use crate::error::IoContext;
 use crate::front_matter;
-use crate::layout::{AGENTS_DIR, DATABASE_SCHEMA, DEVICE_DIR};
-use crate::workspace::{Workspace, list_ids, new_id};
+use crate::layout::{AGENTS_DIR, DATABASE_SCHEMA, DEVICE_DIR, PAGE_ASSETS};
+use crate::workspace::{Workspace, list_ids, new_id, save_new_file};
 use crate::{Error, Result};
 
 pub const AGENT_MANIFEST: &str = "agent.json";
@@ -37,6 +39,10 @@ pub const AGENT_SKILLS: &str = "skills";
 pub const SKILL_FILE: &str = "SKILL.md";
 pub const AGENT_NOTES: &str = "notes.md";
 pub const AGENT_RUNS: &str = "runs";
+/// The field of agent.json that holds its icon, as a page's meta.json does.
+pub const AGENT_ICON: &str = "icon";
+/// A skill's file longer than this isn't read for showing.
+const SHOWN_FILE_LIMIT: u64 = 256 * 1024;
 
 /// Who an agent is, from its `agent.json`.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,6 +51,8 @@ pub struct Agent {
     pub name: String,
     /// One line on what it does.
     pub description: String,
+    /// An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder.
+    pub icon: Option<String>,
     /// The provider that runs it (`claude-code`, `codex`); the device's
     /// choice when there is none.
     pub harness: Option<String>,
@@ -59,6 +67,7 @@ impl Agent {
             id: id.to_string(),
             name: text("name"),
             description: text("description"),
+            icon: Some(text(AGENT_ICON)).filter(|i| !i.is_empty()),
             harness: Some(text("harness")).filter(|h| !h.is_empty()),
         }
     }
@@ -113,6 +122,16 @@ impl Skill {
             self.instructions.trim_start_matches('\n'),
         )
     }
+}
+
+/// A file in a skill's folder besides its `SKILL.md`: a longer reference,
+/// a template, a script.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SkillFile {
+    /// Its path in the skill's folder, with `/` between folders.
+    pub path: String,
+    /// What's in it, when it's text of a size to show.
+    pub text: Option<String>,
 }
 
 /// Whether `id` can name a skill: what the open format allows for `name`,
@@ -298,6 +317,13 @@ impl Workspace {
         })
     }
 
+    /// Save an uploaded file (its icon) in the agent's `assets/`, under
+    /// `name` or a free name like it. Returns the link to it from the
+    /// agent's folder, `assets/<file>`.
+    pub fn add_agent_asset(&self, id: &str, name: &str, bytes: &[u8]) -> Result<String> {
+        save_new_file(&self.agent_dir(id).join(PAGE_ASSETS), name, bytes)
+    }
+
     /// Where this device keeps the agent's own state: downloads, caches,
     /// scratch files. It never syncs.
     pub fn agent_device_dir(&self, id: &str) -> PathBuf {
@@ -329,6 +355,19 @@ impl Workspace {
     pub fn write_skill(&self, agent: &str, skill: &Skill) -> Result<()> {
         let path = self.checked_skill_path(agent, &skill.id)?;
         self.write_file(&path, skill.to_markdown().as_bytes())
+    }
+
+    /// The files in a skill's folder besides its `SKILL.md`, by path, with
+    /// the text of those that are text. Hidden files and folders are left
+    /// out, and so is anything a symlink leads to.
+    pub fn skill_files(&self, agent: &str, id: &str) -> Result<Vec<SkillFile>> {
+        let skill = self.checked_skill_path(agent, id)?;
+        let dir = skill.parent().expect("a skill's file is in its folder");
+        let mut files = Vec::new();
+        collect_files(dir, "", &mut files)?;
+        files.retain(|f| f.path != SKILL_FILE);
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(files)
     }
 
     /// A skill's file, refusing an id that can't be a skill's (and so
@@ -466,6 +505,36 @@ impl Workspace {
     }
 }
 
+/// The files under `dir`, their paths starting with `prefix`.
+fn collect_files(dir: &std::path::Path, prefix: &str, files: &mut Vec<SkillFile>) -> Result<()> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e).at(dir),
+    };
+    for entry in entries {
+        let entry = entry.at(dir)?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = format!("{prefix}{name}");
+        let kind = entry.file_type().at(entry.path())?;
+        if kind.is_dir() {
+            collect_files(&entry.path(), &format!("{path}/"), files)?;
+        } else if kind.is_file() {
+            let small = entry.metadata().is_ok_and(|m| m.len() <= SHOWN_FILE_LIMIT);
+            let text = small
+                .then(|| fs::read(entry.path()).ok())
+                .flatten()
+                .and_then(|bytes| String::from_utf8(bytes).ok())
+                .filter(|text| !text.contains('\0'));
+            files.push(SkillFile { path, text });
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -488,6 +557,9 @@ mod tests {
         assert_eq!(agent.name, "Email");
         assert_eq!(agent.description, "Triages the inbox");
         assert_eq!(agent.harness.as_deref(), Some("claude-code"));
+        assert_eq!(agent.icon, None);
+        ws.set_agent_field(&id, AGENT_ICON, Some("📬".into())).unwrap();
+        assert_eq!(ws.read_agent(&id).unwrap().icon.as_deref(), Some("📬"));
         assert_eq!(ws.read_agent_json(&id).unwrap()["keep_runs"], "90d");
     }
 
@@ -644,5 +716,52 @@ mod tests {
         let dir = ws.agent_device_dir("e1");
         assert!(dir.starts_with(ws.root().join(".docsync")));
         assert!(crate::layout::GITIGNORE.contains(".docsync/"));
+    }
+
+    #[test]
+    fn a_skill_spread_over_several_files_shows_them_all() {
+        let (_dir, ws) = workspace();
+        let agent = ws.create_agent("Email", "").unwrap();
+        let skill = Skill {
+            id: "reply".into(),
+            title: "Reply".into(),
+            description: "".into(),
+            instructions: "See reference/tone.md.".into(),
+        };
+        ws.write_skill(&agent, &skill).unwrap();
+        let dir = ws.agent_dir(&agent).join(AGENT_SKILLS).join("reply");
+        fs::create_dir_all(dir.join("reference")).unwrap();
+        fs::write(dir.join("reference/tone.md"), "Be kind.").unwrap();
+        fs::write(dir.join("logo.png"), [0u8, 159, 146, 150]).unwrap();
+        fs::write(dir.join(".DS_Store"), "x").unwrap();
+        assert_eq!(
+            ws.skill_files(&agent, "reply").unwrap(),
+            [
+                SkillFile {
+                    path: "logo.png".into(),
+                    text: None
+                },
+                SkillFile {
+                    path: "reference/tone.md".into(),
+                    text: Some("Be kind.".into())
+                },
+            ]
+        );
+        assert!(ws.skill_files(&agent, "../..").is_err());
+    }
+
+    #[test]
+    fn an_uploaded_icon_goes_in_the_agents_assets() {
+        let (_dir, ws) = workspace();
+        let agent = ws.create_agent("Email", "").unwrap();
+        assert_eq!(
+            ws.add_agent_asset(&agent, "icon.png", b"x").unwrap(),
+            "assets/icon.png"
+        );
+        assert_eq!(
+            ws.add_agent_asset(&agent, "icon.png", b"y").unwrap(),
+            "assets/icon-2.png"
+        );
+        assert!(ws.agent_dir(&agent).join("assets/icon-2.png").is_file());
     }
 }

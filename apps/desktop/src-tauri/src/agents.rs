@@ -5,39 +5,62 @@
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use serde::Serialize;
+use docsync::agent::AGENT_ICON;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tauri::State;
 
-use crate::ai;
-use crate::commands::{self, AppState, CmdResult};
+use crate::commands::{self, AppState, CmdResult, text};
+use crate::{ai, devlog};
 
-/// An agent in the panel's picker.
+/// An agent in the sidebar and the panel's picker.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AgentSummary {
     pub id: String,
     pub name: String,
     /// One line on what it does.
     pub description: String,
+    /// An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder.
+    pub icon: Option<String>,
 }
 
 /// An agent as its page shows it: who it is, its skills and its notes.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AgentDetails {
-    pub id: String,
-    pub name: String,
-    /// One line on what it does.
-    pub description: String,
-    pub skills: Vec<SkillSummary>,
+    #[serde(flatten)]
+    pub summary: AgentSummary,
+    pub skills: Vec<SkillDetails>,
     /// What people told it about its work, as Markdown.
     pub notes: String,
 }
 
-/// One of an agent's skills, by its label and what it does.
+/// One of an agent's skills, whole: its label, what it does, its
+/// instructions and the other files in its folder.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SkillSummary {
+pub struct SkillDetails {
     pub id: String,
     pub title: String,
     pub description: String,
+    /// Its `SKILL.md` without the front matter, as Markdown.
+    pub instructions: String,
+    pub files: Vec<SkillFile>,
+}
+
+/// A file beside a skill's `SKILL.md`; `text` is null when it isn't text,
+/// or too long to show.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SkillFile {
+    pub path: String,
+    pub text: Option<String>,
+}
+
+/// What a person changes on an agent's page.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Field {
+    Name,
+    Description,
+    Icon,
 }
 
 /// The name an agent goes by, also when its manifest has none.
@@ -57,14 +80,19 @@ pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
         .unwrap_or_default()
         .iter()
         .filter_map(|id| ws.read_agent(id).ok())
-        .map(|agent| AgentSummary {
-            name: name(&agent),
-            id: agent.id,
-            description: agent.description,
-        })
+        .map(summary)
         .collect();
     agents.sort_by_key(|agent| agent.name.to_lowercase());
     agents
+}
+
+fn summary(agent: docsync::agent::Agent) -> AgentSummary {
+    AgentSummary {
+        name: name(&agent),
+        id: agent.id,
+        description: agent.description,
+        icon: agent.icon,
+    }
 }
 
 /// The agent `id`, if the space has it. The id comes from the window, so it
@@ -83,16 +111,24 @@ pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
         .list_skills(id)
         .unwrap_or_default()
         .into_iter()
-        .map(|skill| SkillSummary {
+        .map(|skill| SkillDetails {
+            files: ws
+                .skill_files(id, &skill.id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|file| SkillFile {
+                    path: file.path,
+                    text: file.text,
+                })
+                .collect(),
+            instructions: skill.instructions.trim().to_string(),
             id: skill.id,
             title: skill.title,
             description: skill.description,
         })
         .collect();
     Some(AgentDetails {
-        name: name(&agent),
-        id: agent.id,
-        description: agent.description,
+        summary: summary(agent),
         skills,
         notes: ws.read_notes(id).unwrap_or_default().trim().to_string(),
     })
@@ -189,6 +225,44 @@ pub async fn agent_read(
     .await
 }
 
+/// Change agent `id`'s name, description or icon by hand. A name can't be
+/// emptied; an empty description or icon is removed.
+pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdResult<()> {
+    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    let value = value.map(str::trim).filter(|v| !v.is_empty());
+    let (key, value) = match field {
+        Field::Name => ("name", Some(value.ok_or("The agent needs a name.")?)),
+        Field::Description => ("description", Some(value.unwrap_or(""))),
+        Field::Icon => {
+            if let Some(icon) = value {
+                commands::check_icon(icon)?;
+            }
+            (AGENT_ICON, value)
+        }
+    };
+    ws.set_agent_field(id, key, value.map(Value::from)).map_err(text)
+}
+
+/// Change the agent `id`'s name, description or icon; null removes the
+/// icon.
+#[tauri::command]
+pub async fn agent_set(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    field: Field,
+    value: Option<String>,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_set", move || {
+        set(&Workspace::new(engine.root()), &id, field, value.as_deref())?;
+        devlog::debug("app", format!("Agent {id}: changed its {field:?}"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,14 +337,16 @@ mod tests {
         .unwrap();
         ws.add_note(&id, "Keep it short.").unwrap();
         let agent = details(&ws, &id).unwrap();
-        assert_eq!(agent.name, "Untitled agent");
-        assert_eq!(agent.description, "Helps write video scripts.");
+        assert_eq!(agent.summary.name, "Untitled agent");
+        assert_eq!(agent.summary.description, "Helps write video scripts.");
         assert_eq!(
             agent.skills,
-            [SkillSummary {
+            [SkillDetails {
                 id: "check-hook".into(),
                 title: "Check the hook".into(),
                 description: "Checks a script's first lines.".into(),
+                instructions: "Read the first lines.".into(),
+                files: vec![],
             }]
         );
         assert_eq!(agent.notes, "- Keep it short.");
@@ -284,5 +360,26 @@ mod tests {
             assert_eq!(instructions(&ws, id), None, "{id}");
             assert_eq!(details(&ws, id), None, "{id}");
         }
+    }
+
+    #[test]
+    fn an_agent_is_changed_by_hand() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let id = ws.create_agent("Email", "Does the email").unwrap();
+        set(&ws, &id, Field::Name, Some(" Inbox ")).unwrap();
+        set(&ws, &id, Field::Icon, Some("fluent:mail")).unwrap();
+        set(&ws, &id, Field::Description, None).unwrap();
+        let agent = &list(&ws)[0];
+        assert_eq!(agent.name, "Inbox");
+        assert_eq!(agent.icon.as_deref(), Some("fluent:mail"));
+        assert_eq!(agent.description, "");
+
+        assert!(set(&ws, &id, Field::Name, Some("  ")).is_err());
+        assert!(set(&ws, &id, Field::Icon, Some("assets/../x.png")).is_err());
+        assert!(set(&ws, "nobody", Field::Name, Some("X")).is_err());
+        set(&ws, &id, Field::Icon, None).unwrap();
+        assert_eq!(list(&ws)[0].icon, None);
+        assert_eq!(list(&ws)[0].name, "Inbox");
     }
 }

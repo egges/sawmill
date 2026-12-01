@@ -10,7 +10,6 @@
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowUp,
-  Bot,
   ChevronDown,
   FileText,
   Plus,
@@ -18,6 +17,7 @@ import {
   PanelRight,
   PanelRightClose,
   PictureInPicture2,
+  Settings2,
   Sparkles,
   Square,
   SquarePen,
@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { ask as confirm } from "@tauri-apps/plugin-dialog";
 import { type AgentSummary, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
 import {
   Answers,
@@ -93,6 +94,8 @@ interface ChatPanelProps {
   onBeforeAsk: () => Promise<void>;
   onOpenLink: (href: string) => void;
   onOpenPage: (id: string) => void;
+  /** Open an agent's page: who it is, its skills and notes, changed by hand. */
+  onOpenAgent: (id: string) => void;
   /** Opens Settings › AI. */
   onConnect: () => void;
   onClose: () => void;
@@ -330,7 +333,7 @@ export function ChatPanel(props: ChatPanelProps) {
                           key={a.id}
                           name={a.name}
                           line={a.description}
-                          icon={<Bot size={14} />}
+                          icon={<AgentIcon icon={a.icon} agent={a.id} workspace={workspace} size={14} />}
                           selected={agent === a.id}
                           onPick={() => {
                             choose(a.id);
@@ -349,6 +352,24 @@ export function ChatPanel(props: ChatPanelProps) {
                           close();
                         }}
                       />
+                      {agent && agent !== NEW_AGENT && (
+                        <>
+                          <div className="menu-separator" role="separator" />
+                          <button
+                            role="menuitem"
+                            className="menu-item"
+                            onClick={() => {
+                              close();
+                              props.onOpenAgent(agent);
+                            }}
+                          >
+                            <span className="menu-check">
+                              <Settings2 size={14} />
+                            </span>
+                            <span className="menu-label">Agent settings</span>
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                 </Popover>
@@ -427,7 +448,18 @@ export function ChatPanel(props: ChatPanelProps) {
               {turns && !shown.length && (
                 <div className="chat-empty">
                   <span className="choice-icon tint-accent" aria-hidden>
-                    {agent === NEW_AGENT ? <Plus size={20} /> : agent ? <Bot size={20} /> : <Sparkles size={20} />}
+                    {agent === NEW_AGENT ? (
+                      <Plus size={20} />
+                    ) : agent ? (
+                      <AgentIcon
+                        icon={agents.find((a) => a.id === agent)?.icon ?? null}
+                        agent={agent}
+                        workspace={workspace}
+                        size={20}
+                      />
+                    ) : (
+                      <Sparkles size={20} />
+                    )}
                   </span>
                   {ai && agent === NEW_AGENT ? (
                     <>

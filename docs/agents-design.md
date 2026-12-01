@@ -114,12 +114,14 @@ the harness don't use it yet.
 
 ```text
 agents/<agent-id>/
-  agent.json                     manifest
-  skills/<skill-id>/SKILL.md     agent instructions, one job each
+  agent.json                     manifest: name, description, icon, ...
+  skills/<skill-id>/SKILL.md     agent instructions, one job each, with
+                                 the files they point to beside them
   notes.md                       feedback, read at the start of every run
   runs/<run-id>.json             what each run did, one file per run
   scripts/  assets/  ui/         the agent's own; ui/ is an optional custom
-                                 UI, HTML/JS in a sandboxed iframe
+                                 UI, HTML/JS in a sandboxed iframe; an
+                                 uploaded icon goes in assets/
 databases/<db-id>/schema.json    its own tables: "agent": "<agent-id>"
 .docsync/agents/<agent-id>/      this device's own, never synced
 ```
@@ -302,7 +304,17 @@ with the device it runs on, and its state. The states
 are idle, working, needs you, and can't run, with the reason: mail isn't
 connected, or it needs access to a space.
 
-An agent opens as a page in the middle:
+Built on 2026-12-01 as its settings: the page shows its icon, name and
+the line on what it does, each changed in place by hand (the icon with the
+page icons' picker; an uploaded one goes in the agent's `assets/`). Its
+skills open where they are listed to their instructions whole, and to the
+files beside the `SKILL.md` (Markdown as it reads, other text as it is;
+what isn't text only by name), and its notes are there to read. Skills and
+notes are changed by asking the agent, for now. The name at the top of the
+agent panel leads there too ("Agent settings" in its picker), and the icon
+shows wherever the agent does.
+
+Where it is going, an agent opens as a page in the middle:
 
 ```text
 | Agents / Email                                     [Run v]  [...]  |

@@ -1,10 +1,21 @@
-// Icons for pages and workspaces: an emoji, one of the Fluent UI icons or
-// an uploaded image, kept as `icon` in the page's meta.json or the
-// workspace's workspace.json. A page's is shown in the sidebar, the
-// breadcrumb, search and above its title, where it's picked; a workspace's
-// in place of its letter, and picked in Settings or its menu.
-import { type CSSProperties, type RefObject, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ImageUp, SmilePlus } from "lucide-react";
+// Icons for pages, workspaces and agents: an emoji, one of the Fluent UI
+// icons or an uploaded image, kept as `icon` in the page's meta.json, the
+// workspace's workspace.json or the agent's agent.json. A page's is shown in
+// the sidebar, the breadcrumb, search and above its title, where it's
+// picked; a workspace's in place of its letter, and picked in Settings or
+// its menu; an agent's in the sidebar, the chat's picker and on its page,
+// where it's picked.
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Bot, ImageUp, SmilePlus } from "lucide-react";
 import { errorText } from "./api.ts";
 import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
 import { useDismiss } from "./menu.ts";
@@ -23,6 +34,22 @@ export function PageIcon({ icon, page, size }: { icon: string; page: string; siz
 /** The icon of the space in folder `workspace`, `size` pixels square. */
 export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspace: string; size: number }) {
   return <Icon icon={icon} size={size} image={fileUrl(workspace, icon)} />;
+}
+
+/** The icon of agent `agent` of the space in folder `workspace`, or a robot when it has none. */
+export function AgentIcon({
+  icon,
+  agent,
+  workspace,
+  size,
+}: {
+  icon: string | null;
+  agent: string;
+  workspace: string;
+  size: number;
+}) {
+  if (!icon) return <Bot size={size} aria-hidden />;
+  return <Icon icon={icon} size={size} image={fileUrl(workspace, `agents/${agent}/${icon}`)} />;
 }
 
 /** `image`: where an uploaded image (`assets/<file>`) loads from. */
@@ -84,6 +111,31 @@ export function PageIconControl({
   onChange: (icon: string | null) => Promise<void>;
 }) {
   const api = useSpace();
+  return (
+    <IconControl
+      hasIcon={!!icon}
+      picture={icon && <PageIcon icon={icon} page={page} size={64} />}
+      onChange={onChange}
+      onSaveImage={(file) => api.addPageAsset(page, file)}
+    />
+  );
+}
+
+/**
+ * Above a title: `picture`, which opens the picker, or "Add icon" without
+ * one. `onSaveImage` saves an uploaded image, returning its link.
+ */
+export function IconControl({
+  hasIcon,
+  picture,
+  onChange,
+  onSaveImage,
+}: {
+  hasIcon: boolean;
+  picture: ReactNode;
+  onChange: (icon: string | null) => Promise<void>;
+  onSaveImage: (file: File) => Promise<string>;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -95,8 +147,8 @@ export function PageIconControl({
   };
 
   return (
-    <div ref={root} className={"page-icon-bar" + (icon ? "" : " empty")}>
-      {icon ? (
+    <div ref={root} className={"page-icon-bar" + (picture ? "" : " empty")}>
+      {picture ? (
         <button
           ref={anchor}
           className="page-icon-button"
@@ -105,7 +157,7 @@ export function PageIconControl({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          <PageIcon icon={icon} page={page} size={64} />
+          {picture}
         </button>
       ) : (
         <button ref={anchor} className="page-icon-add" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -113,7 +165,7 @@ export function PageIconControl({
         </button>
       )}
       {open && (
-        <IconPicker anchor={anchor} hasIcon={!!icon} onPick={pick} onSaveImage={(file) => api.addPageAsset(page, file)} />
+        <IconPicker anchor={anchor} hasIcon={hasIcon} onPick={pick} onSaveImage={onSaveImage} />
       )}
     </div>
   );
@@ -157,7 +209,7 @@ export function IconPicker({
 
   if (!place) return null;
   return (
-    <div className="menu icon-picker" role="dialog" aria-label="Page icon" style={place}>
+    <div className="menu icon-picker" role="dialog" aria-label="Icon" style={place}>
       <div className="icon-picker-tabs" role="tablist">
         {(["pick", "upload"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="icon-picker-tab" onClick={() => setTab(t)}>

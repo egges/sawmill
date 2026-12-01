@@ -722,6 +722,17 @@ impl SyncEngine {
         Workspace::new(&self.root).add_workspace_asset(name, bytes)
     }
 
+    /// Save an uploaded file in agent `id`'s `assets/` (its icon); see
+    /// [`Workspace::add_agent_asset`].
+    pub fn add_agent_asset(&self, id: &str, name: &str, bytes: &[u8]) -> Result<String> {
+        let _lock = self.lock()?;
+        let workspace = Workspace::new(&self.root);
+        if !workspace.list_agents()?.iter().any(|agent| agent == id) {
+            return Err(Error::InvalidState(format!("agent {id} doesn't exist")));
+        }
+        workspace.add_agent_asset(id, name, bytes)
+    }
+
     /// Import Markdown files and folders as pages under `parent` (see
     /// [`crate::import`]). Waits for a running sync, so a sync never
     /// publishes half an import. Doesn't commit.

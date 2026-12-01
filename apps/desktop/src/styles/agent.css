@@ -11,9 +11,8 @@
   text-align: left;
 }
 
-.agent-page-icon {
-  display: block;
-  margin-bottom: 8px;
+/* Without an icon of its own, the robot, in the accent colour. */
+.agent-page .page-icon-button > svg {
   color: var(--accent);
 }
 
@@ -22,8 +21,17 @@
 }
 
 .agent-page-about {
+  display: block;
+  width: 100%;
   margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--muted);
+  font: inherit;
+  resize: none;
+  overflow: hidden;
+  outline: none;
 }
 
 .agent-page-home {
@@ -52,19 +60,107 @@
   list-style: none;
 }
 
-.agent-skills li {
+/* A skill opens in place, as a toggle does. */
+.agent-skill-toggle,
+.agent-skill-file-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent-skill-toggle:hover,
+.agent-skill-file-toggle:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.agent-skill-chevron {
+  display: inline-flex;
+  padding-top: 3px;
+  color: var(--muted);
+}
+
+.agent-skill-label {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.agent-skills span,
-.agent-page-none {
+.agent-skill-label span,
+.agent-page-none,
+.agent-page-hint {
   color: var(--muted);
 }
 
 .agent-page-none {
   margin: 0;
+}
+
+.agent-page-hint {
+  margin: 36px 0 0;
+  font-size: 13px;
+}
+
+.agent-skill-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 8px 20px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+
+.agent-skill-file-toggle {
+  align-items: center;
+  width: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.agent-skill-file-toggle:disabled {
+  cursor: default;
+}
+
+.agent-skill-files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.agent-skill-files-title {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.agent-skill-file {
+  align-self: stretch;
+}
+
+/* A file's text in a frame of its own, apart from the skill's. */
+.agent-skill-file-text {
+  margin: 2px 0 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+pre.agent-skill-file-text {
+  border: 0;
+  background: var(--hover);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .agents + .space {

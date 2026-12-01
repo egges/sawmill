@@ -655,6 +655,7 @@ function WorkspaceView({
                   setChatWith(openAgent.agent);
                   showChat();
                 }}
+                onChanged={reloadCurrent}
                 onError={setError}
               />
             ) : selectedPage ? (
@@ -720,6 +721,7 @@ function WorkspaceView({
             onBeforeAsk={async () => void (await page.current?.flush())}
             onOpenLink={openLink}
             onOpenPage={(id) => void select(current.path, id)}
+            onOpenAgent={(id) => void selectAgent(current.path, id)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatOpen.set("off")}
             startWith={chatWith}

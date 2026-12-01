@@ -218,6 +218,7 @@ pub fn run() {
             chat::chat_delete,
             agents::agent_list,
             agents::agent_read,
+            agents::agent_set,
             commands::dev_info,
             commands::dev_log_entries,
             commands::dev_log_clear,

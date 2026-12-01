@@ -346,7 +346,7 @@ export type SpaceApi = ReturnType<typeof spaceApi>;
 function makeSpaceApi(workspace: string) {
   const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { workspace, ...args });
   // A file's bytes go as the body, so what else the command needs goes in headers.
-  const addAsset = async (file: File, to: { page?: string }) =>
+  const addAsset = async (file: File, to: { page?: string; agent?: string }) =>
     invoke<string>("add_page_asset", new Uint8Array(await file.arrayBuffer()), {
       headers: { workspace: encodeURIComponent(workspace), ...to, name: encodeURIComponent(file.name || "image") },
     });
@@ -495,6 +495,11 @@ function makeSpaceApi(workspace: string) {
     list: () => call<AgentSummary[]>("agent_list"),
     /** One agent, for its page. */
     read: (id: string) => call<AgentDetails>("agent_read", { id }),
+    /** Change its name, the line on what it does or its icon (null removes it), by hand. */
+    set: (id: string, field: "name" | "description" | "icon", value: string | null) =>
+      call<void>("agent_set", { id, field, value }),
+    /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
+    addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
   };
   /** The connected AI, asked about this space. */
   const askApi = {
@@ -696,13 +701,26 @@ export interface AgentSummary {
   name: string;
   /** One line on what it does. */
   description: string;
+  /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
+  icon: string | null;
 }
 
 /** An agent as its page shows it. */
 export interface AgentDetails extends AgentSummary {
-  skills: { id: string; title: string; description: string }[];
+  skills: SkillDetails[];
   /** What people told it about its work, as Markdown. */
   notes: string;
+}
+
+/** One of an agent's skills, whole. */
+export interface SkillDetails {
+  id: string;
+  title: string;
+  description: string;
+  /** Its `SKILL.md` without the front matter, as Markdown. */
+  instructions: string;
+  /** The other files in its folder; `text` is null for one that isn't text, or too long to show. */
+  files: { path: string; text: string | null }[];
 }
 
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */

@@ -414,7 +414,7 @@ pub async fn set_page_icon(
 /// An icon is an emoji (a few characters, no spaces), one of the Fluent UI
 /// icons by name (`fluent:calendar`), or an image in the page's own
 /// `assets/` folder.
-pub(super) fn check_icon(icon: &str) -> CmdResult<()> {
+pub(crate) fn check_icon(icon: &str) -> CmdResult<()> {
     let ok = if let Some(file) = icon.strip_prefix("assets/") {
         !file.is_empty() && !file.contains(['/', '\\']) && file != ".."
     } else if let Some(name) = icon.strip_prefix("fluent:") {
@@ -428,7 +428,7 @@ pub(super) fn check_icon(icon: &str) -> CmdResult<()> {
     if ok {
         Ok(())
     } else {
-        Err("That isn't an icon, an emoji or an image of this page.".into())
+        Err("That isn't an icon, an emoji or an uploaded image.".into())
     }
 }
 
