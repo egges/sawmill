@@ -48,7 +48,9 @@ something to show: "nothing to tidy" is a fine answer.
    - **Single responsibility and cohesion:** each function, module and file
      does one thing, and what belongs together sits together. If a file
      grows too big, mixes concerns, or new code has no natural home, split
-     a module, move a file or add a folder.
+     a module, move a file or add a folder. CI fails any Rust or TypeScript
+     file over 1,000 lines (`scripts/check-file-length.sh`); split well
+     before that, by what the parts do.
    - **Coupling and abstraction:** modules talk through small, clear
      interfaces; nothing reaches into another's internals. An abstraction
      earns its place by hiding something real, not by wrapping one call.

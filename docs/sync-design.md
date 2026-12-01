@@ -594,7 +594,7 @@ devices follow on their own: see [Following a move](#following-a-move).
 
 When one device moves the workspace, it leaves a note in the workspace
 itself, so the others follow on their next sync without anyone switching
-them by hand. The code is in `apps/desktop/src-tauri/src/session.rs`
+them by hand. The code is in `apps/desktop/src-tauri/src/session/remote.rs`
 (`prepare_move`, `pending_move`, `follow`), with the engine's part in
 `SyncEngine::check_remote` and `SyncEngine::follow_remote`.
 
@@ -639,7 +639,7 @@ them by hand. The code is in `apps/desktop/src-tauri/src/session.rs`
   other until one of them is switched by hand. That's rare, and nothing
   is lost, since the histories merge.
 - **Tested on real cloud folders:** `real_cloud_folders_follow_a_move` in
-  `session.rs` runs the whole scenario through this device's Dropbox and
+  `session/tests.rs` runs the whole scenario through this device's Dropbox and
   OneDrive (`cargo test --lib real_cloud -- --ignored --nocapture`). It
   found the old-place problem above. It waits before deleting its folders,
   since Dropbox puts back a folder deleted while it's still uploading.
@@ -673,7 +673,7 @@ The code is in `apps/desktop/src-tauri/src/cloud.rs` and
 #### Folders the app doesn't control
 
 Since the folder can be anywhere, these are handled, with tests in
-`crates/docsync/tests/switching.rs` and `apps/desktop/src-tauri/src/session.rs`:
+`crates/docsync/tests/switching.rs` and `apps/desktop/src-tauri/src/session/tests.rs`:
 
 - **The folder is gone:** moved, deleted, renamed, or on a drive that isn't
   connected. Syncing counts it as offline, with the reason ("the folder …
@@ -755,6 +755,8 @@ Run them with `cargo test`. To use a specific git binary, set
 
 - **`tests/scenarios.rs`:** each rule above, plus offline work, push races,
   edits during a sync, stale lock files, joining an empty remote and restarts.
+  The rules for databases (rows, columns, views) are in
+  `tests/database_scenarios.rs`.
 - **`tests/crash_recovery.rs`:** crashes a merging sync at *every* git call,
   both just before and just after the call (so "the push reached the remote
   but we died" is covered). It then restarts and checks convergence and that

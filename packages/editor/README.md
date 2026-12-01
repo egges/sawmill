@@ -173,9 +173,12 @@ typing markers), `test/writing.test.ts` the writing commands (what's sent to
 the AI, the suggestion, and what accepting puts in the page, for text in
 every kind of block and for whole blocks of every kind; an AI that changes
 nothing must leave any selection on any random page as it was) and
-`test/react.test.tsx` checks the React menus: one editor under StrictMode,
-the toolbar formatting a selection, the slash menu's filtering, keyboard
-navigation and Escape, and the block handle's menu, "+" and dragging.
+the React tests (`test/*.test.tsx`, mounted by `test/reactMount.tsx`) check
+the menus: `react.test.tsx` one editor under StrictMode, the toolbar
+formatting a selection, the slash menu's filtering, keyboard navigation and
+Escape, image drops and conflict blocks; `blockHandle.test.tsx` the block
+handle's menu, "+" and dragging; `tableHandles.test.tsx` the table handles;
+`writingCommands.test.tsx` the AI writing commands.
 
 The tests above run in jsdom, which has no layout. `browser/` holds the
 few that need it, run in WebKit (the app's engine) against the demo with

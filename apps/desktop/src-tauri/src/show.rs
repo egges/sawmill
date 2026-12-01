@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(take(dir.path()), None);
     }
 
-    /// The app's side as `session.rs` has it: a watcher on the workspace's
+    /// The app's side as `session/` has it: a watcher on the workspace's
     /// folder that takes a note when one appears.
     #[test]
     fn an_app_watching_the_folder_takes_the_note() {
