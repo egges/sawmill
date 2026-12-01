@@ -1,8 +1,8 @@
-// One of an agent's skills, or its notes, open in the page editor from
-// "Edit" on its page (AgentPage.tsx): saved as it's typed, and merged with a
-// change made meanwhile (the agent's own, or a sync), as a page is
-// (pageSaver.ts). A skill's title is changed here too; its line, and the
-// agent's, are the AI's: they're written again when the skill is left
+// One of an agent's skills open in the page editor, from the sidebar: saved
+// as it's typed, and merged with a change made meanwhile (the agent's own, or
+// a sync), as a page is (pageSaver.ts). Its notes are edited the same way, on
+// its page (AgentPage.tsx). A skill's title is changed here too; its line, and
+// the agent's, are the AI's: they're written again when the skill is left
 // changed (src-tauri/src/agents/summary.rs). The files beside a skill's
 // SKILL.md are listed under it, to read. A new skill ("+" beside its agent
 // in the sidebar) is given its title first, as its id comes from that.
@@ -18,11 +18,13 @@ import { PageSaver } from "./pageSaver.ts";
 import { useFindEmoji } from "./icons.ts";
 import { useSpace } from "./space.ts";
 
-/** What of an agent is open in the editor; "new" is a skill still to be titled. */
-export type AgentDoc = { kind: "skill"; id: string } | { kind: "notes" } | { kind: "new" };
+/** Which skill of an agent is open in the editor; "new" is one still to be titled. */
+export type AgentDoc = SkillDoc | { kind: "new" };
 
-/** What the editor holds. */
-type TextDoc = Exclude<AgentDoc, { kind: "new" }>;
+type SkillDoc = { kind: "skill"; id: string };
+
+/** What the editor holds: a skill's instructions, or the notes (on the agent's page). */
+type TextDoc = SkillDoc | { kind: "notes" };
 
 interface AgentDocViewProps {
   agent: string;
@@ -40,9 +42,8 @@ interface AgentDocViewProps {
 }
 
 /** The text the editor holds: a skill's instructions or the notes. */
-function textOf(agent: AgentDetails, doc: AgentDoc): string | null {
+function textOf(agent: AgentDetails, doc: TextDoc): string | null {
   if (doc.kind === "notes") return agent.notes;
-  if (doc.kind === "new") return null;
   return agent.skills.find((s) => s.id === doc.id)?.instructions ?? null;
 }
 
@@ -55,7 +56,7 @@ export function AgentDocView(props: AgentDocViewProps) {
   // The text as first read: the editor loads it once, and the saver takes later versions.
   const [initial, setInitial] = useState<string | null>(null);
   useEffect(() => {
-    if (agent && initial === null) setInitial(textOf(agent, props.doc));
+    if (agent && initial === null && props.doc.kind === "skill") setInitial(textOf(agent, props.doc));
   }, [agent]);
 
   if (agent && props.doc.kind === "new") return <NewSkill {...props} name={agent.name} />;
@@ -72,11 +73,80 @@ function LoadedDoc({
   onChanged,
   onOpenLink,
   onError,
-}: AgentDocViewProps & { doc: TextDoc; details: AgentDetails; initial: string }) {
+}: AgentDocViewProps & { doc: SkillDoc; details: AgentDetails; initial: string }) {
+  const agents = useSpace().agents;
+  const skill = details.skills.find((s) => s.id === doc.id);
+  const [gone, setGone] = useState(false);
+
+  const retitle = async (title: string) => {
+    try {
+      await agents.setSkillTitle(agent, doc.id, title);
+      onChanged();
+    } catch (e) {
+      onError(errorText(e));
+    }
+  };
+
+  return (
+    <article className="page agent-doc">
+      <button className="link agent-doc-back" onClick={onBack}>
+        <ChevronLeft size={14} aria-hidden /> {details.name}
+      </button>
+      {gone && <div className="banner banner-warn">This skill was removed meanwhile. Your latest edits weren't saved.</div>}
+      <header className="page-header">
+        <TextField className="page-title" label="Title" value={skill?.title ?? ""} onSave={(t) => void retitle(t)} />
+      </header>
+      <p className="agent-page-about" title="Written by the AI from the instructions">
+        {skill?.description || "What it does is written by the AI once you leave it."}
+      </p>
+      <AgentTextEditor
+        agent={agent}
+        doc={doc}
+        initial={initial}
+        latest={textOf(details, doc)}
+        onChanged={onChanged}
+        onGone={() => setGone(true)}
+        onOpenLink={onOpenLink}
+      />
+      {skill && skill.files.length > 0 && (
+        <section className="agent-skill-files">
+          <h2>Files it uses</h2>
+          {skill.files.map((file) => (
+            <SkillFile key={file.path} path={file.path} text={file.text} />
+          ))}
+        </section>
+      )}
+    </article>
+  );
+}
+
+/**
+ * A skill's instructions or the agent's notes in the page editor: saved as
+ * it's typed, and merged with a newer version on disk (`latest`).
+ */
+export function AgentTextEditor({
+  agent,
+  doc,
+  initial,
+  latest,
+  onChanged,
+  onGone,
+  onOpenLink,
+}: {
+  agent: string;
+  doc: TextDoc;
+  /** The text as first read: the editor loads it once. */
+  initial: string;
+  /** The text on disk now. */
+  latest: string | null;
+  /** Saved (or summarized), once it's left. */
+  onChanged: () => void;
+  /** The skill or agent was removed meanwhile: the latest edits weren't saved. */
+  onGone: () => void;
+  onOpenLink: (href: string) => void;
+}) {
   const api = useSpace();
   const agents = api.agents;
-  const skill = doc.kind === "skill" ? details.skills.find((s) => s.id === doc.id) : undefined;
-  const [notice, setNotice] = useState<string | null>(null);
   // Whether anything was written: a skill left changed gets its lines written again.
   const changed = useRef(false);
   const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
@@ -96,19 +166,12 @@ function LoadedDoc({
         },
         log: (message) => log("debug", "save", `Agent ${agent}, ${doc.kind}: ${message}`),
         onEvent: (event) => {
-          if (event.kind === "gone") {
-            setNotice(
-              doc.kind === "skill"
-                ? "This skill was removed meanwhile. Your latest edits weren't saved."
-                : "This agent was removed meanwhile. Your latest edits weren't saved.",
-            );
-          }
+          if (event.kind === "gone") onGone();
         },
       }),
   );
 
   // A newer version on disk: shown, or merged with what's being typed.
-  const latest = textOf(details, doc);
   useEffect(() => {
     if (latest !== null) void saver.refresh({ body: latest, conflicts: [] });
   }, [latest, saver]);
@@ -127,51 +190,15 @@ function LoadedDoc({
     [saver],
   );
 
-  const retitle = async (title: string) => {
-    if (doc.kind !== "skill") return;
-    try {
-      await agents.setSkillTitle(agent, doc.id, title);
-      onChanged();
-    } catch (e) {
-      onError(errorText(e));
-    }
-  };
-
   return (
-    <article className="page agent-doc">
-      <button className="link agent-doc-back" onClick={onBack}>
-        <ChevronLeft size={14} aria-hidden /> {details.name}
-      </button>
-      {notice && <div className="banner banner-warn">{notice}</div>}
-      <header className="page-header">
-        {doc.kind === "skill" ? (
-          <TextField className="page-title" label="Title" value={skill?.title ?? ""} onSave={(t) => void retitle(t)} />
-        ) : (
-          <h1 className="page-title">Notes</h1>
-        )}
-      </header>
-      <p className="agent-page-about" title={doc.kind === "skill" ? "Written by the AI from the instructions" : undefined}>
-        {doc.kind === "skill"
-          ? skill?.description || "What it does is written by the AI once you leave it."
-          : `What ${details.name} reads before everything it does: how you like things done.`}
-      </p>
-      <PageEditorView
-        markdown={initial}
-        onReady={(editor: PageEditor) => saver.attach(editor)}
-        onChange={() => saver.changed()}
-        onOpenLink={onOpenLink}
-        writer={writer}
-        findEmoji={findEmoji}
-      />
-      {skill && skill.files.length > 0 && (
-        <section className="agent-skill-files">
-          <h2>Files it uses</h2>
-          {skill.files.map((file) => (
-            <SkillFile key={file.path} path={file.path} text={file.text} />
-          ))}
-        </section>
-      )}
-    </article>
+    <PageEditorView
+      markdown={initial}
+      onReady={(editor: PageEditor) => saver.attach(editor)}
+      onChange={() => saver.changed()}
+      onOpenLink={onOpenLink}
+      writer={writer}
+      findEmoji={findEmoji}
+    />
   );
 }
 

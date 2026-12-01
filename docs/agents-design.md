@@ -401,10 +401,11 @@ connected, or it needs access to a space.
 
 Built on 2026-12-01 as an overview, with what a person edits by hand
 (decided the same day): its icon (the page icons' picker; an uploaded one
-goes in the agent's `assets/`) and name are changed in place, and "Edit"
-beside a skill or the notes opens it in the page editor, saved as it's
-typed and merged with a change made meanwhile as a page is; a skill's title
-is changed there too, and the files beside its `SKILL.md` are listed under
+goes in the agent's `assets/`) and name are changed in place, its notes
+are edited right on its page and a skill (from the sidebar) in the page
+editor, both saved as they're typed and merged with a change made
+meanwhile as a page is (the page's list of skills went once the sidebar
+had them, the same day); a skill's title is changed there too, and the files beside its `SKILL.md` are listed under
 it, to read (Markdown as it reads, other text as it is, the rest by name).
 The lines on what the agent and each skill do are the AI's and never
 edited by hand: after a skill is left changed, the AI writes its line and

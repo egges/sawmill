@@ -127,7 +127,7 @@ function WorkspaceView({
   const [selected, setSelected] = useState<Selected | null>(null);
   // Each open space's agents, and the one whose page is open in place of a page.
   const [agents, setAgents] = useState<Record<string, AgentSummary[]>>({});
-  // With `doc`, one of its skills or its notes is open in the editor instead.
+  // With `doc`, one of its skills is open in the editor instead.
   const [openAgent, setOpenAgent] = useState<{ space: string; agent: string; doc?: AgentDoc } | null>(null);
   // The open page's space, or with none open the space last worked in.
   const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
@@ -675,8 +675,8 @@ function WorkspaceView({
                   setChatWith(openAgent.agent);
                   showChat();
                 }}
-                onEdit={(doc) => setOpenAgent({ ...openAgent, doc })}
                 onChanged={agentChanged}
+                onOpenLink={openLink}
                 onError={setError}
               />
             ) : selectedPage ? (

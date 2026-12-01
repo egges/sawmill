@@ -95,7 +95,7 @@ interface ChatPanelProps {
   onBeforeAsk: () => Promise<void>;
   onOpenLink: (href: string) => void;
   onOpenPage: (id: string) => void;
-  /** Open an agent's page: who it is, its skills and notes, changed by hand. */
+  /** Open an agent's page: who it is and its notes, changed by hand. */
   onOpenAgent: (id: string) => void;
   /** Opens Settings › AI. */
   onConnect: () => void;
