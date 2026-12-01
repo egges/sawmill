@@ -190,6 +190,12 @@ export type WriteResult =
   | { status: "merged"; page: Page }
   | { status: "gone" };
 
+/** What saving a text did: a page's body, an agent's skill or notes. Merged, only the text comes back. */
+export type TextWrite =
+  | { status: "written"; conflicts: Conflict[] }
+  | { status: "merged"; page: Pick<Page, "body" | "conflicts"> }
+  | { status: "gone" };
+
 type SyncState = "localOnly" | "syncing" | "synced" | "offline" | "noAccess" | "error";
 
 export interface SyncStatus {
@@ -495,9 +501,18 @@ function makeSpaceApi(workspace: string) {
     list: () => call<AgentSummary[]>("agent_list"),
     /** One agent, for its page. */
     read: (id: string) => call<AgentDetails>("agent_read", { id }),
-    /** Change its name, the line on what it does or its icon (null removes it), by hand. */
-    set: (id: string, field: "name" | "description" | "icon", value: string | null) =>
-      call<void>("agent_set", { id, field, value }),
+    /** Change its name or its icon (null removes it), by hand. The line on what it does is the AI's. */
+    set: (id: string, field: "name" | "icon", value: string | null) => call<void>("agent_set", { id, field, value }),
+    /** Give one of its skills a new title. */
+    setSkillTitle: (id: string, skill: string, title: string) =>
+      call<void>("agent_set_skill_title", { id, skill, title }),
+    /** Save a skill's instructions edited from `base`; merged with a change on disk, as a page is. */
+    writeSkill: (id: string, skill: string, base: string, body: string) =>
+      call<TextWrite>("agent_write_skill", { id, skill, base, body }),
+    /** Save its notes edited from `base`. */
+    writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
+    /** Have the AI write the skill's line and the agent's again, after the skill was changed by hand. */
+    summarize: (id: string, skill: string) => call<void>("agent_summarize", { id, skill }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
   };
@@ -717,7 +732,7 @@ export interface SkillDetails {
   id: string;
   title: string;
   description: string;
-  /** Its `SKILL.md` without the front matter, as Markdown. */
+  /** Its `SKILL.md` without the front matter, as Markdown, as written. */
   instructions: string;
   /** The other files in its folder; `text` is null for one that isn't text, or too long to show. */
   files: { path: string; text: string | null }[];

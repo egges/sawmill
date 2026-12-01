@@ -103,8 +103,9 @@ Right after step 4 and in this order, so both can be used daily.
       agents, an "About" line, several chats answering at once.
 - [x] **Making an agent by talking to it.** (#167, #171) "New agent" in the
       picker; any agent changes its own skills and notes when asked.
-- [x] **Agent settings.** (#174, #178) Name, icon and line changed by hand on
-      the agent's page, its skills read whole, files and all.
+- [x] **Agent settings.** (#174, #178) The agent's page as an overview:
+      name and icon by hand, skills and notes edited in the page editor,
+      the lines on what they do always the AI's.
 - [ ] **Running an agent.** Start an agent from the panel: a skill's button
       on the pages the agent works on, or a message to it. Its changes go
       straight in, as the chat's do, until drafts arrive below. An agent's

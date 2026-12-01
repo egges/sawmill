@@ -10,8 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
 
-use crate::commands::{self, AppState, CmdResult, text};
+use crate::commands::{self, AppState, CmdResult, Conflict, text};
 use crate::{ai, devlog};
+
+pub mod summary;
 
 /// An agent in the sidebar and the panel's picker.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -41,7 +43,7 @@ pub struct SkillDetails {
     pub id: String,
     pub title: String,
     pub description: String,
-    /// Its `SKILL.md` without the front matter, as Markdown.
+    /// Its `SKILL.md` without the front matter, as Markdown, as written.
     pub instructions: String,
     pub files: Vec<SkillFile>,
 }
@@ -54,13 +56,48 @@ pub struct SkillFile {
     pub text: Option<String>,
 }
 
-/// What a person changes on an agent's page.
+/// What a person changes on an agent's page. The line on what it does
+/// isn't one: the AI writes it (`summary.rs`).
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Field {
     Name,
-    Description,
     Icon,
+}
+
+/// What saving a skill's instructions or the notes did, as `write_page`
+/// says it for a page: written as given, merged with a change on disk
+/// (`page` is what's there now), or not written, as they're gone.
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum TextWrite {
+    Written { conflicts: Vec<Conflict> },
+    Merged { page: Text },
+    Gone,
+}
+
+/// A text as it's on disk now, with the conflict blocks in it.
+#[derive(Debug, Serialize)]
+pub struct Text {
+    pub body: String,
+    pub conflicts: Vec<Conflict>,
+}
+
+impl TextWrite {
+    fn from(write: docsync::PageWrite, body: &str) -> Self {
+        match write {
+            docsync::PageWrite::Written => Self::Written {
+                conflicts: commands::conflicts_in(body),
+            },
+            docsync::PageWrite::Merged { body, .. } => Self::Merged {
+                page: Text {
+                    conflicts: commands::conflicts_in(&body),
+                    body,
+                },
+            },
+            docsync::PageWrite::PageGone => Self::Gone,
+        }
+    }
 }
 
 /// The name an agent goes by, also when its manifest has none.
@@ -121,7 +158,7 @@ pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
                     text: file.text,
                 })
                 .collect(),
-            instructions: skill.instructions.trim().to_string(),
+            instructions: skill.instructions,
             id: skill.id,
             title: skill.title,
             description: skill.description,
@@ -130,7 +167,7 @@ pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
     Some(AgentDetails {
         summary: summary(agent),
         skills,
-        notes: ws.read_notes(id).unwrap_or_default().trim().to_string(),
+        notes: ws.read_notes(id).unwrap_or_default(),
     })
 }
 
@@ -225,14 +262,13 @@ pub async fn agent_read(
     .await
 }
 
-/// Change agent `id`'s name, description or icon by hand. A name can't be
-/// emptied; an empty description or icon is removed.
+/// Change agent `id`'s name or icon by hand. A name can't be emptied; an
+/// empty icon is removed.
 pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdResult<()> {
     read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
     let value = value.map(str::trim).filter(|v| !v.is_empty());
     let (key, value) = match field {
         Field::Name => ("name", Some(value.ok_or("The agent needs a name.")?)),
-        Field::Description => ("description", Some(value.unwrap_or(""))),
         Field::Icon => {
             if let Some(icon) = value {
                 commands::check_icon(icon)?;
@@ -243,8 +279,7 @@ pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdRe
     ws.set_agent_field(id, key, value.map(Value::from)).map_err(text)
 }
 
-/// Change the agent `id`'s name, description or icon; null removes the
-/// icon.
+/// Change the agent `id`'s name or icon; null removes the icon.
 #[tauri::command]
 pub async fn agent_set(
     state: State<'_, AppState>,
@@ -257,6 +292,83 @@ pub async fn agent_set(
     commands::blocking("agent_set", move || {
         set(&Workspace::new(engine.root()), &id, field, value.as_deref())?;
         devlog::debug("app", format!("Agent {id}: changed its {field:?}"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
+/// Save the instructions of skill `skill` of agent `id`, edited by hand
+/// from `base`; merged with what changed on disk meanwhile, as a page is.
+#[tauri::command]
+pub async fn agent_write_skill(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    skill: String,
+    base: String,
+    body: String,
+) -> CmdResult<TextWrite> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_write_skill", move || {
+        let write = engine
+            .write_skill_instructions(&id, &skill, &base, &body)
+            .map_err(text)?;
+        devlog::debug(
+            "save",
+            format!("Agent {id}: wrote skill {skill} ({} chars)", body.len()),
+        );
+        edited();
+        Ok(TextWrite::from(write, &body))
+    })
+    .await
+}
+
+/// Save agent `id`'s notes, edited by hand from `base`.
+#[tauri::command]
+pub async fn agent_write_notes(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    base: String,
+    body: String,
+) -> CmdResult<TextWrite> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_write_notes", move || {
+        let write = engine.write_agent_notes(&id, &base, &body).map_err(text)?;
+        devlog::debug(
+            "save",
+            format!("Agent {id}: wrote its notes ({} chars)", body.len()),
+        );
+        edited();
+        Ok(TextWrite::from(write, &body))
+    })
+    .await
+}
+
+/// Give skill `skill` of agent `id` a new title, as its button says it.
+pub fn set_skill_title(ws: &Workspace, id: &str, skill: &str, title: &str) -> CmdResult<()> {
+    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("The skill needs a title.".into());
+    }
+    let mut now = ws.read_skill(id, skill).map_err(text)?;
+    now.title = title.to_string();
+    ws.write_skill(id, &now).map_err(text)
+}
+
+#[tauri::command]
+pub async fn agent_set_skill_title(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    skill: String,
+    title: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_set_skill_title", move || {
+        set_skill_title(&Workspace::new(engine.root()), &id, &skill, &title)?;
         edited();
         Ok(())
     })
@@ -349,7 +461,7 @@ mod tests {
                 files: vec![],
             }]
         );
-        assert_eq!(agent.notes, "- Keep it short.");
+        assert_eq!(agent.notes, "- Keep it short.\n");
     }
 
     #[test]
@@ -369,11 +481,10 @@ mod tests {
         let id = ws.create_agent("Email", "Does the email").unwrap();
         set(&ws, &id, Field::Name, Some(" Inbox ")).unwrap();
         set(&ws, &id, Field::Icon, Some("fluent:mail")).unwrap();
-        set(&ws, &id, Field::Description, None).unwrap();
         let agent = &list(&ws)[0];
         assert_eq!(agent.name, "Inbox");
         assert_eq!(agent.icon.as_deref(), Some("fluent:mail"));
-        assert_eq!(agent.description, "");
+        assert_eq!(agent.description, "Does the email");
 
         assert!(set(&ws, &id, Field::Name, Some("  ")).is_err());
         assert!(set(&ws, &id, Field::Icon, Some("assets/../x.png")).is_err());
@@ -381,5 +492,32 @@ mod tests {
         set(&ws, &id, Field::Icon, None).unwrap();
         assert_eq!(list(&ws)[0].icon, None);
         assert_eq!(list(&ws)[0].name, "Inbox");
+    }
+
+    #[test]
+    fn a_skill_gets_a_new_title_by_hand() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let id = ws.create_agent("Email", "").unwrap();
+        ws.write_skill(
+            &id,
+            &Skill {
+                id: "reply".into(),
+                title: "Reply".into(),
+                description: "Answers.".into(),
+                instructions: "Write back.\n".into(),
+            },
+        )
+        .unwrap();
+        set_skill_title(&ws, &id, "reply", " Answer an email ").unwrap();
+        let skill = ws.read_skill(&id, "reply").unwrap();
+        assert_eq!(skill.title, "Answer an email");
+        assert_eq!(
+            (skill.description.as_str(), skill.instructions.as_str()),
+            ("Answers.", "Write back.\n")
+        );
+        assert!(set_skill_title(&ws, &id, "reply", " ").is_err());
+        assert!(set_skill_title(&ws, &id, "gone", "X").is_err());
+        assert!(set_skill_title(&ws, "nobody", "reply", "X").is_err());
     }
 }

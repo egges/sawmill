@@ -107,7 +107,8 @@ impl Skill {
             id: id.to_string(),
             title: title.unwrap_or_else(|| readable(id)),
             description: text(properties.get("description")).unwrap_or_default(),
-            instructions,
+            // As written: the blank line after the front matter isn't part of it.
+            instructions: instructions.trim_start_matches(['\r', '\n']).to_string(),
         }
     }
 
@@ -414,7 +415,12 @@ impl Workspace {
         self.write_file(&self.agent_dir(agent).join(AGENT_NOTES), notes.as_bytes())
     }
 
-    /// Write the agent's notes whole, as changed by hand or by the agent.
+    /// Write the agent's notes as they are, as the editor saved them.
+    pub(crate) fn write_notes_as_is(&self, agent: &str, notes: &str) -> Result<()> {
+        self.write_file(&self.agent_dir(agent).join(AGENT_NOTES), notes.as_bytes())
+    }
+
+    /// Write the agent's notes whole, as changed by the agent.
     pub fn write_notes(&self, agent: &str, notes: &str) -> Result<()> {
         let mut notes = notes.trim().to_string();
         if !notes.is_empty() {

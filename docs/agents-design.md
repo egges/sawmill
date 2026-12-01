@@ -304,15 +304,18 @@ with the device it runs on, and its state. The states
 are idle, working, needs you, and can't run, with the reason: mail isn't
 connected, or it needs access to a space.
 
-Built on 2026-12-01 as its settings: the page shows its icon, name and
-the line on what it does, each changed in place by hand (the icon with the
-page icons' picker; an uploaded one goes in the agent's `assets/`). Its
-skills open where they are listed to their instructions whole, and to the
-files beside the `SKILL.md` (Markdown as it reads, other text as it is;
-what isn't text only by name), and its notes are there to read. Skills and
-notes are changed by asking the agent, for now. The name at the top of the
-agent panel leads there too ("Agent settings" in its picker), and the icon
-shows wherever the agent does.
+Built on 2026-12-01 as an overview, with what a person edits by hand
+(decided the same day): its icon (the page icons' picker; an uploaded one
+goes in the agent's `assets/`) and name are changed in place, and "Edit"
+beside a skill or the notes opens it in the page editor, saved as it's
+typed and merged with a change made meanwhile as a page is; a skill's title
+is changed there too, and the files beside its `SKILL.md` are listed under
+it, to read (Markdown as it reads, other text as it is, the rest by name).
+The lines on what the agent and each skill do are the AI's and never
+edited by hand: after a skill is left changed, the AI writes its line and
+the agent's again (`src-tauri/src/agents/summary.rs`). The name at the top
+of the agent panel leads to the page too ("Agent settings" in its picker),
+and the icon shows wherever the agent does.
 
 Where it is going, an agent opens as a page in the middle:
 

@@ -9,6 +9,18 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-01: What a person edits by hand on an agent
+
+An agent's page is an overview. By hand a person changes its name and
+icon, and edits its skills and notes: "Edit" opens one in the page editor,
+where a skill's title is changed too. Asking the agent to change itself
+stays the other way to do all of it. The lines on what the agent and each
+skill do are always written by the AI and never edited by hand, so they
+stay true to what the skills say: the agent writes them when it changes
+itself, and after a person changes a skill the AI writes that skill's line
+and the agent's again. The files beside a skill's `SKILL.md` are only read
+for now.
+
 ## 2026-12-01: Agent settings before running agents
 
 An agent can be made and changed by talking to it (#167), but what it

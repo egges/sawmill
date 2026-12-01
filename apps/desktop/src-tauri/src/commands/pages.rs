@@ -77,7 +77,7 @@ pub struct ConflictVersion {
     text: String,
 }
 
-fn conflicts_in(body: &str) -> Vec<Conflict> {
+pub(crate) fn conflicts_in(body: &str) -> Vec<Conflict> {
     find_conflicts(body)
         .into_iter()
         .map(|block| Conflict {

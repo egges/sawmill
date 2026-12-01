@@ -1,5 +1,5 @@
-// Saving the open page: when to write, and what to do when the file changed
-// on disk in the meantime. No React and no Tauri here, so it can be tested
+// Saving the open page, or an agent's skill or notes: when to write, and
+// what to do when the file changed on disk in the meantime. No React and no Tauri here, so it can be tested
 // with a fake editor and a fake write.
 //
 // The rule that keeps edits safe: `base` is always the version the editor's
@@ -7,7 +7,10 @@
 // merges when the file no longer matches it (a sync pulled changes in, or an
 // AI agent edited the page). So saving never overwrites someone else's edit.
 
-import type { Conflict, Page, WriteResult } from "./api.ts";
+import type { Conflict, Page, TextWrite } from "./api.ts";
+
+/** A text as it's on disk: a page's body, a skill's instructions, an agent's notes. */
+type SavedText = Pick<Page, "body" | "conflicts">;
 
 /** The parts of the page editor (packages/editor) the saver uses. */
 export interface EditorLike {
@@ -33,7 +36,7 @@ export type SaverEvent =
 interface PageSaverOptions {
   /** The body as it was read from disk. */
   base: string;
-  write: (base: string, body: string) => Promise<WriteResult>;
+  write: (base: string, body: string) => Promise<TextWrite>;
   onEvent: (event: SaverEvent) => void;
   /** How long after the last change to save. */
   delay?: number;
@@ -62,7 +65,7 @@ export class PageSaver {
   }
 
   /** A newer version that arrived before the editor existed. */
-  private waiting: Page | null = null;
+  private waiting: SavedText | null = null;
 
   attach(editor: EditorLike | null) {
     this.editor = editor;
@@ -92,7 +95,7 @@ export class PageSaver {
   }
 
   /** The file changed on disk. Show the new version unless the user has unsaved edits, which get merged with it instead. */
-  refresh(page: Page): Promise<void> {
+  refresh(page: SavedText): Promise<void> {
     return this.enqueue(async () => {
       if (page.body === this.base) {
         this.log("File changed on disk, but this page is the same; nothing to do");
@@ -120,14 +123,14 @@ export class PageSaver {
   }
 
   /** A conflict was resolved on disk; show the result. */
-  loaded(page: Page): Promise<void> {
+  loaded(page: SavedText): Promise<void> {
     return this.enqueue(async () => {
       if (this.editor) this.show(this.editor, page);
       else this.waiting = page;
     });
   }
 
-  private show(editor: EditorLike, page: Page) {
+  private show(editor: EditorLike, page: SavedText) {
     editor.load(page.body);
     this.base = page.body;
     this.options.onEvent({ kind: "conflicts", conflicts: page.conflicts });

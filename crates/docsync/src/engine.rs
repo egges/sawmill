@@ -176,7 +176,8 @@ pub struct SyncReport {
     pub incomplete_devices: Vec<String>,
 }
 
-/// What [`SyncEngine::write_page_body`] wrote.
+/// What [`SyncEngine::write_page_body`] wrote, and the same for an agent's
+/// skill or notes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PageWrite {
     /// The page was unchanged on disk, so `body` was written as given.
@@ -649,14 +650,71 @@ impl SyncEngine {
             Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(e) => return Err(e),
         };
+        self.write_merged(&format!("body of page {id}"), &on_disk, base, body, |text| {
+            workspace.write_body(id, text)
+        })
+    }
+
+    /// Write the instructions of an agent's skill, edited from `base`, as
+    /// [`SyncEngine::write_page_body`] writes a page's body; its front
+    /// matter stays as it is. [`PageWrite::PageGone`] when the skill is.
+    pub fn write_skill_instructions(
+        &self,
+        agent: &str,
+        skill: &str,
+        base: &str,
+        body: &str,
+    ) -> Result<PageWrite> {
+        let _lock = self.lock()?;
+        let workspace = Workspace::new(&self.root);
+        if !workspace.list_agents()?.iter().any(|id| id == agent) {
+            return Ok(PageWrite::PageGone);
+        }
+        let Ok(mut on_disk) = workspace.read_skill(agent, skill) else {
+            return Ok(PageWrite::PageGone);
+        };
+        let what = format!("skill {skill} of agent {agent}");
+        let instructions = std::mem::take(&mut on_disk.instructions);
+        self.write_merged(&what, &instructions, base, body, |text| {
+            on_disk.instructions = text.to_string();
+            workspace.write_skill(agent, &on_disk)
+        })
+    }
+
+    /// Write an agent's notes, edited from `base`, as
+    /// [`SyncEngine::write_page_body`] writes a page's body.
+    /// [`PageWrite::PageGone`] when the agent is.
+    pub fn write_agent_notes(&self, agent: &str, base: &str, body: &str) -> Result<PageWrite> {
+        let _lock = self.lock()?;
+        let workspace = Workspace::new(&self.root);
+        if !workspace.list_agents()?.iter().any(|id| id == agent) {
+            return Ok(PageWrite::PageGone);
+        }
+        let on_disk = workspace.read_notes(agent)?;
+        self.write_merged(&format!("notes of agent {agent}"), &on_disk, base, body, |text| {
+            workspace.write_notes_as_is(agent, text)
+        })
+    }
+
+    /// Write `body`, edited from `base`, where `on_disk` is now: as it is
+    /// when the file still holds `base`, or else merged with what changed
+    /// there, with conflict blocks where both changed the same lines.
+    fn write_merged(
+        &self,
+        what: &str,
+        on_disk: &str,
+        base: &str,
+        body: &str,
+        write: impl FnOnce(&str) -> Result<()>,
+    ) -> Result<PageWrite> {
         if on_disk == base || on_disk == body {
             if on_disk != body {
-                workspace.write_body(id, body)?;
+                write(body)?;
             }
             return Ok(PageWrite::Written);
         }
         let [base_oid, ours, theirs] =
-            [base, body, on_disk.as_str()].map(|text| self.git.write_blob(&self.root, text.as_bytes()));
+            [base, body, on_disk].map(|text| self.git.write_blob(&self.root, text.as_bytes()));
         let merge = self.git.merge_text(
             &self.root,
             &base_oid?,
@@ -671,10 +729,10 @@ impl SyncEngine {
             &VersionLabel::Text(OTHER_CHANGES_LABEL.to_string()),
         );
         let merged = String::from_utf8(merged).map_err(|e| Error::InvalidData {
-            path: format!("body of page {id}"),
-            message: format!("merged page is not UTF-8: {e}"),
+            path: what.to_string(),
+            message: format!("merged text is not UTF-8: {e}"),
         })?;
-        workspace.write_body(id, &merged)?;
+        write(&merged)?;
         Ok(PageWrite::Merged {
             body: merged,
             conflicts: merge.conflicts,
