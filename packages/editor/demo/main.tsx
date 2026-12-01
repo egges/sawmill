@@ -4,7 +4,7 @@ import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { diffLines } from "diff";
 import { type PageEditor, SaveRefusedError, type Writer } from "../src/index.ts";
-import { PageEditorView } from "../src/react/index.ts";
+import { type FindEmoji, PageEditorView } from "../src/react/index.ts";
 import "../src/style.css";
 
 const pages = import.meta.glob("../test/pages/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -32,6 +32,17 @@ const pretendAi: Writer = {
     }),
   stop: () => clearInterval(writing),
 };
+
+// A few emoji for ":" and a name; the app offers all of them.
+const EMOJI = [
+  { emoji: "😀", name: "grinning face" },
+  { emoji: "😄", name: "grinning face with smiling eyes" },
+  { emoji: "🙂", name: "slightly smiling face" },
+  { emoji: "👍", name: "thumbs up" },
+  { emoji: "🎉", name: "party popper" },
+  { emoji: "❤️", name: "red heart" },
+];
+const findEmoji: FindEmoji = (query) => EMOJI.filter((e) => e.name.split(" ").some((w) => w.startsWith(query)));
 
 type Pending = { kind: "unchanged" } | { kind: "changed"; markdown: string } | { kind: "refused"; message: string };
 
@@ -144,6 +155,7 @@ function App() {
             }}
             onChange={refresh}
             writer={pretendAi}
+            findEmoji={findEmoji}
           />
         </section>
         <section className="pane">

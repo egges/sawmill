@@ -478,9 +478,9 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [ ] **More view types.** List and calendar, next to table and board.
 - [x] **Images, the rest.** Resizing, captions, crop, expand and download
       (#90); an "Image" slash command and removing unused files (#188, PR #190).
-- [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
-      Notion and Slack, and inserts the emoji itself, so the Markdown stays
-      plain. The same picker serves page icons and callout icons.
+- [x] **Emoji.** (#189, PR #PRNUM)
+- [ ] **Callout icons.** A callout's icon picked with the page icon picker,
+      in place of the one its type gives.
 - [x] **Coloured text and backgrounds.** (#183, PR #186)
 
 ### History

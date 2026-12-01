@@ -115,6 +115,14 @@ git worktree; nobody edits the main checkout directly.
   style wraps it (`spacesAtLineStart` in markdown.ts). A new kind of inline
   node for remark (a colour's `textColor`) needs a `handlers` entry there
   too (colors.ts).
+- Milkdown runs input rules itself (`$inputRule`): it ignores
+  ProseMirror's `inCodeMark` (check for code yourself), and Backspace right
+  after a rule takes it back unless the rule says `undoable: false`.
+- A change that should be an undo step of its own (an emoji in place of
+  `:thu`): `closeHistory` on its transaction, then dispatch an empty
+  `closeHistory(view.state.tr)` so what's typed next is another step
+  (`insertEmoji` in emoji.ts). Otherwise history merges it with the typing
+  around it.
 - To write a marker remark would escape (`[!NOTE]`), add it as an `html`
   node in `toMarkdown`, and use a `join` rule for what follows it.
 - State that isn't part of the page (whether a toggle is open, an AI

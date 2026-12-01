@@ -18,6 +18,7 @@ import type { MarkType, Node } from "@milkdown/kit/prose/model";
 import { type EditorState, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { callCommand } from "@milkdown/kit/utils";
+import { emojiState, insertEmoji } from "./emoji.ts";
 import {
   type Block,
   blockAt,
@@ -426,6 +427,24 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
       const slash = slashState(v.state);
       if (slash) v.dispatch(v.state.tr.delete(slash.from, slash.to));
       return this.setBlock(format);
+    },
+
+    /** Replaces the "/query" being typed with ":", which opens the emoji menu. */
+    runSlashEmoji(): boolean {
+      const v = view();
+      const slash = slashState(v.state);
+      if (!slash) return false;
+      v.dispatch(v.state.tr.insertText(":", slash.from, slash.to));
+      return true;
+    },
+
+    /** Replaces the ":name" being typed with `emoji`; ⌘Z gives the ":name" back. */
+    insertEmoji(emoji: string): boolean {
+      const v = view();
+      const typed = emojiState(v.state);
+      if (!typed) return false;
+      insertEmoji(v, emoji, typed.from, typed.to);
+      return true;
     },
   };
 }

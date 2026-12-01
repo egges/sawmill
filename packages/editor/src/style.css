@@ -936,6 +936,21 @@
 .page-ai-menu-icon { display: inline-grid; place-items: center; width: 18px; flex: none; color: var(--page-muted); }
 .page-ai-menu-row > button > svg { color: var(--page-muted); }
 
+/* Emoji menu: ":" and a name. A grid of emoji (EmojiMenu.tsx). */
+.page-menu.page-emoji-menu {
+  display: grid;
+  grid-template-columns: repeat(var(--page-emoji-columns), 32px);
+  grid-auto-rows: 32px;
+  min-width: 0;
+  max-height: 248px;
+}
+.page-menu.page-emoji-menu button {
+  justify-content: center;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+
 /* Coloured text and backgrounds (colors.ts), and the colour menu's swatches. */
 .page-editor [color="gray"] { color: var(--page-color-gray); }
 .page-editor [color="brown"] { color: var(--page-color-brown); }

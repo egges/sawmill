@@ -15,6 +15,7 @@ import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
 import { PageSaver } from "./pageSaver.ts";
+import { useFindEmoji } from "./icons.ts";
 import { useSpace } from "./space.ts";
 
 /** What of an agent is open in the editor; "new" is a skill still to be titled. */
@@ -79,6 +80,7 @@ function LoadedDoc({
   // Whether anything was written: a skill left changed gets its lines written again.
   const changed = useRef(false);
   const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
+  const findEmoji = useFindEmoji();
 
   const [saver] = useState(
     () =>
@@ -159,6 +161,7 @@ function LoadedDoc({
         onChange={() => saver.changed()}
         onOpenLink={onOpenLink}
         writer={writer}
+        findEmoji={findEmoji}
       />
       {skill && skill.files.length > 0 && (
         <section className="agent-skill-files">

@@ -5,6 +5,7 @@ import type { Reader } from "../conflicts.ts";
 import type { Writer } from "../writing.ts";
 import { BlockHandle } from "./BlockHandle.tsx";
 import { ConflictFrames } from "./ConflictFrames.tsx";
+import { type FindEmoji, PageEmojiMenu } from "./EmojiMenu.tsx";
 import { FileDrop } from "./FileDrop.tsx";
 import { ImageDialogs } from "./ImageDialogs.tsx";
 import { LinkPopover } from "./LinkPopover.tsx";
@@ -41,6 +42,8 @@ export interface PageEditorViewProps extends ImageOptions {
    * in place as a suggestion to accept or discard.
    */
   writer?: Writer;
+  /** The emoji to offer for a ":name" being typed. Without it, ":" offers nothing. */
+  findEmoji?: FindEmoji;
   className?: string;
 }
 
@@ -49,7 +52,7 @@ export type KeyHandler = (event: KeyboardEvent) => boolean;
 
 /**
  * The page editor with its toolbar (on selection, with the writing commands
- * and the bar over what they suggest), slash menu, block
+ * and the bar over what they suggest), slash menu, emoji menu, block
  * handle (drag to move, click for the block menu), table handles (insert
  * and delete rows and columns), the frames around conflict blocks and the
  * dialogs to crop or expand an image. Styles:
@@ -65,6 +68,7 @@ export function PageEditorView({
   openToggles,
   onTogglesChange,
   writer,
+  findEmoji,
   className,
   imageSrc,
   addImage,
@@ -82,8 +86,9 @@ export function PageEditorView({
     callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage };
   });
   const [dropImage] = useState(() => (file: File) => (callbacks.current.addImage ?? addImage!)(file));
-  // The slash menu takes over arrow keys, Enter and Escape while it's open.
-  const keyHandler = useRef<KeyHandler>(() => false);
+  // The slash and emoji menus take over arrow keys, Enter and Escape while they're open.
+  const slashKeys = useRef<KeyHandler>(() => false);
+  const emojiKeys = useRef<KeyHandler>(() => false);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +101,7 @@ export function PageEditorView({
         rerender();
         if (created) callbacks.current.onChange?.(created);
       },
-      handleKeyDown: (event) => keyHandler.current(event),
+      handleKeyDown: (event) => slashKeys.current(event) || emojiKeys.current(event),
       reader,
       openToggles,
       onTogglesChange: (open) => callbacks.current.onTogglesChange?.(open),
@@ -175,7 +180,8 @@ export function PageEditorView({
       {editor && <SelectionToolbar editor={editor} container={container} writer={writer} />}
       {editor && <SuggestionBar editor={editor} container={container} />}
       {editor && <LinkPopover editor={editor} container={container} onOpen={openLink} />}
-      {editor && <SlashMenu editor={editor} container={container} keyHandler={keyHandler} images={!!addImage} />}
+      {editor && <SlashMenu editor={editor} container={container} keyHandler={slashKeys} images={!!addImage} emoji={!!findEmoji} />}
+      {editor && findEmoji && <PageEmojiMenu editor={editor} find={findEmoji} keyHandler={emojiKeys} />}
       {editor && <BlockHandle editor={editor} container={container} />}
       {editor && <TableHandles editor={editor} container={container} />}
       {editor && <ConflictFrames editor={editor} container={container} />}
