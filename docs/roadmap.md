@@ -477,7 +477,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       People arrive in step 7, then with the person.
 - [ ] **More view types.** List and calendar, next to table and board.
 - [x] **Images, the rest.** Resizing, captions, crop, expand and download
-      (#90); an "Image" slash command and removing unused files (#188).
+      (#90); an "Image" slash command and removing unused files (#188, PR #190).
 - [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
       Notion and Slack, and inserts the emoji itself, so the Markdown stays
       plain. The same picker serves page icons and callout icons.
