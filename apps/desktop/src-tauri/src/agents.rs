@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::agent::AGENT_ICON;
+use docsync::agent::{AGENT_ICON, Skill};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
@@ -24,6 +24,15 @@ pub struct AgentSummary {
     pub description: String,
     /// An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder.
     pub icon: Option<String>,
+    /// Its skills by title, as the sidebar lists them under it.
+    pub skills: Vec<SkillSummary>,
+}
+
+/// A skill as the sidebar lists it under its agent.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SkillSummary {
+    pub id: String,
+    pub title: String,
 }
 
 /// An agent as its page shows it: who it is, its skills and its notes.
@@ -117,14 +126,25 @@ pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
         .unwrap_or_default()
         .iter()
         .filter_map(|id| ws.read_agent(id).ok())
-        .map(summary)
+        .map(|agent| summary(ws, agent))
         .collect();
     agents.sort_by_key(|agent| agent.name.to_lowercase());
     agents
 }
 
-fn summary(agent: docsync::agent::Agent) -> AgentSummary {
+fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
+    let mut skills: Vec<SkillSummary> = ws
+        .list_skills(&agent.id)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|skill| SkillSummary {
+            id: skill.id,
+            title: skill.title,
+        })
+        .collect();
+    skills.sort_by_key(|skill| skill.title.to_lowercase());
     AgentSummary {
+        skills,
         name: name(&agent),
         id: agent.id,
         description: agent.description,
@@ -165,7 +185,7 @@ pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
         })
         .collect();
     Some(AgentDetails {
-        summary: summary(agent),
+        summary: summary(ws, agent),
         skills,
         notes: ws.read_notes(id).unwrap_or_default(),
     })
@@ -375,10 +395,74 @@ pub async fn agent_set_skill_title(
     .await
 }
 
+/// The id a new skill titled `title` gets: its words in lowercase with
+/// hyphens between, as the open format wants a `name`, and a number after
+/// when the agent has one by that id. It never changes after.
+fn new_skill_id(ws: &Workspace, agent: &str, title: &str) -> String {
+    let words: Vec<String> = title
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect();
+    let mut base = words.join("-");
+    // Room for a number after it, at a hyphen.
+    if base.len() > 60 {
+        base.truncate(60);
+        base = base.trim_end_matches('-').to_string();
+    }
+    if base.is_empty() {
+        base = "skill".into();
+    }
+    let taken = |id: &str| ws.read_skill(agent, id).is_ok();
+    let mut id = base.clone();
+    let mut n = 2;
+    while taken(&id) {
+        id = format!("{base}-{n}");
+        n += 1;
+    }
+    id
+}
+
+/// Make a skill for agent `id`, titled `title`, with no instructions yet;
+/// returns its id.
+pub fn new_skill(ws: &Workspace, id: &str, title: &str) -> CmdResult<String> {
+    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("The skill needs a title.".into());
+    }
+    let skill = Skill {
+        id: new_skill_id(ws, id, title),
+        title: title.to_string(),
+        description: String::new(),
+        instructions: String::new(),
+    };
+    ws.write_skill(id, &skill).map_err(text)?;
+    Ok(skill.id)
+}
+
+/// A new skill for agent `id` ("+" beside it in the sidebar).
+#[tauri::command]
+pub async fn agent_new_skill(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    title: String,
+) -> CmdResult<String> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_new_skill", move || {
+        let skill = new_skill(&Workspace::new(engine.root()), &id, &title)?;
+        devlog::debug("app", format!("Agent {id}: made skill {skill}"));
+        edited();
+        Ok(skill)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use docsync::agent::Skill;
+    use docsync::agent::is_skill_id;
 
     #[test]
     fn agents_are_listed_by_name() {
@@ -519,5 +603,67 @@ mod tests {
         assert!(set_skill_title(&ws, &id, "reply", " ").is_err());
         assert!(set_skill_title(&ws, &id, "gone", "X").is_err());
         assert!(set_skill_title(&ws, "nobody", "reply", "X").is_err());
+    }
+
+    #[test]
+    fn the_sidebar_lists_an_agents_skills_by_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let id = ws.create_agent("Email", "").unwrap();
+        for (skill, title) in [("triage", "Triage the inbox"), ("reply", "Answer an email")] {
+            ws.write_skill(
+                &id,
+                &Skill {
+                    id: skill.into(),
+                    title: title.into(),
+                    description: String::new(),
+                    instructions: String::new(),
+                },
+            )
+            .unwrap();
+        }
+        let titles: Vec<(String, String)> = list(&ws)[0]
+            .skills
+            .iter()
+            .map(|s| (s.id.clone(), s.title.clone()))
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                ("reply".into(), "Answer an email".into()),
+                ("triage".into(), "Triage the inbox".into())
+            ]
+        );
+    }
+
+    #[test]
+    fn a_new_skill_takes_its_id_from_its_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let id = ws.create_agent("Coach", "").unwrap();
+        assert_eq!(
+            new_skill(&ws, &id, " Check the hook! ").unwrap(),
+            "check-the-hook"
+        );
+        let skill = ws.read_skill(&id, "check-the-hook").unwrap();
+        assert_eq!(
+            (
+                skill.title.as_str(),
+                skill.description.as_str(),
+                skill.instructions.as_str()
+            ),
+            ("Check the hook!", "", "")
+        );
+        assert_eq!(new_skill(&ws, &id, "Check the hook").unwrap(), "check-the-hook-2");
+        assert_eq!(new_skill(&ws, &id, "Check the hook").unwrap(), "check-the-hook-3");
+        assert_eq!(new_skill(&ws, &id, "Résumé review").unwrap(), "r-sum-review");
+        assert_eq!(new_skill(&ws, &id, "日本語").unwrap(), "skill");
+        let long = new_skill(&ws, &id, &"word ".repeat(30)).unwrap();
+        assert!(is_skill_id(&long) && long.len() <= 60, "{long}");
+        for made in ws.list_skills(&id).unwrap() {
+            assert!(is_skill_id(&made.id), "{}", made.id);
+        }
+        assert!(new_skill(&ws, &id, "  ").is_err());
+        assert!(new_skill(&ws, "nobody", "X").is_err());
     }
 }

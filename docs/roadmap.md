@@ -108,7 +108,8 @@ Right after step 4 and in this order, so both can be used daily.
       name and icon by hand, skills and notes edited in the page editor,
       the lines on what they do always the AI's.
 - [ ] **Running an agent.** Start an agent from the panel: a skill's button
-      on the pages the agent works on, or a message to it. Its changes go
+      on the pages the agent works on, "Run" on the skill's page, or a
+      message to it. Its changes go
       straight in, as the chat's do, until drafts arrive below. An agent's
       scripts need the harness's own tools for files and commands, so its
       permission requests are answered in the conversation.
@@ -124,10 +125,9 @@ Right after step 4 and in this order, so both can be used daily.
       scopes the agent may use.
 - [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
       agents; "New agent" asks which space it lives in.
-- [ ] **Skills as pages.** Each agent's skills are pages under it in the
-      sidebar, opening in the page editor; "+" beside the agent makes a new
-      one. A skill's page has "Run" and its schedule at the top
-      ([agents-design.md](agents-design.md#skills)).
+- [x] **Skills as pages.** (#184, #185) An agent's skills under it in the
+      sidebar, opening in the page editor; "+" makes a new one. "Run" and
+      the schedule on a skill's page come with the two items they need.
 - [ ] **The agent page.** A page, not tabs: its picture, name and
       description; properties in plain words (where it lives, what it asks
       first, connections, how long finished items are kept); its notes as
@@ -153,7 +153,7 @@ Right after step 4 and in this order, so both can be used daily.
       ([agents-design.md](agents-design.md#keeping-the-data-small)).
 - [ ] **First agent: email.** Triage, drafts and sending after approval.
 - [ ] **Schedules on one device.** A skill starts on set days and times,
-      shown on the skill's page.
+      shown at the top of the skill's page.
       Each schedule is tied to a device and runs only while that device is
       on with the app open; every device shows which one, and can take the
       schedule over. A missed time is caught up once. Moved up from step 9,

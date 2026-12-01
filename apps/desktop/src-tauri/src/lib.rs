@@ -220,6 +220,7 @@ pub fn run() {
             agents::agent_read,
             agents::agent_set,
             agents::agent_set_skill_title,
+            agents::agent_new_skill,
             agents::agent_write_skill,
             agents::agent_write_notes,
             agents::summary::agent_summarize,

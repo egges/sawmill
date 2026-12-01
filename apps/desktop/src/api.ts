@@ -506,6 +506,8 @@ function makeSpaceApi(workspace: string) {
     /** Give one of its skills a new title. */
     setSkillTitle: (id: string, skill: string, title: string) =>
       call<void>("agent_set_skill_title", { id, skill, title }),
+    /** Make a skill titled `title`, with no instructions yet; returns its id, which comes from the title. */
+    newSkill: (id: string, title: string) => call<string>("agent_new_skill", { id, title }),
     /** Save a skill's instructions edited from `base`; merged with a change on disk, as a page is. */
     writeSkill: (id: string, skill: string, base: string, body: string) =>
       call<TextWrite>("agent_write_skill", { id, skill, base, body }),
@@ -718,6 +720,8 @@ export interface AgentSummary {
   description: string;
   /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
   icon: string | null;
+  /** Its skills by title, as the sidebar lists them under it. */
+  skills: { id: string; title: string }[];
 }
 
 /** An agent as its page shows it. */
