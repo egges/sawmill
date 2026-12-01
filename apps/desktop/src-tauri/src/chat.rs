@@ -5,7 +5,9 @@
 //! never syncs: the questions, the answers and what the AI did for each
 //! (`steps.rs`). The window shows one at a time and lists the earlier ones.
 //! A chat is with Sawyer or with one of the space's agents
-//! (`agents.rs`), and several can be answering at once.
+//! (`agents.rs`), and several can be answering at once. A chat with an
+//! agent can also change the agent, and one that starts as "New agent"
+//! makes an agent and is with it from then on.
 //! The provider keeps each conversation itself, so a question continues
 //! its chat's, also after a restart. What the AI changes goes straight into
 //! the pages, through the app's MCP server, like an edit from another
@@ -30,6 +32,7 @@ use tauri::{AppHandle, State};
 use crate::agents;
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
+use crate::mcp::NEW_AGENT;
 use crate::tree;
 use crate::util::now_ms;
 
@@ -239,8 +242,9 @@ fn ask(
     } else {
         chat.agent
     };
-    let instructions = match &agent {
+    let instructions = match agent.as_deref() {
         None => ai::INSTRUCTIONS.into(),
+        Some(NEW_AGENT) => agents::MAKING.into(),
         Some(agent) => agents::instructions(&ws, agent)
             .ok_or("This agent isn't in the space any more.")?
             .into(),
@@ -260,6 +264,7 @@ fn ask(
         prompt: prompt(&turn.question, open.as_ref()),
         instructions,
         tools: true,
+        agent: agent.clone(),
         workspace: root.to_path_buf(),
         // Another provider knows nothing of what was said to this one.
         conversation: match chat.conversation {
@@ -271,6 +276,8 @@ fn ask(
         record: Some(record_for(root, asked)),
     };
     let mut conversation = None;
+    // The agent this chat made, if it made one.
+    let mut made = None;
     // Tool calls that haven't answered yet, by id.
     let mut calls = HashMap::new();
     let ended = ai::ask(provider, &request, stop, &mut |event| match event {
@@ -284,6 +291,9 @@ fn ask(
         }
         Event::ToolDone { id, failed, result } => {
             if let Some((name, input)) = calls.remove(&id) {
+                if name == "create_agent" && !failed {
+                    made = made_agent(&result);
+                }
                 let step = steps::step(&ws, &name, &input, &result, failed);
                 turn.steps.push(step.clone());
                 on_progress(Progress::Step { step });
@@ -299,7 +309,7 @@ fn ask(
     }
     // Read again: only this adds to it, but be sure nothing is lost.
     let mut chat = Chat::load(root, chat_id);
-    chat.agent = agent;
+    chat.agent = made.or(agent);
     if conversation.is_some() {
         chat.conversation = conversation;
         chat.provider = Some(id.to_string());
@@ -309,6 +319,12 @@ fn ask(
         crate::devlog::warn("ai", format!("Couldn't keep the chat: {e}"));
     }
     Ok(turn)
+}
+
+/// The new agent's id, from what `create_agent` answered.
+fn made_agent(result: &str) -> Option<String> {
+    let result: serde_json::Value = serde_json::from_str(result).ok()?;
+    result["id"].as_str().map(str::to_string)
 }
 
 /// The place in [`AiState`] for an answer in `chat` of the space at `root`.
@@ -705,6 +721,57 @@ mod tests {
         );
         assert_eq!(provider.asked.lock().unwrap().len(), 3);
         assert_eq!(Chat::load(root, "100").turns.len(), 2);
+    }
+
+    #[test]
+    fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
+        let dir = workspace();
+        let root = dir.path();
+        let ws = Workspace::new(root);
+        // What create_agent would have made.
+        let coach = ws.create_agent("Script coach", "").unwrap();
+        let made = |failed: bool| Scripted {
+            events: vec![
+                Event::Tool {
+                    id: "t1".into(),
+                    name: "create_agent".into(),
+                    input: json!({"name": "Script coach"}),
+                },
+                Event::ToolDone {
+                    id: "t1".into(),
+                    failed,
+                    result: json!({ "id": coach }).to_string(),
+                },
+            ],
+            ..Scripted::default()
+        };
+        let ask_in = |provider: &Scripted, chat: &str, agent: Option<&str>| {
+            ask(
+                provider,
+                root,
+                chat,
+                agent,
+                "Hi".into(),
+                None,
+                &Stop::default(),
+                &mut |_| {},
+            )
+            .unwrap()
+        };
+
+        // Until it's made, the chat is for making one.
+        let refused = made(true);
+        ask_in(&refused, "100", Some(NEW_AGENT));
+        assert_eq!(refused.asked.lock().unwrap()[0].3, agents::MAKING);
+        assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(NEW_AGENT));
+
+        let provider = made(false);
+        let turn = ask_in(&provider, "100", None);
+        assert_eq!(turn.steps[0].did, "Made the agent");
+        assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(coach.as_str()));
+        ask_in(&provider, "100", None);
+        let asked = provider.asked.lock().unwrap();
+        assert_eq!(asked[1].3, agents::instructions(&ws, &coach).unwrap());
     }
 
     #[test]

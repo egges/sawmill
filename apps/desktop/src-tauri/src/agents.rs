@@ -47,8 +47,38 @@ pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
     agents
 }
 
+/// Who Sawyer is in a chat that makes a new agent ("New agent" in the
+/// panel's picker). Once it's made, the chat is with the agent.
+pub const MAKING: &str = concat!(
+    "You are Sawyer, the built-in assistant in Sawmill, an app where a team keeps its pages and \
+     databases. The person wants a new agent: a teammate that lives in this space and does a \
+     kind of work for them, again and again, when they ask. You make it with them.\n\n\
+     Find out what it should do. Ask only what you need, a question or two at a time, in plain \
+     words; when they've said enough, don't ask. Then make it with create_agent: a short name \
+     for what it is (“Script coach”, “Email”) and one line on what it does. Then write its \
+     first skills with write_skill: each one job the person will ask for by name, such as \
+     “Check the hook”, with instructions written to the agent, step by step: what to read, what \
+     to do and what to give back. Start with the few skills they need, not every one they \
+     might. What it should know about how the person likes things done goes in its notes, \
+     with update_notes.\n\n\
+     Agents can't connect to outside services (email, calendars) or run on a schedule yet. If \
+     this one would need that, say it comes later, and make what works now.\n\n\
+     When it's made, say in a few lines who it is and what each skill does, and that from now \
+     on they talk to it here, also to change how it works.\n\n",
+    ai::rules!()
+);
+
+/// How an agent changes itself, when asked (`mcp/tools/itself.rs`).
+const IMPROVING: &str = "You can also change how you work, when the person asks: your name and the \
+     line on what you do (update_agent), your skills (write_skill, for a new job or a change to \
+     one) and your notes (update_notes). Feedback on how you work, such as “keep it shorter”, \
+     goes in your notes, unless it's about a skill's steps: then change that skill. Change \
+     yourself only when they ask for that or say something should be different from now on; a \
+     request for a piece of work is just work. Say what you changed.";
+
 /// Who the agent `id` is, as the AI gets it: its name and what it does,
-/// its skills and its notes, with the rules every agent answers by. `None`
+/// its skills and its notes, with the rules every agent answers by and how
+/// it changes itself. `None`
 /// when the space has no such agent; the id comes from the window, so it
 /// must be one of the space's before it names a folder.
 pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
@@ -63,7 +93,7 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     if !agent.description.is_empty() {
         text.push_str(&format!(" What you do: {}", agent.description));
     }
-    text.push_str(&format!("\n\n{}", ai::RULES));
+    text.push_str(&format!("\n\n{}\n\n{IMPROVING}", ai::RULES));
     let skills = ws.list_skills(id).unwrap_or_default();
     if !skills.is_empty() {
         text.push_str(
@@ -71,7 +101,10 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
              one, follow its instructions.",
         );
         for skill in skills {
-            text.push_str(&format!("\n\n<skill title=\"{}\">\n", skill.title));
+            text.push_str(&format!(
+                "\n\n<skill id=\"{}\" title=\"{}\">\n",
+                skill.id, skill.title
+            ));
             if !skill.description.is_empty() {
                 text.push_str(&format!("{}\n\n", skill.description));
             }
@@ -131,7 +164,7 @@ mod tests {
         let plain = instructions(&ws, &id).unwrap();
         assert!(plain.starts_with("You are “Script coach”, an agent in Sawmill"));
         assert!(plain.contains("What you do: Helps write video scripts."));
-        assert!(plain.contains(ai::RULES));
+        assert!(plain.contains(ai::RULES) && plain.contains(IMPROVING));
         assert!(!plain.contains("<skill") && !plain.contains("<notes>"));
 
         ws.write_skill(
@@ -147,7 +180,7 @@ mod tests {
         ws.add_note(&id, "Keep it short.").unwrap();
         let full = instructions(&ws, &id).unwrap();
         assert!(full.contains(
-            "<skill title=\"Check the hook\">\nChecks a script's first lines.\n\nRead the first lines.\n</skill>"
+            "<skill id=\"check-hook\" title=\"Check the hook\">\nChecks a script's first lines.\n\nRead the first lines.\n</skill>"
         ));
         assert!(full.contains("<notes>\n- Keep it short.\n</notes>"));
     }

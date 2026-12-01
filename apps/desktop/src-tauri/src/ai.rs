@@ -87,6 +87,9 @@ pub struct Request {
     /// Whether it gets the workspace's tools (the app's MCP server,
     /// `mcp.rs`). Without them it can only answer.
     pub tools: bool,
+    /// With the tools: the agent asked, which may change itself too, by
+    /// id, or [`crate::mcp::NEW_AGENT`] for one still to be made.
+    pub agent: Option<String>,
     /// The workspace it works in.
     pub workspace: PathBuf,
     pub conversation: Conversation,
@@ -146,6 +149,8 @@ macro_rules! rules {
          [Title](../<page id>/page.md). When you created or changed a page, say which one."
     };
 }
+
+pub(crate) use rules;
 
 pub const RULES: &str = rules!();
 
@@ -435,6 +440,7 @@ pub async fn ai_ask(
         prompt,
         instructions: INSTRUCTIONS.into(),
         tools: true,
+        agent: None,
         workspace,
         conversation: Conversation::Once,
         record: None,

@@ -96,6 +96,36 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
         }
         "update_row" => about_page("Changed the row", &input["row"], true),
         "query_database" => about_database("Read the database".to_string(), &input["database"], false),
+        // The agent itself, which has no page to open (yet).
+        "create_agent" => Step {
+            what: input["name"].as_str().map(str::to_string),
+            changed: true,
+            ..only("Made the agent")
+        },
+        "update_agent" => Step {
+            changed: true,
+            ..only(match input["name"].as_str() {
+                Some(_) => "Renamed itself",
+                None => "Changed what it does",
+            })
+        },
+        "write_skill" => Step {
+            what: input["title"].as_str().map(str::to_string),
+            changed: true,
+            ..only(if result["new"] == false {
+                "Changed the skill"
+            } else {
+                "Added the skill"
+            })
+        },
+        "update_notes" => Step {
+            changed: true,
+            ..only(if input["add"].is_string() {
+                "Added a note"
+            } else {
+                "Changed its notes"
+            })
+        },
         other => only(other),
     };
     if failed {
@@ -108,7 +138,7 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mcp::Server;
+    use crate::mcp::{For, Server};
     use serde_json::json;
     use std::sync::Arc;
 
@@ -121,6 +151,10 @@ mod tests {
 
     impl Space {
         fn new() -> Self {
+            Self::working_for(For::Anyone)
+        }
+
+        fn working_for(who: For) -> Self {
             let dir = tempfile::tempdir().unwrap();
             let git = Arc::new(crate::git::find_git().unwrap());
             docsync::SyncEngine::init(
@@ -131,7 +165,7 @@ mod tests {
             )
             .unwrap();
             Self {
-                server: Server::open(dir.path()).unwrap(),
+                server: Server::open(dir.path(), who).unwrap(),
                 dir,
             }
         }
@@ -321,6 +355,45 @@ mod tests {
         assert_eq!(
             step(&ws, "delete_page", &json!({}), "", false),
             did("delete_page", None)
+        );
+    }
+
+    #[test]
+    fn an_agent_made_and_changed() {
+        let mut space = Space::working_for(For::NewAgent);
+        let changed = |what_it_did: &str, what: Option<&str>| Step {
+            changed: true,
+            ..did(what_it_did, what)
+        };
+        let (made, _) = space.call(
+            "create_agent",
+            json!({"name": "Script coach", "description": "Helps with scripts."}),
+        );
+        assert_eq!(made, changed("Made the agent", Some("Script coach")));
+        let skill = json!({"id": "check-hook", "title": "Check the hook", "description": "", "instructions": "Read it."});
+        assert_eq!(
+            space.call("write_skill", skill.clone()).0,
+            changed("Added the skill", Some("Check the hook"))
+        );
+        assert_eq!(
+            space.call("write_skill", skill).0,
+            changed("Changed the skill", Some("Check the hook"))
+        );
+        assert_eq!(
+            space.call("update_agent", json!({"name": "Coach"})).0,
+            changed("Renamed itself", None)
+        );
+        assert_eq!(
+            space.call("update_agent", json!({"description": "Coaches."})).0,
+            changed("Changed what it does", None)
+        );
+        assert_eq!(
+            space.call("update_notes", json!({"add": "Be brief."})).0,
+            changed("Added a note", None)
+        );
+        assert_eq!(
+            space.call("update_notes", json!({"text": ""})).0,
+            changed("Changed its notes", None)
         );
     }
 }

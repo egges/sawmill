@@ -66,6 +66,12 @@ export function changedPages(steps: ChatStep[], pages: PageSummary[]): { id: str
   return changed;
 }
 
+/**
+ * Who a "New agent" chat is with until it has made the agent; then it's
+ * with that one. As the Rust side has it (`mcp::NEW_AGENT`).
+ */
+export const NEW_AGENT = "new";
+
 /** A name for a new chat: when it started, as the Rust side expects (digits only). */
 export function newChatId(now = Date.now()): string {
   return String(now).padStart(13, "0");

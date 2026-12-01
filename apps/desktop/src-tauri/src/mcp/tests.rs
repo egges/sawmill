@@ -7,7 +7,7 @@ use std::sync::Arc;
 use docsync::{SyncConfig, SyncEngine, SystemClock, Workspace};
 use serde_json::{Value, json};
 
-use super::Server;
+use super::{For, Server};
 
 /// An agent connected to a new workspace.
 struct Agent {
@@ -18,11 +18,17 @@ struct Agent {
 
 impl Agent {
     fn new() -> Self {
+        Self::working_for(|_| For::Anyone)
+    }
+
+    /// Connected for whom `who` says, in the new workspace.
+    fn working_for(who: impl FnOnce(&Workspace) -> For) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let git = Arc::new(crate::git::find_git().unwrap());
         SyncEngine::init(git, dir.path(), SyncConfig::new("laptop"), Arc::new(SystemClock)).unwrap();
+        let who = who(&Workspace::new(dir.path()));
         let mut agent = Self {
-            server: Server::open(dir.path()).unwrap(),
+            server: Server::open(dir.path(), who).unwrap(),
             dir,
             next_id: 0,
         };
@@ -658,5 +664,172 @@ fn shows_a_page_in_the_app_when_it_is_open_on_the_workspace() {
             .filter(|line| line.contains("Roadmap"))
             .count(),
         1
+    );
+}
+
+/// The names of the tools the server lists.
+fn tool_names(agent: &mut Agent) -> Vec<String> {
+    let tools = agent.request("tools/list", json!({}));
+    tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn only_an_agent_can_change_itself() {
+    let mut anyone = Agent::new();
+    let names = tool_names(&mut anyone);
+    for tool in ["create_agent", "update_agent", "write_skill", "update_notes"] {
+        assert!(!names.iter().any(|name| name == tool), "{tool}");
+        let reply = anyone.request("tools/call", json!({ "name": tool, "arguments": {} }));
+        assert_eq!(reply["error"]["code"], -32602, "{tool}");
+    }
+
+    // Only an agent of the workspace, by an id that names its folder.
+    let dir = tempfile::tempdir().unwrap();
+    let git = Arc::new(crate::git::find_git().unwrap());
+    SyncEngine::init(git, dir.path(), SyncConfig::new("laptop"), Arc::new(SystemClock)).unwrap();
+    for id in ["nosuchagent0", "../..", ""] {
+        assert!(Server::open(dir.path(), For::Agent(id.into())).is_err(), "{id}");
+    }
+}
+
+#[test]
+fn a_new_agent_is_made_then_changed() {
+    let mut agent = Agent::working_for(|_| For::NewAgent);
+    let names = tool_names(&mut agent);
+    assert!(
+        names.ends_with(&["create_agent", "update_agent", "write_skill", "update_notes"].map(String::from))
+    );
+    let skill = json!({
+        "id": "check-hook",
+        "title": "Check the hook",
+        "description": "Checks a script's first lines.",
+        "instructions": "Read the first lines.\n\n",
+    });
+    assert_eq!(
+        agent.call("write_skill", skill.clone()).unwrap_err(),
+        "Make the agent first, with create_agent."
+    );
+
+    let made = agent.ask(
+        "create_agent",
+        json!({ "name": " Script coach ", "description": "Helps write video scripts." }),
+    );
+    let id = made["id"].as_str().unwrap().to_string();
+    let ws = agent.ws();
+    let coach = ws.read_agent(&id).unwrap();
+    assert_eq!(
+        (coach.name.as_str(), coach.description.as_str()),
+        ("Script coach", "Helps write video scripts.")
+    );
+    // Once only, and then the tool isn't listed any more.
+    assert!(
+        agent
+            .call("create_agent", json!({ "name": "Another", "description": "" }))
+            .is_err()
+    );
+    assert!(!tool_names(&mut agent).contains(&"create_agent".to_string()));
+    assert_eq!(ws.list_agents().unwrap(), std::slice::from_ref(&id));
+
+    assert_eq!(agent.ask("write_skill", skill.clone())["new"], true);
+    let written = ws.read_skill(&id, "check-hook").unwrap();
+    assert_eq!(written.title, "Check the hook");
+    assert_eq!(written.instructions, "Read the first lines.\n");
+    let mut skill = skill;
+    skill["instructions"] = json!("Read the first three lines.");
+    assert_eq!(agent.ask("write_skill", skill.clone())["new"], false);
+    assert_eq!(ws.list_skills(&id).unwrap().len(), 1);
+    skill["id"] = json!("Check Hook");
+    assert!(
+        agent
+            .call("write_skill", skill)
+            .unwrap_err()
+            .contains("can't be a skill's id")
+    );
+
+    agent.ask("update_agent", json!({ "description": "Coaches scripts." }));
+    assert_eq!(ws.read_agent(&id).unwrap().description, "Coaches scripts.");
+    assert!(agent.call("update_agent", json!({ "name": " " })).is_err());
+    assert!(agent.call("update_agent", json!({})).is_err());
+    assert_eq!(ws.read_agent(&id).unwrap().name, "Script coach");
+
+    agent.ask("update_notes", json!({ "add": "Keep it short." }));
+    agent.ask("update_notes", json!({ "add": "No emoji." }));
+    assert_eq!(ws.read_notes(&id).unwrap(), "- Keep it short.\n- No emoji.\n");
+    agent.ask("update_notes", json!({ "text": "- No emoji." }));
+    assert_eq!(ws.read_notes(&id).unwrap(), "- No emoji.\n");
+    assert!(agent.call("update_notes", json!({})).is_err());
+    assert!(
+        agent
+            .call("update_notes", json!({ "add": "a", "text": "b" }))
+            .is_err()
+    );
+
+    // Each change committed whole, in the agent's name.
+    let by = "Claude Code <";
+    let history = agent.history();
+    assert!(history[0].starts_with(by) && history[0].ends_with("| Change agent notes"));
+    assert!(
+        history
+            .iter()
+            .any(|line| line.ends_with("| Create agent “Script coach”"))
+    );
+    assert!(
+        history
+            .iter()
+            .any(|line| line.ends_with("| Write skill “Check the hook”"))
+    );
+}
+
+#[test]
+fn an_agent_changes_only_itself() {
+    let mut other = None;
+    let mut agent = Agent::working_for(|ws| {
+        other = Some(ws.create_agent("Email", "").unwrap());
+        For::Agent(ws.create_agent("Script coach", "").unwrap())
+    });
+    assert!(!tool_names(&mut agent).contains(&"create_agent".to_string()));
+    assert!(
+        agent
+            .call("create_agent", json!({ "name": "Another", "description": "" }))
+            .is_err()
+    );
+    agent.ask("update_agent", json!({ "name": "Coach" }));
+    agent.ask("update_notes", json!({ "add": "Be kind." }));
+    let ws = agent.ws();
+    let other = other.unwrap();
+    assert_eq!(ws.read_agent(&other).unwrap().name, "Email");
+    assert_eq!(ws.read_notes(&other).unwrap(), "");
+    assert_eq!(ws.list_agents().unwrap().len(), 2);
+}
+
+#[test]
+fn started_with_a_folder_and_an_agent() {
+    let parse = |args: &[&str]| super::parse(args.iter().map(|arg| arg.to_string()));
+    assert_eq!(parse(&["open"]), None);
+    assert_eq!(
+        parse(&["mcp"]),
+        Some(super::Requested {
+            workspace: None,
+            who: For::Anyone
+        })
+    );
+    assert_eq!(
+        parse(&["mcp", "/w", "--agent", "new"]),
+        Some(super::Requested {
+            workspace: Some("/w".into()),
+            who: For::NewAgent
+        })
+    );
+    assert_eq!(
+        parse(&["mcp", "--agent", "abc", "/w"]),
+        Some(super::Requested {
+            workspace: Some("/w".into()),
+            who: For::Agent("abc".into())
+        })
     );
 }

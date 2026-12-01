@@ -101,11 +101,8 @@ Right after step 4 and in this order, so both can be used daily.
       entity in sync; its tables are databases that name it.
 - [x] **Agent panel.** (#161, #166) A picker with Sawyer and the space's
       agents, an "About" line, several chats answering at once.
-- [ ] **Making an agent by talking to it.** "New agent" in the panel's
-      picker starts a conversation that asks what the agent should do, then
-      writes its name, description and first skills. With an agent picked,
-      the conversation can add or change its skills and notes ("Improving:
-      Script coach"). The agent page and its list come later, below.
+- [x] **Making an agent by talking to it.** (#167) "New agent" in the
+      picker; any agent changes its own skills and notes when asked.
 - [ ] **Running an agent.** Start an agent from the panel: a skill's button
       on the pages the agent works on, or a message to it. Its changes go
       straight in, as the chat's do, until drafts arrive below. An agent's

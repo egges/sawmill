@@ -2,10 +2,12 @@
 //! and change a workspace through tools rather than by editing its files:
 //!
 //! ```text
-//! sawmill mcp [workspace folder]
+//! sawmill mcp [workspace folder] [--agent <agent id>|new]
 //! ```
 //!
-//! Without a folder it serves the workspace the app had open last. It
+//! Without a folder it serves the workspace the app had open last. Started
+//! for an agent, it also has the tools for that agent to change itself, or
+//! with `new` to make one (`tools/itself.rs`). It
 //! speaks the Model Context Protocol over stdin and stdout (one JSON-RPC
 //! message per line), so nothing else may print to stdout here.
 //!
@@ -29,6 +31,7 @@ use serde_json::{Value, json};
 use crate::commands::text;
 use crate::workspaces::{AppSettings, folder_label};
 use crate::{git, person, session};
+pub use tools::{For, NEW_AGENT};
 
 /// The protocol versions this speaks, newest first. For a server with only
 /// tools they're all the same.
@@ -37,16 +40,43 @@ const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "
 /// Who the changes are by until the client says what it's called.
 const UNNAMED_AGENT: &str = "AI";
 
-/// Whether the program was started as `sawmill mcp [workspace]`, and with
-/// which workspace.
-pub fn requested() -> Option<Option<PathBuf>> {
-    let mut args = std::env::args_os().skip(1);
-    (args.next()? == "mcp").then(|| args.next().map(PathBuf::from))
+/// What `sawmill mcp` was started with.
+#[derive(Debug, PartialEq)]
+pub struct Requested {
+    workspace: Option<PathBuf>,
+    who: For,
+}
+
+/// Whether the program was started as `sawmill mcp [workspace] [--agent
+/// <id>]`, and with what.
+pub fn requested() -> Option<Requested> {
+    parse(
+        std::env::args_os()
+            .skip(1)
+            .map(|arg| arg.to_string_lossy().into_owned()),
+    )
+}
+
+fn parse(mut args: impl Iterator<Item = String>) -> Option<Requested> {
+    if args.next()? != "mcp" {
+        return None;
+    }
+    let (mut workspace, mut agent) = (None, None);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--agent" => agent = args.next(),
+            _ => workspace = Some(PathBuf::from(arg)),
+        }
+    }
+    Some(Requested {
+        workspace,
+        who: For::from_arg(agent.as_deref()),
+    })
 }
 
 /// Serve until stdin closes. `identifier` is the app's, which names its
 /// settings folder; `resources` is where the app's own git is.
-pub fn run(identifier: &str, resources: Option<PathBuf>, workspace: Option<PathBuf>) -> Result<(), String> {
+pub fn run(identifier: &str, resources: Option<PathBuf>, requested: Requested) -> Result<(), String> {
     // The same device as the app is, so its commits are made on this one.
     let config_dir = dirs::config_dir().map(|dir| dir.join(identifier));
     let settings = config_dir
@@ -60,10 +90,11 @@ pub fn run(identifier: &str, resources: Option<PathBuf>, workspace: Option<PathB
     if let Some(dir) = resources {
         git::set_bundled_dir(dir.join("git"));
     }
-    let root = workspace
+    let root = requested
+        .workspace
         .or_else(|| settings.workspaces.first().map(|w| w.path.clone()))
         .ok_or("Which workspace? Give its folder (sawmill mcp <folder>), or open one in the app first.")?;
-    let mut server = Server::open(&root)?;
+    let mut server = Server::open(&root, requested.who)?;
     server
         .serve(std::io::stdin().lock(), std::io::stdout().lock())
         .map_err(text)
@@ -74,17 +105,27 @@ pub struct Server {
 }
 
 impl Server {
-    /// A server for the workspace in `root`, which must exist already.
-    pub fn open(root: &Path) -> Result<Self, String> {
+    /// A server for the workspace in `root`, which must exist already,
+    /// working for `who`.
+    pub fn open(root: &Path, who: For) -> Result<Self, String> {
         if !root.join(".git").exists() || !root.join(layout::WORKSPACE_FILE).is_file() {
             return Err(format!("{} isn't a workspace.", root.display()));
+        }
+        // The id names a folder: only one of the workspace's own will do.
+        if let For::Agent(id) = &who
+            && !Workspace::new(root)
+                .list_agents()
+                .unwrap_or_default()
+                .contains(id)
+        {
+            return Err(format!("The workspace has no agent “{id}”."));
         }
         let git = Arc::new(git::find_local_git()?);
         let engine =
             SyncEngine::open(git, root, session::sync_config(), Arc::new(SystemClock)).map_err(text)?;
         engine.set_person(Some(Person::agent(UNNAMED_AGENT)));
         Ok(Self {
-            tools: tools::Tools::new(engine),
+            tools: tools::Tools::new(engine, who),
         })
     }
 
@@ -115,7 +156,7 @@ impl Server {
         let result = match method {
             "initialize" => Ok(self.initialize(&message["params"])),
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({ "tools": tools::definitions() })),
+            "tools/list" => Ok(json!({ "tools": tools::definitions(self.tools.who()) })),
             "tools/call" => self.call(&message["params"]),
             _ => Err((-32601, format!("There's no method “{method}”."))),
         };

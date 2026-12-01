@@ -59,6 +59,7 @@ fn write(
         prompt: prompt(instruction, text),
         instructions: INSTRUCTIONS.into(),
         tools: false,
+        agent: None,
         workspace: workspace.to_path_buf(),
         conversation: Conversation::Once,
         // The person sees both the text and what came of it, in the page.
