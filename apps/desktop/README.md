@@ -360,8 +360,14 @@ with a line on what each does. Another choice starts a new chat; a chat
 stays with whom it started with. An agent answers as itself: its name and
 what it does, its skills (each `SKILL.md`, title and all) and its notes go
 along as its instructions (`src-tauri/src/agents.rs`), with the same
-workspace tools as Sawyer. Running it, with its run records and its
-own folder, comes next ([roadmap](../../docs/roadmap.md)). The line above
+workspace tools as Sawyer. In the same conversation it can also change
+itself when asked: its name and what it does, its skills and its notes
+(the MCP server started with `--agent <id>`, `src-tauri/src/mcp/tools/itself.rs`),
+and only itself. "New agent", last in the picker, makes one: Sawyer asks
+what it should do, then writes its name, description and first skills in
+the open space (`--agent new`), and from then on the chat is with the new
+agent. Running it, with its run records and its own folder, comes next
+([roadmap](../../docs/roadmap.md)). The line above
 the message box says what the conversation is about: the open page, or the
 space when none is.
 

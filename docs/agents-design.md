@@ -2,7 +2,7 @@
 
 **Status: being designed.** Of what is here, the files an agent is made
 of ([The format](#the-format)) and the agent panel, where an agent is
-talked to, are built. This records the format of an agent, how agents
+talked to, made and changed, are built. This records the format of an agent, how agents
 show in the window, what has been decided so far, and the questions still
 open, so the discussion can continue later. The direction it belongs to is
 in [product-design.md](product-design.md).
@@ -325,7 +325,17 @@ An agent opens as a page in the middle:
 
 - **Adding an agent** is a conversation, not a form. "New agent" asks which
   space it lives in (the one you're in by default) and what it should do,
-  then writes the first skill and asks for the connections it needs.
+  then writes the first skill and asks for the connections it needs. Built
+  on 2026-12-01 in the agent panel, in the open space and without
+  connections: Sawyer asks, makes the agent with its name, description and
+  first skills, and the chat is with the new agent from then on.
+- **Improving an agent** happens in the same conversation as its work,
+  with the same message box (decided on 2026-12-01): asked to, the agent
+  changes its own name, description, skills and notes, and nothing of
+  another agent's. The MCP server gives it those tools only for itself
+  (`sawmill mcp <folder> --agent <id>`). Its changes go straight in for
+  now; as suggestions to accept, as [Skills](#skills) has it, once drafts
+  exist.
 - **Removing one.** Pause (its schedules stop), Duplicate and Delete are in
   the `...` menu. Delete asks first, and the history keeps the files; it
   goes to the Trash once there is one.

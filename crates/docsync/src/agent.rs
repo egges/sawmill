@@ -375,6 +375,15 @@ impl Workspace {
         self.write_file(&self.agent_dir(agent).join(AGENT_NOTES), notes.as_bytes())
     }
 
+    /// Write the agent's notes whole, as changed by hand or by the agent.
+    pub fn write_notes(&self, agent: &str, notes: &str) -> Result<()> {
+        let mut notes = notes.trim().to_string();
+        if !notes.is_empty() {
+            notes.push('\n');
+        }
+        self.write_file(&self.agent_dir(agent).join(AGENT_NOTES), notes.as_bytes())
+    }
+
     // ---- runs ----------------------------------------------------------
 
     /// Write a run's record. Fields this version doesn't know stay as they
@@ -552,6 +561,10 @@ mod tests {
             ws.read_notes(&agent).unwrap(),
             "- Don't draft replies to recruiters, archive them.\n- Sign as Anna\n"
         );
+        ws.write_notes(&agent, "- Sign as Anna\n\n").unwrap();
+        assert_eq!(ws.read_notes(&agent).unwrap(), "- Sign as Anna\n");
+        ws.write_notes(&agent, " \n").unwrap();
+        assert_eq!(ws.read_notes(&agent).unwrap(), "");
     }
 
     #[test]

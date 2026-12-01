@@ -1,11 +1,14 @@
 //! The tools an agent has: search, read pages, create and update pages,
 //! show a page in the app's window, create databases, add and change rows,
 //! query databases and list backlinks. Nothing deletes: that waits for the
-//! Trash.
+//! Trash. A server started for an agent also has the tools to change that
+//! agent itself (`itself.rs`).
 //!
 //! Each change runs in one `SyncEngine::edit`, so it's committed whole, in
 //! the agent's name. Columns are named as the user sees them, never by id,
 //! and values are checked against their column's type, as the window's are.
+
+mod itself;
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -21,16 +24,29 @@ use crate::page_properties::{self, Kind, Properties};
 use crate::tree::PageSummary;
 use crate::{databases, links, search, tree};
 
+pub use itself::{For, NEW_AGENT};
+
 pub struct Tools {
     engine: SyncEngine,
     /// Each page's text as the agent last saw it. When it writes a page's
     /// whole text again, this is what it started from, so what a person
     /// changed in between is merged in rather than lost.
     seen: HashMap<String, String>,
+    /// Whom it works for: an agent can change itself.
+    who: For,
 }
 
-/// The tools as `tools/list` gives them.
-pub fn definitions() -> Value {
+/// The tools as `tools/list` gives them, for `who`.
+pub fn definitions(who: &For) -> Value {
+    let mut tools = workspace_definitions();
+    if let Value::Array(tools) = &mut tools {
+        tools.extend(itself::definitions(who));
+    }
+    tools
+}
+
+/// The tools everyone has, for the workspace.
+fn workspace_definitions() -> Value {
     let page_id = json!({ "type": "string", "description": "The page's id." });
     let cells = "an object of column name → value. Text, select and url values are strings, a \
                  number is a number, a checkbox true or false, a date \"YYYY-MM-DD\". A select \
@@ -196,11 +212,16 @@ pub fn definitions() -> Value {
 }
 
 impl Tools {
-    pub fn new(engine: SyncEngine) -> Self {
+    pub fn new(engine: SyncEngine, who: For) -> Self {
         Self {
             engine,
             seen: HashMap::new(),
+            who,
         }
+    }
+
+    pub fn who(&self) -> &For {
+        &self.who
     }
 
     pub fn engine(&self) -> &SyncEngine {
@@ -224,7 +245,7 @@ impl Tools {
             "update_row" => self.update_row(args).map(one),
             "query_database" => self.query_database(args).map(one),
             "list_backlinks" => self.list_backlinks(args).map(one),
-            _ => return None,
+            _ => return self.call_itself(name, args).map(|result| result.map(one)),
         })
     }
 

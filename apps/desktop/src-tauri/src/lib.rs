@@ -41,12 +41,12 @@ pub fn run() {
     if !updates && let Ok(version) = env!("SAWMILL_GIT_VERSION").parse() {
         context.package_info_mut().version = version;
     }
-    // `sawmill mcp [workspace]`: an MCP server on stdin and stdout for an AI
-    // agent, instead of the window (see mcp.rs).
-    if let Some(workspace) = mcp::requested() {
+    // `sawmill mcp [workspace] [--agent <id>]`: an MCP server on stdin and
+    // stdout for an AI agent, instead of the window (see mcp.rs).
+    if let Some(request) = mcp::requested() {
         let resources =
             tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default()).ok();
-        if let Err(e) = mcp::run(&context.config().identifier, resources, workspace) {
+        if let Err(e) = mcp::run(&context.config().identifier, resources, request) {
             eprintln!("{e}");
             std::process::exit(1);
         }

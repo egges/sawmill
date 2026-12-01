@@ -266,7 +266,9 @@ Decided on 2026-11-30. Each of the three columns has one job:
 What is open in the middle decides what the conversation is about. With a
 script open, the agent works on that script. With an agent open, the
 conversation changes how that agent works. The message box says which:
-"About: Ep. 42" or "Improving: Script coach".
+"About: Ep. 42" or "Improving: Script coach". Either way it is the same
+conversation and the same message box: an agent asked to work differently
+from now on changes itself wherever it is (decided on 2026-12-01).
 
 ```text
 +--------------+--------------------------------+---------------------+

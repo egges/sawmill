@@ -12,18 +12,28 @@ Follow these whenever you work in this repo.
 Several development jobs run at the same time, so each one gets its own
 git worktree; nobody edits the main checkout directly.
 
-- **Before changing any file**, make a worktree on a new branch from the
-  latest `origin/main`: `git fetch origin && git worktree add
-  .claude/worktrees/<name> -b <branch> origin/main` (or `EnterWorktree`),
-  and do all the work there. Questions that only read the code need none.
-- A new worktree has no `target/` or `node_modules`: run `npm install` in
-  `apps/desktop` and `packages/editor` before building or testing there.
-  The first Cargo build there starts from scratch.
-- **When the PR is merged**, clean up: leave the worktree, `git worktree
-  remove .claude/worktrees/<name>`, delete the branch locally and on
-  GitHub (`git branch -D <branch>`, `git push origin --delete <branch>` if
-  the merge didn't), `git worktree prune`, and `git pull` on `main` in the
-  main checkout.
+- **Before changing any file**, get a worktree on a new branch from the
+  latest `origin/main`, and do all the work there. Questions that only read
+  the code need none.
+  - **In T3 Code** (its `t3_*` tools are there): move the thread into one
+    with `t3_worktree_handoff` (`startFromOrigin: true`), so T3's own run
+    command starts the app from the same folder. A worktree made with
+    `git worktree add` is unknown to T3: its run command then starts the
+    main checkout, without the change. `t3_worktree_status` says whether
+    the thread has one.
+  - **Elsewhere:** `git fetch origin && git worktree add
+    .claude/worktrees/<name> -b <branch> origin/main` (or `EnterWorktree`).
+- A new worktree has no `target/` or `node_modules` (T3's setup script may
+  install them): run `npm install` in `apps/desktop` and `packages/editor`
+  before building or testing there. The first Cargo build there starts
+  from scratch.
+- **When the PR is merged**, clean up: leave the worktree, remove it (`git
+  worktree remove <path>`, the path `t3_worktree_status` or `git worktree
+  list` gives), delete the branch locally and on GitHub (`git branch -D
+  <branch>`, `git push origin --delete <branch>` if the merge didn't),
+  `git worktree prune`, and `git pull` on `main` in the main checkout. The
+  main checkout's `npm install` may be behind after a pull that added
+  packages: run it there too.
 
 ## Code quality: the housekeeping skill
 
@@ -214,6 +224,10 @@ git worktree; nobody edits the main checkout directly.
   commits they are.
 - `mcp/tests.rs` drives the server with the messages a client sends
   (`Agent::ask`); add a tool's cases there.
+- `--agent <id>` after the folder adds the tools an agent changes itself
+  with (`mcp/tools/itself.rs`), `--agent new` the one that makes it first.
+  Claude Code lists the tools once, at the start, so a server for a new
+  agent lists them all and the agent's own refuse until it's made.
 
 ## Trying Claude Code from the app
 

@@ -236,10 +236,11 @@ impl ClaudeCode {
         // The workspace's tools, and those without asking.
         if request.tools {
             let server = std::env::current_exe().map_err(|e| e.to_string())?;
-            let servers = json!({ "mcpServers": { SERVER: {
-                "command": server,
-                "args": ["mcp", request.workspace],
-            } } });
+            let mut args = vec![json!("mcp"), json!(request.workspace)];
+            if let Some(agent) = &request.agent {
+                args.extend([json!("--agent"), json!(agent)]);
+            }
+            let servers = json!({ "mcpServers": { SERVER: { "command": server, "args": args } } });
             command.args([
                 "--mcp-config",
                 &servers.to_string(),
@@ -647,6 +648,7 @@ esac
                 prompt: "How many pages are there?".into(),
                 instructions: INSTRUCTIONS.into(),
                 tools: true,
+                agent: None,
                 workspace: workspace.to_path_buf(),
                 conversation,
                 record: None,
@@ -694,6 +696,17 @@ esac
             assert_eq!(after(&arguments, "--system-prompt"), INSTRUCTIONS);
             // A question on its own leaves no session behind.
             assert!(arguments.iter().any(|a| a == "--no-session-persistence"));
+
+            // An agent's server, which has its own tools too.
+            let mut request = request(workspace.path(), Conversation::Once);
+            request.agent = Some("abc".into());
+            installed.ask(&request);
+            let arguments = installed.arguments();
+            let servers: Value = serde_json::from_str(after(&arguments, "--mcp-config")).unwrap();
+            assert_eq!(
+                servers["mcpServers"]["sawmill"]["args"],
+                json!(["mcp", workspace.path(), "--agent", "abc"])
+            );
         }
 
         #[test]

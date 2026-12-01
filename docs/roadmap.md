@@ -101,11 +101,15 @@ Right after step 4 and in this order, so both can be used daily.
       entity in sync; its tables are databases that name it.
 - [x] **Agent panel.** (#161, #166) A picker with Sawyer and the space's
       agents, an "About" line, several chats answering at once.
-- [ ] **Making an agent by talking to it.** "New agent" in the panel's
-      picker starts a conversation that asks what the agent should do, then
-      writes its name, description and first skills. With an agent picked,
-      the conversation can add or change its skills and notes ("Improving:
-      Script coach"). The agent page and its list come later, below.
+- [x] **Making an agent by talking to it.** (#167) "New agent" in the
+      picker; any agent changes its own skills and notes when asked.
+- [ ] **Agent settings.** A settings page for each agent, opened from the
+      panel's picker: its name, icon (with the page icons' picker) and the
+      line on what it does, changed by hand. Its instructions are there to
+      read: each skill whole, also one spread over several files (a
+      `SKILL.md` with the files it points to beside it, as the open Agent
+      Skills format allows), and its notes. The agent page below grows from
+      it.
 - [ ] **Running an agent.** Start an agent from the panel: a skill's button
       on the pages the agent works on, or a message to it. Its changes go
       straight in, as the chat's do, until drafts arrive below. An agent's
@@ -457,6 +461,13 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
       Notion and Slack, and inserts the emoji itself, so the Markdown stays
       plain. The same picker serves page icons and callout icons.
+- [ ] **Coloured text and backgrounds.** A colour for the text or its
+      background, from the formatting toolbar and the "turn into" menu, as
+      in Notion: a few named colours (gray, brown, orange, yellow, green,
+      blue, purple, pink, red) that read in light and dark mode, on a piece
+      of text or a whole block. The Markdown keeps a name, not a value (an
+      inline HTML tag, to be settled in [markdown.md](markdown.md)), so
+      other apps still show the text.
 
 ### History
 

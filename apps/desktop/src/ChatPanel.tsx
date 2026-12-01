@@ -1,6 +1,8 @@
 // The agent panel, the AI chat: talk to Sawyer, the built-in assistant, or
 // one of the space's agents about what's open, or have pages, databases and rows
-// made or changed. It opens from a round button in the window's corner
+// made or changed. "New agent" makes an agent by talking about what it should
+// do; the chat is with that agent from then on, and any agent can be asked to
+// change how it works in the same way. It opens from a round button in the window's corner
 // (ChatButton), as a window floating over the page or a panel beside it,
 // whichever the person chose. Chats are kept on this device by the Rust
 // side (src-tauri/src/chat.rs); the earlier ones are a click away, and
@@ -11,6 +13,7 @@ import {
   Bot,
   ChevronDown,
   FileText,
+  Plus,
   History,
   PanelRight,
   PanelRightClose,
@@ -26,6 +29,7 @@ import { type AgentSummary, type ChatSummary, type ChatTurn, type PageSummary, e
 import { SpaceContext, useSpace } from "./space.ts";
 import {
   Answers,
+  NEW_AGENT,
   answerHtml,
   changedPages,
   chatWhen,
@@ -146,8 +150,15 @@ export function ChatPanel(props: ChatPanelProps) {
     input.current?.focus();
   };
 
-  const listChats = () => chatApi.list().then((found) => setChats(found.chats), () => {});
   const listAgents = () => chatApi.agents().then(setAgents, () => {});
+  // The chats again, and who the one showing is with: a "New agent" chat
+  // is with the agent it made once it has.
+  const relist = () =>
+    chatApi.list().then((found) => {
+      setChats(found.chats);
+      const now = found.chats.find((c) => c.id === showing.current);
+      if (now) setAgent(now.agent);
+    }, () => {});
 
   useEffect(() => {
     chatApi.list().then((found) => {
@@ -167,7 +178,9 @@ export function ChatPanel(props: ChatPanelProps) {
     () =>
       answers.onEnded((answered) => {
         if (answered.workspace !== workspace) return;
-        void listChats();
+        // An agent may have been made or changed itself.
+        void listAgents();
+        void relist();
         if (answered.chat !== showing.current) return;
         if ("turn" in answered) {
           const turn = answered.turn;
@@ -240,7 +253,8 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const shown = [...(turns ?? []), ...(writing ? [writing] : [])];
   const listed = chatsWithAnswers(chats ?? [], allWriting, workspace);
-  const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? "An agent";
+  const agentName = (id: string) =>
+    id === NEW_AGENT ? "New agent" : (agents.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
   const about = page ? props.pages.find((p) => p.id === page)?.title || "Untitled" : props.spaceName;
 
@@ -309,6 +323,17 @@ export function ChatPanel(props: ChatPanelProps) {
                           }}
                         />
                       ))}
+                      <div className="menu-separator" role="separator" />
+                      <PickerItem
+                        name="New agent"
+                        line="Say what it should do, and it's made for you"
+                        icon={<Plus size={14} />}
+                        selected={agent === NEW_AGENT}
+                        onPick={() => {
+                          choose(NEW_AGENT);
+                          close();
+                        }}
+                      />
                     </>
                   )}
                 </Popover>
@@ -387,9 +412,17 @@ export function ChatPanel(props: ChatPanelProps) {
               {turns && !shown.length && (
                 <div className="chat-empty">
                   <span className="choice-icon tint-accent" aria-hidden>
-                    {agent ? <Bot size={20} /> : <Sparkles size={20} />}
+                    {agent === NEW_AGENT ? <Plus size={20} /> : agent ? <Bot size={20} /> : <Sparkles size={20} />}
                   </span>
-                  {ai && agent ? (
+                  {ai && agent === NEW_AGENT ? (
+                    <>
+                      <h2>Make a new agent</h2>
+                      <p>
+                        Say what it should do. It's set up in this space with a name and its first skills, and you can
+                        talk to it here from then on.
+                      </p>
+                    </>
+                  ) : ai && agent ? (
                     <>
                       <h2>Talk to {who}</h2>
                       <p>{agents.find((a) => a.id === agent)?.description || "Ask it in your own words."}</p>
@@ -432,7 +465,7 @@ export function ChatPanel(props: ChatPanelProps) {
               ref={input}
               rows={1}
               value={draft}
-              placeholder={ai ? `Ask ${who}…` : "Connect an AI to ask"}
+              placeholder={!ai ? "Connect an AI to ask" : agent === NEW_AGENT ? "What should it do?" : `Ask ${who}…`}
               aria-label="Your question"
               disabled={!ai}
               onChange={(e) => setDraft(e.target.value)}
