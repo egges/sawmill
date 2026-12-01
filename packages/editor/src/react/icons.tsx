@@ -140,6 +140,14 @@ export const TurnIntoIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const ColorIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 20h16" />
+    <path d="m6 16 6-12 6 12" />
+    <path d="M8 12h8" />
+  </Icon>
+);
+
 export const ChevronRightIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="m9 18 6-6-6-6" />

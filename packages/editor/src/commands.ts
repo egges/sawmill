@@ -33,6 +33,7 @@ import {
 import { itemAtCursor, itemToText, setListType } from "./lists.ts";
 import { prepareForSave } from "./markdown.ts";
 import { wrapInCallout } from "./callouts.ts";
+import { type TextColor, setColor } from "./colors.ts";
 import { setToggle, toggleAtCursor, toggleToBlocks } from "./toggles.ts";
 import {
   type TableCell,
@@ -160,6 +161,21 @@ export function createCommands(editor: Editor) {
   return {
     toggle(format: InlineFormat): boolean {
       return run(TOGGLES[format].key);
+    },
+
+    /** Colours the selected text (see colors.ts), or takes its colour away (`null`). */
+    setColor(color: TextColor | null): boolean {
+      const v = view();
+      const { from, to, empty } = v.state.selection;
+      if (empty) return false;
+      v.dispatch(setColor(v.state, from, to, color));
+      return true;
+    },
+
+    /** Colours all the text in the block, or takes its colour away (`null`). */
+    colorBlock(block: Block, color: TextColor | null): void {
+      const v = view();
+      v.dispatch(setColor(v.state, block.pos, block.pos + block.node.nodeSize, color));
     },
 
     /** Sets the link on the selection, or removes it when `href` is empty. */

@@ -109,6 +109,12 @@ git worktree; nobody edits the main checkout directly.
 - Milkdown's `remarkLineBreak` also runs before our remark plugins: a
   soft line break inside a paragraph is already a `break` node there, not
   `\n` in the text (see `groupCallouts` in callouts.ts).
+- Milkdown's own `text` handler (core's `remarkHandlers`) writes spaces at
+  the end of a piece of text as they are, so a piece that's only spaces at
+  the start of a line (" " before bold) was lost on reading back; our house
+  style wraps it (`spacesAtLineStart` in markdown.ts). A new kind of inline
+  node for remark (a colour's `textColor`) needs a `handlers` entry there
+  too (colors.ts).
 - To write a marker remark would escape (`[!NOTE]`), add it as an `html`
   node in `toMarkdown`, and use a `join` rule for what follows it.
 - State that isn't part of the page (whether a toggle is open, an AI

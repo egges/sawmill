@@ -232,6 +232,8 @@ fn instructions(workspace: &str) -> String {
          and math ($x$) aren't drawn: they show as typed.\n\
          - A callout is a quote whose first line holds only its marker: `> [!NOTE]`, `> [!TIP]`, \
          `> [!IMPORTANT]`, `> [!WARNING]` or `> [!CAUTION]`.\n\
+         - Coloured text is `<span color=\"red\">text</span>`, with gray, brown, orange, yellow, \
+         green, blue, purple, pink or red; add `_bg` (`red_bg`) for a coloured background instead.\n\
          - A toggle (a line with blocks folded under it) is `<details>`, then \
          `<summary>The line</summary>`, a blank line, the folded blocks as Markdown, a blank \
          line and `</details>`. Formatting inside `<summary>` is HTML (`<strong>`, `<em>`, \

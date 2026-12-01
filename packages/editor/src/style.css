@@ -27,6 +27,25 @@
   --page-callout-warning: #9a5600;
   --page-callout-caution: #b42f25;
   --page-callout-other: #5f6b85;
+  /* Coloured text and backgrounds (colors.ts): the brand's page colours. */
+  --page-color-gray: #5f6b85;
+  --page-color-gray-bg: #eeeee7;
+  --page-color-brown: #7d5a45;
+  --page-color-brown-bg: #f2e9e2;
+  --page-color-orange: #b5531a;
+  --page-color-orange-bg: #fbe9dc;
+  --page-color-yellow: #9a5600;
+  --page-color-yellow-bg: #fff2d9;
+  --page-color-green: #1b6b43;
+  --page-color-green-bg: #e0f2e7;
+  --page-color-blue: #255f9c;
+  --page-color-blue-bg: #e3edf8;
+  --page-color-purple: #6b4fa0;
+  --page-color-purple-bg: #eee8f7;
+  --page-color-pink: #a33d7a;
+  --page-color-pink-bg: #f9e6f0;
+  --page-color-red: #b42f25;
+  --page-color-red-bg: #fbe6e3;
   --page-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --page-font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
   /* For the editor's menus and labels; the text itself uses --page-font. */
@@ -73,6 +92,24 @@
   --page-callout-warning: #fca311;
   --page-callout-caution: #ff8a7a;
   --page-callout-other: #9aa3b8;
+  --page-color-gray: #9aa3b8;
+  --page-color-gray-bg: #25324f;
+  --page-color-brown: #c9a48c;
+  --page-color-brown-bg: #33281f;
+  --page-color-orange: #f5a06a;
+  --page-color-orange-bg: #3d2617;
+  --page-color-yellow: #fca311;
+  --page-color-yellow-bg: #3a2b14;
+  --page-color-green: #5fd39a;
+  --page-color-green-bg: #16352b;
+  --page-color-blue: #7fb4f0;
+  --page-color-blue-bg: #17294a;
+  --page-color-purple: #b9a0ee;
+  --page-color-purple-bg: #2a2347;
+  --page-color-pink: #f29ac8;
+  --page-color-pink-bg: #3a1e33;
+  --page-color-red: #ff8a7a;
+  --page-color-red-bg: #3a1e1f;
   --page-hl-keyword: #ff8a7a;
   --page-hl-string: #5fd39a;
   --page-hl-comment: #9aa3b8;
@@ -106,6 +143,24 @@
     --page-callout-warning: #fca311;
     --page-callout-caution: #ff8a7a;
     --page-callout-other: #9aa3b8;
+    --page-color-gray: #9aa3b8;
+    --page-color-gray-bg: #25324f;
+    --page-color-brown: #c9a48c;
+    --page-color-brown-bg: #33281f;
+    --page-color-orange: #f5a06a;
+    --page-color-orange-bg: #3d2617;
+    --page-color-yellow: #fca311;
+    --page-color-yellow-bg: #3a2b14;
+    --page-color-green: #5fd39a;
+    --page-color-green-bg: #16352b;
+    --page-color-blue: #7fb4f0;
+    --page-color-blue-bg: #17294a;
+    --page-color-purple: #b9a0ee;
+    --page-color-purple-bg: #2a2347;
+    --page-color-pink: #f29ac8;
+    --page-color-pink-bg: #3a1e33;
+    --page-color-red: #ff8a7a;
+    --page-color-red-bg: #3a1e1f;
     --page-hl-keyword: #ff8a7a;
     --page-hl-string: #5fd39a;
     --page-hl-comment: #9aa3b8;
@@ -880,6 +935,36 @@
 .page-toolbar .page-ai-menu button.active { color: var(--page-text); background: var(--page-menu-hover); }
 .page-ai-menu-icon { display: inline-grid; place-items: center; width: 18px; flex: none; color: var(--page-muted); }
 .page-ai-menu-row > button > svg { color: var(--page-muted); }
+
+/* Coloured text and backgrounds (colors.ts), and the colour menu's swatches. */
+.page-editor [color="gray"] { color: var(--page-color-gray); }
+.page-editor [color="brown"] { color: var(--page-color-brown); }
+.page-editor [color="orange"] { color: var(--page-color-orange); }
+.page-editor [color="yellow"] { color: var(--page-color-yellow); }
+.page-editor [color="green"] { color: var(--page-color-green); }
+.page-editor [color="blue"] { color: var(--page-color-blue); }
+.page-editor [color="purple"] { color: var(--page-color-purple); }
+.page-editor [color="pink"] { color: var(--page-color-pink); }
+.page-editor [color="red"] { color: var(--page-color-red); }
+.page-editor [color="gray_bg"] { background: var(--page-color-gray-bg); }
+.page-editor [color="brown_bg"] { background: var(--page-color-brown-bg); }
+.page-editor [color="orange_bg"] { background: var(--page-color-orange-bg); }
+.page-editor [color="yellow_bg"] { background: var(--page-color-yellow-bg); }
+.page-editor [color="green_bg"] { background: var(--page-color-green-bg); }
+.page-editor [color="blue_bg"] { background: var(--page-color-blue-bg); }
+.page-editor [color="purple_bg"] { background: var(--page-color-purple-bg); }
+.page-editor [color="pink_bg"] { background: var(--page-color-pink-bg); }
+.page-editor [color="red_bg"] { background: var(--page-color-red-bg); }
+.page-editor .ProseMirror [color$="_bg"] { border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.page-menu-heading {
+  padding: 8px 10px 4px;
+  font: 600 12px var(--page-font-ui);
+  text-transform: uppercase;
+  color: var(--page-muted);
+}
+.page-color-swatch { color: var(--page-text); font-size: 14px; }
+.page-toolbar-color { font-weight: 600; }
+.page-toolbar-color span[aria-hidden] { font-size: 10px; font-weight: 400; color: var(--page-muted); }
 
 /* --- Blocks: the handle, its menu, dragging and selected blocks ------------ */
 
