@@ -483,7 +483,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
       Notion and Slack, and inserts the emoji itself, so the Markdown stays
       plain. The same picker serves page icons and callout icons.
-- [x] **Coloured text and backgrounds.** (#183)
+- [x] **Coloured text and backgrounds.** (#183, PR #186)
 
 ### History
 
