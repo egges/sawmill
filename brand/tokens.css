@@ -41,6 +41,26 @@
   --sawmill-info: #255f9c;
   --sawmill-info-soft: #e3edf8;
 
+  /* Page colours: text people colour in a page, and its backgrounds. */
+  --sawmill-page-gray: #5f6b85;
+  --sawmill-page-gray-bg: #eeeee7;
+  --sawmill-page-brown: #7d5a45;
+  --sawmill-page-brown-bg: #f2e9e2;
+  --sawmill-page-orange: #b5531a;
+  --sawmill-page-orange-bg: #fbe9dc;
+  --sawmill-page-yellow: #9a5600;
+  --sawmill-page-yellow-bg: #fff2d9;
+  --sawmill-page-green: #1b6b43;
+  --sawmill-page-green-bg: #e0f2e7;
+  --sawmill-page-blue: #255f9c;
+  --sawmill-page-blue-bg: #e3edf8;
+  --sawmill-page-purple: #6b4fa0;
+  --sawmill-page-purple-bg: #eee8f7;
+  --sawmill-page-pink: #a33d7a;
+  --sawmill-page-pink-bg: #f9e6f0;
+  --sawmill-page-red: #b42f25;
+  --sawmill-page-red-bg: #fbe6e3;
+
   /* Fonts. The wordmark itself is outlined in the logo files. */
   --sawmill-font-ui: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --sawmill-font-display: "Fraunces Variable", "Fraunces", Georgia, serif;
@@ -89,4 +109,23 @@
   --sawmill-danger-soft: #3a1e1f;
   --sawmill-info: #7fb4f0;
   --sawmill-info-soft: #17294a;
+
+  --sawmill-page-gray: #9aa3b8;
+  --sawmill-page-gray-bg: #25324f;
+  --sawmill-page-brown: #c9a48c;
+  --sawmill-page-brown-bg: #33281f;
+  --sawmill-page-orange: #f5a06a;
+  --sawmill-page-orange-bg: #3d2617;
+  --sawmill-page-yellow: #fca311;
+  --sawmill-page-yellow-bg: #3a2b14;
+  --sawmill-page-green: #5fd39a;
+  --sawmill-page-green-bg: #16352b;
+  --sawmill-page-blue: #7fb4f0;
+  --sawmill-page-blue-bg: #17294a;
+  --sawmill-page-purple: #b9a0ee;
+  --sawmill-page-purple-bg: #2a2347;
+  --sawmill-page-pink: #f29ac8;
+  --sawmill-page-pink-bg: #3a1e33;
+  --sawmill-page-red: #ff8a7a;
+  --sawmill-page-red-bg: #3a1e1f;
 }

@@ -21,6 +21,7 @@ import { placeholderPlugin } from "./placeholder.ts";
 import { lists } from "./lists.ts";
 import { openOnly, openToggles, toggles } from "./toggles.ts";
 import { callouts } from "./callouts.ts";
+import { colors } from "./colors.ts";
 import { type ImageOptions, imagesPlugin } from "./images.ts";
 import { SaveRefusedError, findLostContent } from "./check.ts";
 import { codeBlocks } from "./code/index.ts";
@@ -129,6 +130,7 @@ async function createMilkdown(
     .use(lists)
     .use(toggles)
     .use(callouts)
+    .use(colors)
     .use(tableWidthsPlugins)
     .use(codeBlocks)
     .use(history)

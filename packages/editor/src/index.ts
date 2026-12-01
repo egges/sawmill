@@ -13,6 +13,7 @@ export type { Suggestion, Writer, WritingCommand, WritingTarget } from "./writin
 export { BLOCK_KEYS, blockAt, isContainer, blockStartingAt, dropTargets, selectedBlock, setDragging } from "./blocks.ts";
 export { indent, outdent } from "./lists.ts";
 export { CALLOUT_TYPES, setCalloutType } from "./callouts.ts";
+export type { TextColor } from "./colors.ts";
 export { EMPTY_TOGGLE_HINT, isFolded, openOnly, openToggles, setFolded } from "./toggles.ts";
 export type { Block, DropTarget } from "./blocks.ts";
 export {

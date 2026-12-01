@@ -3,7 +3,9 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 import { type InlineFormat, formatState } from "../commands.ts";
 import type { PageEditor } from "../editor.ts";
 import { type Writer, writingSuggestion, writingTarget } from "../writing.ts";
+import { colorAt } from "../colors.ts";
 import { AiMenu } from "./AiMenu.tsx";
+import { ColorMenu } from "./ColorMenu.tsx";
 import { BLOCKS } from "./blocks.ts";
 import { firstLine } from "./geometry.ts";
 import { SparklesIcon } from "./icons.tsx";
@@ -34,6 +36,7 @@ export function SelectionToolbar({ editor, container, writer }: {
   const { selection } = view.state;
   const [turnIntoOpen, setTurnIntoOpen] = useState(false);
   const [aiMenuOpen, setAiMenuOpen] = useState(false);
+  const [colorMenuOpen, setColorMenuOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState<string | null>(null);
   // The instruction being typed for "Ask AI…".
   const [askDraft, setAskDraft] = useState<string | null>(null);
@@ -41,6 +44,7 @@ export function SelectionToolbar({ editor, container, writer }: {
   const askInput = useRef<HTMLInputElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const turnIntoMenu = useRef<HTMLDivElement>(null);
+  const colorMenu = useRef<HTMLDivElement>(null);
   const format = formatState(view.state);
 
   const canWrite = !!writer && writingTarget(view.state) !== null;
@@ -59,6 +63,7 @@ export function SelectionToolbar({ editor, container, writer }: {
   useEffect(() => {
     setTurnIntoOpen(false);
     setAiMenuOpen(false);
+    setColorMenuOpen(false);
   }, [selectionKey]);
   useEffect(() => {
     if (!visible) {
@@ -81,9 +86,11 @@ export function SelectionToolbar({ editor, container, writer }: {
   // and the Turn into menu above its button when there's none below.
   useMenuPlacement(toolbar, visible ? () => firstLine(view, selection.from, selection.to) : null, placeToolbar);
   useMenuPlacement(turnIntoMenu, turnIntoOpen ? () => turnIntoMenu.current!.previousElementSibling!.getBoundingClientRect() : null);
+  useMenuPlacement(colorMenu, colorMenuOpen ? () => colorMenu.current!.previousElementSibling!.getBoundingClientRect() : null);
 
   if (!visible || !container.current) return null;
   const current = BLOCKS.find((b) => b.format === format.block);
+  const color = colorAt(view.state);
 
   const applyLink = (href: string) => {
     commands.setLink(href.trim());
@@ -171,6 +178,7 @@ export function SelectionToolbar({ editor, container, writer }: {
                   onMouseDown={keepFocus}
                   onClick={() => {
                     setTurnIntoOpen(false);
+                    setColorMenuOpen(false);
                     setAiMenuOpen((open) => !open);
                   }}
                 >
@@ -200,6 +208,7 @@ export function SelectionToolbar({ editor, container, writer }: {
                 onMouseDown={keepFocus}
                 onClick={() => {
                   setAiMenuOpen(false);
+                  setColorMenuOpen(false);
                   setTurnIntoOpen((open) => !open);
                 }}
               >
@@ -251,6 +260,35 @@ export function SelectionToolbar({ editor, container, writer }: {
             >
               Link
             </button>
+            <div className="page-toolbar-group">
+              <button
+                type="button"
+                className="page-toolbar-color"
+                aria-label="Colour"
+                title="Colour"
+                aria-haspopup="menu"
+                aria-expanded={colorMenuOpen}
+                onMouseDown={keepFocus}
+                onClick={() => {
+                  setAiMenuOpen(false);
+                  setTurnIntoOpen(false);
+                  setColorMenuOpen((open) => !open);
+                }}
+              >
+                <span color={color ?? undefined}>A</span> <span aria-hidden>▾</span>
+              </button>
+              {colorMenuOpen && (
+                <ColorMenu
+                  menuRef={colorMenu}
+                  className="page-toolbar-menu"
+                  current={color}
+                  onPick={(picked) => {
+                    commands.setColor(picked);
+                    setColorMenuOpen(false);
+                  }}
+                />
+              )}
+            </div>
             </>
           )}
         </>

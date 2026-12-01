@@ -13,15 +13,15 @@ const isItem = (kind: Kind) => kind === "bullet" || kind === "ordered" || kind =
 /** One block, written in Markdown with `text` as its content (unique per block). */
 function write(kind: Kind, text: string, done: boolean): string[] {
   switch (kind) {
-    case "paragraph": return [`Text ${text}.`];
-    case "heading": return [`## Heading ${text}`];
+    case "paragraph": return [done ? `Text ${text}.` : `Text <span color="red">${text}</span>.`];
+    case "heading": return [done ? `## Heading ${text}` : `## <span color="blue_bg">Heading ${text}</span>`];
     case "code": return ["```", `code ${text}`, "```"];
     case "quote": return [`> Quote ${text}.`];
     case "callout": return done ? [`> [!TIP]`, `> Callout ${text}.`] : [`> [!faq]- Callout ${text}`, ">", "> - item"];
     case "image": return [`![${text}](${text}.png)`];
     case "table": return [`| ${text} | b |`, "| --- | --- |", "| c | d |"];
     case "rule": return ["***"];
-    case "bullet": return [`- Item ${text}`];
+    case "bullet": return [done ? `- Item ${text}` : `- <span color="green">Item ${text}</span>`];
     case "ordered": return [`1. Item ${text}`];
     case "task": return [`- [${done ? "x" : " "}] Item ${text}`];
     case "toggle": return ["<details>", done ? `<summary>Toggle ${text}</summary>` : `<summary><h3>Toggle ${text}</h3></summary>`];

@@ -483,13 +483,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [ ] **Emoji.** Typing `:` and a name opens a menu of matching emoji, as in
       Notion and Slack, and inserts the emoji itself, so the Markdown stays
       plain. The same picker serves page icons and callout icons.
-- [ ] **Coloured text and backgrounds.** A colour for the text or its
-      background, from the formatting toolbar and the "turn into" menu, as
-      in Notion: a few named colours (gray, brown, orange, yellow, green,
-      blue, purple, pink, red) that read in light and dark mode, on a piece
-      of text or a whole block. The Markdown keeps a name, not a value (an
-      inline HTML tag, to be settled in [markdown.md](markdown.md)), so
-      other apps still show the text.
+- [x] **Coloured text and backgrounds.** (#183)
 
 ### History
 

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { type Block, blockStartingAt, focusBlock, moveBlockStep } from "../blocks.ts";
 import { formatState } from "../commands.ts";
+import { colorBetween, hasColorableText } from "../colors.ts";
+import { COLOR_CHOICES, ColorMenu } from "./ColorMenu.tsx";
 import type { PageEditor } from "../editor.ts";
 import { BLOCKS } from "./blocks.ts";
 import { placeBeside, showRow } from "../placement.ts";
 import { type Line, useMenuPlacement } from "./position.ts";
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, CopyIcon, DuplicateIcon, TrashIcon, TurnIntoIcon } from "./icons.tsx";
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, ColorIcon, CopyIcon, DuplicateIcon, TrashIcon, TurnIntoIcon } from "./icons.tsx";
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = MAC ? "⌘" : "Ctrl+";
@@ -14,6 +16,8 @@ const SHIFT = MAC ? "⇧" : "Shift+";
 /** Blocks "Turn into" works on: ones made of text. */
 const TURNABLE = new Set(["paragraph", "heading", "list_item", "toggle", "blockquote", "callout", "code_block"]);
 
+type Submenu = "turnInto" | "color";
+
 interface Action {
   id: string;
   label: string;
@@ -21,10 +25,12 @@ interface Action {
   shortcut?: string;
   disabled?: boolean;
   danger?: boolean;
+  /** Opens a submenu beside the row (`run` opens it from the keyboard). */
+  submenu?: boolean;
   run: () => void;
 }
 
-/** What the grip's menu does to a block: turn into, duplicate, copy, move, delete. */
+/** What the grip's menu does to a block: turn into, colour, duplicate, copy, move, delete. */
 export function BlockMenu({ editor, block, anchor, onClose }: {
   editor: PageEditor;
   block: Block;
@@ -36,7 +42,8 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
   const menu = useRef<HTMLDivElement>(null);
   const submenu = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
-  const [turnInto, setTurnInto] = useState<number | null>(null); // active row in the submenu, when open
+  // The open submenu, and its active row (-1 for none, when opened by the pointer).
+  const [sub, setSub] = useState<{ id: Submenu; row: number } | null>(null);
 
   const current = () => blockStartingAt(view.state.doc, block.pos) ?? block;
   const canTurn = TURNABLE.has(block.node.type.name) && (block.node.type.name !== "heading" || block.node.attrs.level <= 3);
@@ -44,17 +51,20 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
   const inside = canTurn ? focusBlock(view.state, block) : null;
   const format = inside ? formatState(view.state.apply(inside)).block : null;
   const turnOptions = BLOCKS.filter((b) => b.turnInto);
-  // The submenu opens on the block's own kind, as Notion's does.
-  const currentOption = Math.max(0, turnOptions.findIndex((b) => b.format === format));
+  const canColor = hasColorableText(block.node);
+  const color = colorBetween(view.state.doc, block.pos, block.pos + block.node.nodeSize);
+  // A submenu opens on the block's own kind or colour, as Notion's do.
+  const opening = (id: Submenu) =>
+    Math.max(0, id === "turnInto" ? turnOptions.findIndex((b) => b.format === format) : COLOR_CHOICES.findIndex((c) => c.color === color));
+  const rows = (id: Submenu) => (id === "turnInto" ? turnOptions.length : COLOR_CHOICES.length);
 
   const done = (run: () => void) => () => {
     run();
     onClose();
   };
   const actions: Action[] = [
-    ...(canTurn
-      ? [{ id: "turnInto", label: "Turn into", icon: <TurnIntoIcon />, run: () => setTurnInto(currentOption) }]
-      : []),
+    ...(canTurn ? [{ id: "turnInto", label: "Turn into", icon: <TurnIntoIcon />, submenu: true, run: () => setSub({ id: "turnInto", row: opening("turnInto") }) }] : []),
+    ...(canColor ? [{ id: "color", label: "Colour", icon: <ColorIcon />, submenu: true, run: () => setSub({ id: "color", row: opening("color") }) }] : []),
     { id: "duplicate", label: "Duplicate", icon: <DuplicateIcon />, shortcut: `${MOD}D`, run: done(() => commands.duplicateBlock(current())) },
     { id: "copy", label: "Copy", icon: <CopyIcon />, shortcut: `${MOD}C`, run: done(() => copyBlock(editor, current())) },
     {
@@ -78,7 +88,7 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
 
   // Both inside the window. The submenu goes beside its row, on the side with room.
   useMenuPlacement(menu, anchor);
-  useMenuPlacement(submenu, turnInto !== null ? () => submenu.current!.parentElement!.getBoundingClientRect() : null, placeBeside);
+  useMenuPlacement(submenu, sub ? () => submenu.current!.parentElement!.getBoundingClientRect() : null, placeBeside);
 
   useEffect(() => {
     // Placed already, so focusing it doesn't scroll the page.
@@ -90,7 +100,7 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
     const submenu = menu.current?.querySelector(".page-block-submenu");
     const row = submenu?.querySelector(".active") ?? submenu?.querySelector('[aria-checked="true"]');
     showRow(submenu, row);
-  }, [turnInto]);
+  }, [sub]);
 
   // Clicking anywhere else closes it.
   useEffect(() => {
@@ -101,10 +111,14 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
     return () => document.removeEventListener("mousedown", onDown, true);
   }, [onClose]);
 
-  const turn = (index: number) => {
-    const option = turnOptions[index];
-    if (!option) return;
-    commands.turnBlockInto(current(), option.format);
+  const pick = (id: Submenu, index: number) => {
+    if (id === "turnInto") {
+      const option = turnOptions[index];
+      if (option) commands.turnBlockInto(current(), option.format);
+    } else {
+      const choice = COLOR_CHOICES[index];
+      if (choice) commands.colorBlock(current(), choice.color);
+    }
     onClose();
   };
 
@@ -118,11 +132,10 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    const inSub = turnInto !== null;
-    const length = inSub ? turnOptions.length : actions.length;
-    const skip = (i: number) => !inSub && !!actions[i].disabled;
-    const at = inSub ? turnInto : active;
-    const set = inSub ? setTurnInto : setActive;
+    const length = sub ? rows(sub.id) : actions.length;
+    const skip = (i: number) => !sub && !!actions[i].disabled;
+    const at = sub ? sub.row : active;
+    const set = (i: number) => (sub ? setSub({ ...sub, row: i }) : setActive(i));
     switch (event.key) {
       case "ArrowDown":
         set(step(at, 1, length, skip));
@@ -131,23 +144,23 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
         set(step(at, -1, length, skip));
         break;
       case "ArrowRight":
-        if (!inSub && actions[active]?.id === "turnInto") setTurnInto(currentOption);
+        if (!sub && actions[active]?.submenu) actions[active].run();
         break;
       case "ArrowLeft":
-        if (inSub) setTurnInto(null);
+        if (sub) setSub(null);
         break;
       case "Enter":
       case " ":
-        if (inSub) turn(turnInto);
+        if (sub) pick(sub.id, sub.row);
         else if (!actions[active].disabled) actions[active].run();
         break;
       case "Escape":
-        if (inSub) setTurnInto(null);
+        if (sub) setSub(null);
         else onClose();
         break;
       case "Backspace":
       case "Delete":
-        if (!inSub) actions.find((a) => a.id === "delete")!.run();
+        if (!sub) actions.find((a) => a.id === "delete")!.run();
         break;
       default:
         // ⌘D and ⌘C work here too.
@@ -175,22 +188,22 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
           <button
             type="button"
             role="menuitem"
-            className={[index === active && turnInto === null ? "active" : "", action.danger ? "danger" : ""].join(" ").trim() || undefined}
+            className={[index === active && !sub ? "active" : "", action.danger ? "danger" : ""].join(" ").trim() || undefined}
             disabled={action.disabled}
-            aria-haspopup={action.id === "turnInto" ? "menu" : undefined}
-            aria-expanded={action.id === "turnInto" ? turnInto !== null : undefined}
+            aria-haspopup={action.submenu ? "menu" : undefined}
+            aria-expanded={action.submenu ? sub?.id === action.id : undefined}
             onMouseEnter={() => {
               setActive(index);
-              setTurnInto(action.id === "turnInto" ? (turnInto ?? -1) : null);
+              setSub(action.submenu ? { id: action.id as Submenu, row: sub?.id === action.id ? sub.row : -1 } : null);
             }}
             onClick={action.run}
           >
             <span className="page-block-menu-icon">{action.icon}</span>
             <span className="page-menu-label">{action.label}</span>
             {action.shortcut && <kbd>{action.shortcut}</kbd>}
-            {action.id === "turnInto" && <ChevronRightIcon size={14} />}
+            {action.submenu && <ChevronRightIcon size={14} />}
           </button>
-          {action.id === "turnInto" && turnInto !== null && (
+          {action.id === "turnInto" && sub?.id === "turnInto" && (
             <div ref={submenu} className="page-menu page-block-submenu" role="menu" aria-label="Turn into">
               {turnOptions.map((option, i) => (
                 <button
@@ -198,9 +211,9 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
                   type="button"
                   role="menuitemradio"
                   aria-checked={option.format === format}
-                  className={i === turnInto ? "active" : undefined}
-                  onMouseEnter={() => setTurnInto(i)}
-                  onClick={() => turn(i)}
+                  className={i === sub.row ? "active" : undefined}
+                  onMouseEnter={() => setSub({ id: "turnInto", row: i })}
+                  onClick={() => pick("turnInto", i)}
                 >
                   <span className="page-menu-icon">{option.icon}</span>
                   <span className="page-menu-label">{option.label}</span>
@@ -208,6 +221,16 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
                 </button>
               ))}
             </div>
+          )}
+          {action.id === "color" && sub?.id === "color" && (
+            <ColorMenu
+              menuRef={submenu}
+              className="page-block-submenu"
+              current={color}
+              active={sub.row}
+              onHover={(i) => setSub({ id: "color", row: i })}
+              onPick={(picked) => pick("color", COLOR_CHOICES.findIndex((c) => c.color === picked))}
+            />
           )}
         </div>
       ))}

@@ -1,10 +1,11 @@
 // How pages are read from and written to Markdown. Everything that decides
 // the bytes in page.md lives here, so it's easy to see and to test.
 import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
-import type { Ctx } from "@milkdown/kit/ctx";
+import type { Ctx, SliceType } from "@milkdown/kit/ctx";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import { remarkGFMPlugin } from "@milkdown/kit/preset/gfm";
 import { joinMarker } from "./callouts.ts";
+import { colorHandlers } from "./colors.ts";
 
 /**
  * Our house style for remark's Markdown output. Without it Milkdown writes
@@ -17,8 +18,26 @@ export function configureHouseStyle(ctx: Ctx): void {
     bullet: "-" as const,
     rule: "-" as const,
     join: [...(options.join ?? []), separateInItem, joinMarker],
+    handlers: { ...options.handlers, ...colorHandlers, text: spacesAtLineStart(options.handlers!.text!) },
   }));
   ctx.set(remarkGFMPlugin.options.key, { tablePipeAlign: false });
+}
+
+type StringifyOptions = typeof remarkStringifyOptionsCtx extends SliceType<infer T> ? T : never;
+type TextHandler = NonNullable<NonNullable<StringifyOptions["handlers"]>["text"]>;
+
+/**
+ * Milkdown's text handler writes spaces at the end of a piece of text as
+ * they are. A piece that is only spaces, at the start of a line (" " before
+ * bold or coloured text), would then be read back without them: its first
+ * space is written as `&#x20;`, as remark does for other text.
+ */
+function spacesAtLineStart(text: TextHandler): TextHandler {
+  return (node, parent, state, info) => {
+    const value: string = node.value ?? "";
+    if (!/^[ \t]+$/.test(value) || !/(?:^|[\r\n])$/.test(info.before)) return text(node, parent, state, info);
+    return `&#x${value.charCodeAt(0).toString(16).toUpperCase()};${text({ ...node, value: value.slice(1) }, parent, state, info)}`;
+  };
 }
 
 /**

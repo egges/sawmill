@@ -291,6 +291,29 @@ Sawmill writes these, never people. The rules are in
 
 Inside a toggle's line the same formatting is HTML (see Toggle).
 
+### Colour
+
+Text can have a colour, or a coloured background, as in Notion. It's
+written as a `<span>` with the colour's name, as Notion writes it, so other
+apps show the text without the colour:
+
+```markdown
+The shoot is <span color="red">on Friday</span>, <span color="yellow_bg">not Thursday</span>.
+```
+
+- **Names.** `gray`, `brown`, `orange`, `yellow`, `green`, `blue`, `purple`,
+  `pink` and `red` colour the text; with `_bg` (`red_bg`) they colour its
+  background instead. Text has one at a time. The colours themselves are
+  the app's, for light and dark mode.
+- **A whole block** (from the block's menu) is the same: a span around all
+  of its text, its own line for a list item or a toggle. Code keeps its own
+  colours.
+- Other formatting goes inside or around the span:
+  `<span color="blue">**bold** blue</span>`. Inside a toggle's line it's the
+  same `<span>`.
+- A span with another colour (`color="teal"`), other attributes, or an end
+  inside other formatting is kept as raw HTML.
+
 ## Kept as written, not edited
 
 These are preserved exactly, and shown as text (or HTML) in the editor:
@@ -333,6 +356,7 @@ without extensions.
 | Lists, to-dos, tables, strikethrough | ✓ | ✓ | to-dos, tables and strikethrough show as text |
 | Callout, five types | ✓ | ✓ | a quote starting with `[!NOTE]` |
 | Callout, other type (`[!💡]`) | a quote starting with `[!💡]` | ✓ (default style) | a quote |
+| Coloured text | text, no colour | text, no colour | text, no colour |
 | Toggle | ✓ folds | folds; content may show unformatted (Obsidian doesn't render Markdown inside HTML) | depends on HTML support |
 | Table widths | hidden, table shows | hidden, table shows | hidden |
 | Sync conflict | both versions show | both versions show | both versions show |
@@ -360,6 +384,7 @@ callouts (`<aside>` blocks) become callouts on import.
 | House style, front matter, empty paragraphs | `packages/editor/src/markdown.ts` |
 | Lists, to-dos | `packages/editor/src/lists.ts` |
 | Callouts | `packages/editor/src/callouts.ts` |
+| Colours | `packages/editor/src/colors.ts` |
 | Toggles | `packages/editor/src/toggles.ts` |
 | Table widths | `packages/editor/src/tableView.ts`, `tables.ts` |
 | Code blocks | `packages/editor/src/code/` |
