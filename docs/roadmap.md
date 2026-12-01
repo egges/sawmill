@@ -99,11 +99,8 @@ Right after step 4 and in this order, so both can be used daily.
 
 - [x] **Agent format.** (#157, #160) `agents/<id>/` in the docsync crate, an
       entity in sync; its tables are databases that name it.
-- [ ] **Agent panel.** The AI chat becomes the place to talk to any agent:
-      a picker with the built-in assistant, Sawyer (the chat as it is now),
-      and the space's agents, a line above the message box that says what
-      the conversation is about, and several conversations going on at once
-      (today there is one answer at a time).
+- [x] **Agent panel.** (#161, #166) A picker with Sawyer and the space's
+      agents, an "About" line, several chats answering at once.
 - [ ] **Making an agent by talking to it.** "New agent" in the panel's
       picker starts a conversation that asks what the agent should do, then
       writes its name, description and first skills. With an agent picked,
