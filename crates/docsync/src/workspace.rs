@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use percent_encoding::percent_decode_str;
 use rand::RngExt;
 use serde_json::{Map, Value, json};
 
@@ -392,6 +393,62 @@ impl Workspace {
     /// from the page's text (see [`layout::asset_link`]).
     pub fn add_page_asset(&self, id: &str, name: &str, bytes: &[u8]) -> Result<String> {
         save_new_file(&self.page_assets_dir(id), name, bytes)
+    }
+
+    /// Delete the files in page `id`'s `assets/` that no page links to any
+    /// more, and return their names: neither its own text or icon, nor
+    /// another page's text (`../<id>/assets/<file>`). Conflict copies (see
+    /// [`layout::conflict_copy_path`]) stay. When in doubt a file stays: any
+    /// mention of it keeps it, escaped or not.
+    pub fn remove_unused_page_assets(&self, id: &str) -> Result<Vec<String>> {
+        let dir = self.page_assets_dir(id);
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e).at(&dir),
+        };
+        let body = match self.read_body(id) {
+            Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => String::new(),
+            body => body?,
+        };
+        let icon = page_icon(&self.read_page_meta(id)?)
+            .unwrap_or_default()
+            .to_string();
+        let own = Links::new(format!("{body}\n{icon}"));
+        let mut unused = Vec::new();
+        for entry in entries {
+            let entry = entry.at(&dir)?;
+            let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+                continue;
+            };
+            if entry.file_type().at(entry.path())?.is_file()
+                && !name.contains(layout::CONFLICT_COPY_MARKER)
+                && !own.mention("", &name)
+            {
+                unused.push(name);
+            }
+        }
+        // Only read the other pages when there's something to delete.
+        if !unused.is_empty() {
+            let from_others = format!("{id}/");
+            for other in self.list_pages()?.iter().filter(|other| *other != id) {
+                let Ok(text) = self.read_body(other) else {
+                    continue;
+                };
+                let links = Links::new(text);
+                unused.retain(|name| !links.mention(&from_others, name));
+            }
+        }
+        for name in &unused {
+            let path = dir.join(name);
+            fs::remove_file(&path).at(&path)?;
+        }
+        // Git keeps no empty folders, so neither does this.
+        if !unused.is_empty() {
+            let _ = fs::remove_dir(&dir);
+        }
+        unused.sort();
+        Ok(unused)
     }
 
     pub fn delete_page(&self, id: &str) -> Result<()> {
@@ -974,6 +1031,32 @@ pub(crate) fn save_new_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<Stri
         }
     }
     Ok(layout::asset_link(&file))
+}
+
+/// Text that may link to files in `assets/`: as written, and with its
+/// escapes undone (`%20`, `\(`), so a link counts however it's spelled.
+struct Links {
+    written: String,
+    plain: String,
+}
+
+impl Links {
+    fn new(written: String) -> Self {
+        let plain = percent_decode_str(&written.replace('\\', ""))
+            .decode_utf8_lossy()
+            .into_owned();
+        Self { written, plain }
+    }
+
+    /// Whether it mentions file `name` in `assets/` after `prefix`: `""`
+    /// in its own page, `<page-id>/` for another page's.
+    fn mention(&self, prefix: &str, name: &str) -> bool {
+        self.written
+            .contains(&format!("{prefix}{}", layout::asset_link(name)))
+            || self
+                .plain
+                .contains(&format!("{prefix}{}/{name}", layout::PAGE_ASSETS))
+    }
 }
 
 /// The field of a page's meta.json that holds its icon.

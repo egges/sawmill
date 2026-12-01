@@ -1,5 +1,6 @@
 // Images in a page: drawn from wherever the app keeps them, and added by
-// pasting image files (dropping them: react/FileDrop.tsx). Each lands in its
+// pasting image files (dropping them: react/FileDrop.tsx) or choosing them
+// with "Image" in the slash menu. Each lands in its
 // own paragraph, as `![](assets/<file>)`; where the file goes is up to the
 // app (`addImage`). An image on its own line is moved like a block, by
 // dragging it (react/BlockHandle.tsx). How one is drawn, with its caption,
@@ -113,8 +114,25 @@ export function imageBlock(view: EditorView, target: EventTarget | null): { pos:
   return block && { pos, block };
 }
 
-export function imageFiles(data: DataTransfer | null): File[] {
+/** The image files among those dropped, pasted or chosen (`DataTransfer`, a file `input`). */
+export function imageFiles(data: { files: FileList | null } | null): File[] {
   return Array.from(data?.files ?? []).filter((f) => f.type.startsWith("image/"));
+}
+
+/**
+ * Asks for image files with the system's file chooser, then saves them and
+ * puts them at `pos`, as `insertImages` does. Cancelling it does nothing.
+ */
+export function chooseImages(view: EditorView, pos: number, addImage: (file: File) => Promise<string>): void {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.multiple = true;
+  input.addEventListener("change", () => {
+    const files = imageFiles(input);
+    if (files.length) void insertImages(view, files, pos, addImage);
+  });
+  input.click();
 }
 
 /**

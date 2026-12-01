@@ -2,7 +2,7 @@ import { ask, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
-import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type Ref, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { type Conflict, type Page, type PageDisplay, type PageProperties as Properties, aiApi, errorText } from "./api.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
@@ -11,9 +11,9 @@ import { log } from "./devlog.ts";
 import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
 import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
-import { assetPath, imageUrl } from "./pageAssets.ts";
+import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
-import { useSpace } from "./space.ts";
+import { SpaceContext, useSpace } from "./space.ts";
 
 export interface PageViewHandle {
   /** Write unsaved edits (title and body). */
@@ -161,8 +161,20 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
     onDisplay(initial.display);
   }, [id, initial]);
 
-  // Save edits when leaving the page.
-  useEffect(() => () => void saver.flush(), [saver]);
+  // Save edits when leaving the page. Once no view shows it any more, its
+  // undo history is gone, so the files it no longer links to can go too.
+  const space = useContext(SpaceContext);
+  useEffect(() => {
+    const key = `${space}\n${id}`;
+    const close = openPageView(key);
+    return () => {
+      close();
+      void saver
+        .flush()
+        .then(() => (isPageOpen(key) ? undefined : api.removeUnusedPageAssets(id)))
+        .catch((e) => log("warn", "save", `Couldn't remove unused files of page ${id}: ${errorText(e)}`));
+    };
+  }, [saver]);
 
   // Files changed on disk: reread this page.
   const firstDiskVersion = useRef(diskVersion);

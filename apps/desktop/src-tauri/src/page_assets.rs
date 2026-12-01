@@ -1,7 +1,8 @@
 //! Images and other attachments in a page's `assets/` folder, the
 //! workspace's own (`assets/` beside `pages/`, for its icon) and an agent's
 //! (`agents/<id>/assets/`, for its icon): saving the
-//! ones pasted, dropped or uploaded, saving a copy elsewhere (Download), and
+//! ones pasted, dropped or uploaded, removing a page's ones it no longer
+//! links to, saving a copy elsewhere (Download), and
 //! the `page-asset:` protocol the window loads them through.
 
 use std::path::{Component, Path, PathBuf};
@@ -58,6 +59,30 @@ pub async fn add_page_asset(
         devlog::info("save", format!("Added {link} ({} bytes) to {to}", bytes.len()));
         edited();
         Ok(link)
+    })
+    .await
+}
+
+/// Delete the files in page `id`'s `assets/` it no longer links to. The
+/// window asks once the page is closed everywhere, when its undo history
+/// (which could bring a link back) is gone.
+#[tauri::command]
+pub async fn remove_unused_page_assets(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    blocking("remove_unused_page_assets", move || {
+        let removed = engine.remove_unused_page_assets(&id).map_err(text)?;
+        if !removed.is_empty() {
+            devlog::info(
+                "save",
+                format!("Removed {} files page {id} no longer links to", removed.len()),
+            );
+            edited();
+        }
+        Ok(())
     })
     .await
 }

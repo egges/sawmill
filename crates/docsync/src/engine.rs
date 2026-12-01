@@ -773,6 +773,18 @@ impl SyncEngine {
         workspace.add_page_asset(id, name, bytes)
     }
 
+    /// Delete the files in page `id`'s `assets/` it no longer links to (see
+    /// [`Workspace::remove_unused_page_assets`]), and return their names.
+    /// Nothing for a page that's gone. Doesn't commit.
+    pub fn remove_unused_page_assets(&self, id: &str) -> Result<Vec<String>> {
+        let _lock = self.lock()?;
+        let workspace = Workspace::new(&self.root);
+        if !workspace.page_exists(id) {
+            return Ok(Vec::new());
+        }
+        workspace.remove_unused_page_assets(id)
+    }
+
     /// Save a file in the workspace's own `assets/` (an uploaded icon); see
     /// [`Workspace::add_workspace_asset`].
     pub fn add_workspace_asset(&self, name: &str, bytes: &[u8]) -> Result<String> {

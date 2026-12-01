@@ -38,3 +38,24 @@ export function imageUrl(workspace: string, pageId: string, src: string): string
 export function fileUrl(workspace: string, path: string): string {
   return `${convertFileSrc(path, "page-asset")}?workspace=${encodeURIComponent(workspace)}`;
 }
+
+/** How many views show each page (`openPageView`'s key): the main view and the side peek can show the same one. */
+const views = new Map<string, number>();
+
+/**
+ * Counts one more view showing the page `key` stands for (its space and id),
+ * and returns what to call when that view closes.
+ */
+export function openPageView(key: string): () => void {
+  views.set(key, (views.get(key) ?? 0) + 1);
+  return () => {
+    const left = (views.get(key) ?? 1) - 1;
+    if (left) views.set(key, left);
+    else views.delete(key);
+  };
+}
+
+/** Whether any view shows the page `key` stands for. */
+export function isPageOpen(key: string): boolean {
+  return views.has(key);
+}

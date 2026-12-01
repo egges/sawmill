@@ -205,6 +205,69 @@ fn pasted_images_go_into_the_page_assets_and_sync() {
 }
 
 #[test]
+fn files_a_page_no_longer_links_to_are_removed_and_the_removal_syncs() {
+    let net = Net::new();
+    let a = net.device("laptop");
+    let page = a.ws.create_page("Notes", None).unwrap();
+    let add = |name: &str| a.engine.add_page_asset(&page, name, b"x").unwrap();
+    let (kept, spaced, icon) = (add("kept.png"), add("My photo (1).jpg"), add("icon.png"));
+    for name in [
+        "in brackets.png",
+        "gone.png",
+        "gone too.pdf",
+        "kept.conflict-desktop-abc123.png",
+        "shared.png",
+    ] {
+        add(name);
+    }
+    let other = a.ws.create_page("Other", None).unwrap();
+    a.ws.write_body(&other, &format!("![](../{page}/assets/shared.png)\n"))
+        .unwrap();
+    a.ws.write_body(
+        &page,
+        &format!("![]({kept})\n\n![Caption|200]({spaced})\n\n[file](<assets/in brackets.png>)\n"),
+    )
+    .unwrap();
+    a.ws.set_page_icon(&page, Some(&icon)).unwrap();
+    a.sync();
+    let b = net.device("desktop");
+
+    let removed = a.engine.remove_unused_page_assets(&page).unwrap();
+    assert_eq!(removed, ["gone too.pdf", "gone.png"]);
+    let dir = a.ws.page_assets_dir(&page);
+    let mut left: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        [
+            "My photo (1).jpg",
+            "icon.png",
+            "in brackets.png",
+            "kept.conflict-desktop-abc123.png",
+            "kept.png",
+            "shared.png"
+        ]
+    );
+    a.sync();
+    b.sync();
+    assert!(!b.ws.page_assets_dir(&page).join("gone.png").exists());
+    assert!(b.ws.page_assets_dir(&page).join("kept.png").exists());
+
+    // With nothing linked any more, the folder goes too.
+    a.ws.write_body(&page, "No images.\n").unwrap();
+    a.ws.set_page_icon(&page, None).unwrap();
+    a.ws.write_body(&other, "").unwrap();
+    std::fs::remove_file(dir.join("kept.conflict-desktop-abc123.png")).unwrap();
+    assert_eq!(a.engine.remove_unused_page_assets(&page).unwrap().len(), 5);
+    assert!(!dir.exists());
+    assert!(a.engine.remove_unused_page_assets(&page).unwrap().is_empty());
+    assert!(a.engine.remove_unused_page_assets("missing").unwrap().is_empty());
+}
+
+#[test]
 fn a_skill_edited_by_hand_merges_with_the_agents_own_change() {
     use docsync::agent::Skill;
     let net = Net::new();

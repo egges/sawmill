@@ -394,6 +394,8 @@ function makeSpaceApi(workspace: string) {
     addPageAsset: (page: string, file: File) => addAsset(file, { page }),
     /** Save an uploaded file in the workspace's own `assets/`; returns `assets/<file>`. */
     addWorkspaceAsset: (file: File) => addAsset(file, {}),
+    /** Delete the files in the page's `assets/` that its text and icon no longer link to. */
+    removeUnusedPageAssets: (id: string) => call<void>("remove_unused_page_assets", { id }),
     /** Copy the file at `path` in the workspace (`pages/` + `assetPath`) to `dest`. */
     savePageAsset: (path: string, dest: string) => call<void>("save_page_asset", { path, dest }),
     createPage: (title: string, parent: string | null) => call<string>("create_page", { title, parent }),

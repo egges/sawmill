@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { assetPath } from "./pageAssets.ts";
+import { assetPath, isPageOpen, openPageView } from "./pageAssets.ts";
 
 describe("assetPath", () => {
   test("a link in the page's text means a file in its folder", () => {
@@ -16,5 +16,17 @@ describe("assetPath", () => {
     expect(assetPath("p1", "https://example.com/a.png")).toBeNull();
     expect(assetPath("p1", "data:image/png;base64,xx")).toBeNull();
     expect(assetPath("p1", "/etc/a.png")).toBeNull();
+  });
+});
+
+describe("openPageView", () => {
+  test("a page is open until the last view showing it closes", () => {
+    const closeMain = openPageView("space\np1");
+    const closePeek = openPageView("space\np1");
+    closePeek();
+    expect(isPageOpen("space\np1")).toBe(true);
+    expect(isPageOpen("space\np2")).toBe(false);
+    closeMain();
+    expect(isPageOpen("space\np1")).toBe(false);
   });
 });
