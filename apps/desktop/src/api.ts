@@ -488,8 +488,13 @@ function makeSpaceApi(workspace: string) {
     stop: (chat: string) => call<void>("chat_stop", { chat }),
     /** Forget a chat on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
-    /** The space's agents, by name, to talk to (src-tauri/src/agents.rs). */
-    agents: () => call<AgentSummary[]>("agent_list"),
+  };
+  /** The space's agents (src-tauri/src/agents.rs). */
+  const agentApi = {
+    /** Every agent, by name, for the sidebar and the chat's picker. */
+    list: () => call<AgentSummary[]>("agent_list"),
+    /** One agent, for its page. */
+    read: (id: string) => call<AgentDetails>("agent_read", { id }),
   };
   /** The connected AI, asked about this space. */
   const askApi = {
@@ -515,7 +520,7 @@ function makeSpaceApi(workspace: string) {
       return call<string>("ai_write", { instruction, text, onText: channel });
     },
   };
-  return { ...api, db: dbApi, chat: chatApi, ai: askApi };
+  return { ...api, db: dbApi, chat: chatApi, agents: agentApi, ai: askApi };
 }
 
 /** What a database column holds; see docsync::database. */
@@ -685,12 +690,19 @@ export interface ChatSummary {
   agent: string | null;
 }
 
-/** An agent of a space, as the agent panel's picker shows it. */
+/** An agent of a space, as the sidebar and the agent panel's picker show it. */
 export interface AgentSummary {
   id: string;
   name: string;
   /** One line on what it does. */
   description: string;
+}
+
+/** An agent as its page shows it. */
+export interface AgentDetails extends AgentSummary {
+  skills: { id: string; title: string; description: string }[];
+  /** What people told it about its work, as Markdown. */
+  notes: string;
 }
 
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */

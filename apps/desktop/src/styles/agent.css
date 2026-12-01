@@ -1,0 +1,77 @@
+/* ---- agents in the sidebar and an agent's page (AgentPage.tsx) ------------- */
+
+/* Rows like the pages', lined up with them. */
+.agent-row {
+  width: 100%;
+  border: 0;
+  padding-left: 26px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.agent-page-icon {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+
+.agent-page .page-title {
+  margin: 0;
+}
+
+.agent-page-about {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.agent-page-home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 18px;
+  font-size: 13px;
+}
+
+.agent-page-home .muted {
+  margin-right: 2px;
+}
+
+.agent-page h2 {
+  margin: 36px 0 10px;
+  font-size: 18px;
+}
+
+.agent-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-skills li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agent-skills span,
+.agent-page-none {
+  color: var(--muted);
+}
+
+.agent-page-none {
+  margin: 0;
+}
+
+.agents + .space {
+  margin-top: 6px;
+}
+
+.agents-icon {
+  flex: none;
+  color: var(--muted);
+}

@@ -291,9 +291,14 @@ skill without a title shows its id, made readable ("Check hook").
 
 ### The agent page
 
-"Agents" in the sidebar opens the list, grouped by space: each agent's name,
-one line on what it does, its next scheduled run with the device it runs
-on, and its state. The states
+"Agents" in the sidebar, above the spaces, lists every open space's agents
+in one list, by name; it folds away as a space does. Pointing at one says
+which space it lives in, as its page does. One opens its page in the
+middle, with a button that starts a new chat with it in the agent panel.
+"+" there makes a new agent: it first asks which space the agent lives in,
+then starts the same conversation as "New agent" in the panel (which makes
+it in the panel's space). Later the list also shows its next scheduled run
+with the device it runs on, and its state. The states
 are idle, working, needs you, and can't run, with the reason: mail isn't
 connected, or it needs access to a space.
 

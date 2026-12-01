@@ -8,6 +8,7 @@
 @import "./styles/chat.css";
 @import "./styles/graphics.css";
 @import "./styles/page.css";
+@import "./styles/agent.css";
 @import "./styles/dev-panel.css";
 @import "./styles/databases.css";
 @import "./styles/peek.css";

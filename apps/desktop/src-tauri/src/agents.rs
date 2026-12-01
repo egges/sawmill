@@ -20,6 +20,26 @@ pub struct AgentSummary {
     pub description: String,
 }
 
+/// An agent as its page shows it: who it is, its skills and its notes.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AgentDetails {
+    pub id: String,
+    pub name: String,
+    /// One line on what it does.
+    pub description: String,
+    pub skills: Vec<SkillSummary>,
+    /// What people told it about its work, as Markdown.
+    pub notes: String,
+}
+
+/// One of an agent's skills, by its label and what it does.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SkillSummary {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+}
+
 /// The name an agent goes by, also when its manifest has none.
 fn name(agent: &docsync::agent::Agent) -> String {
     if agent.name.is_empty() {
@@ -45,6 +65,37 @@ pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
         .collect();
     agents.sort_by_key(|agent| agent.name.to_lowercase());
     agents
+}
+
+/// The agent `id`, if the space has it. The id comes from the window, so it
+/// must be one of the space's before it names a folder.
+fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
+    if !ws.list_agents().ok()?.iter().any(|agent| agent == id) {
+        return None;
+    }
+    ws.read_agent(id).ok()
+}
+
+/// The agent `id`, for its page; `None` when the space has no such agent.
+pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
+    let agent = read(ws, id)?;
+    let skills = ws
+        .list_skills(id)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|skill| SkillSummary {
+            id: skill.id,
+            title: skill.title,
+            description: skill.description,
+        })
+        .collect();
+    Some(AgentDetails {
+        name: name(&agent),
+        id: agent.id,
+        description: agent.description,
+        skills,
+        notes: ws.read_notes(id).unwrap_or_default().trim().to_string(),
+    })
 }
 
 /// Who Sawyer is in a chat that makes a new agent ("New agent" in the
@@ -78,14 +129,9 @@ const IMPROVING: &str = "You can also change how you work, when the person asks:
 
 /// Who the agent `id` is, as the AI gets it: its name and what it does,
 /// its skills and its notes, with the rules every agent answers by and how
-/// it changes itself. `None`
-/// when the space has no such agent; the id comes from the window, so it
-/// must be one of the space's before it names a folder.
+/// it changes itself. `None` when the space has no such agent.
 pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
-    if !ws.list_agents().ok()?.iter().any(|agent| agent == id) {
-        return None;
-    }
-    let agent = ws.read_agent(id).ok()?;
+    let agent = read(ws, id)?;
     let mut text = format!(
         "You are “{}”, an agent in Sawmill, an app where a team keeps its pages and databases.",
         name(&agent)
@@ -126,6 +172,21 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
 pub async fn agent_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<AgentSummary>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("agent_list", move || Ok(list(&Workspace::new(&root)))).await
+}
+
+/// The agent `id` of the space, for its page.
+#[tauri::command]
+pub async fn agent_read(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+) -> CmdResult<AgentDetails> {
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
+    commands::blocking("agent_read", move || {
+        details(&Workspace::new(&root), &id)
+            .ok_or_else(|| "This agent isn't in the workspace any more.".into())
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -186,11 +247,42 @@ mod tests {
     }
 
     #[test]
+    fn an_agents_page_has_its_skills_and_notes() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let id = ws.create_agent("", "Helps write video scripts.").unwrap();
+        ws.write_skill(
+            &id,
+            &Skill {
+                id: "check-hook".into(),
+                title: "Check the hook".into(),
+                description: "Checks a script's first lines.".into(),
+                instructions: "Read the first lines.".into(),
+            },
+        )
+        .unwrap();
+        ws.add_note(&id, "Keep it short.").unwrap();
+        let agent = details(&ws, &id).unwrap();
+        assert_eq!(agent.name, "Untitled agent");
+        assert_eq!(agent.description, "Helps write video scripts.");
+        assert_eq!(
+            agent.skills,
+            [SkillSummary {
+                id: "check-hook".into(),
+                title: "Check the hook".into(),
+                description: "Checks a script's first lines.".into(),
+            }]
+        );
+        assert_eq!(agent.notes, "- Keep it short.");
+    }
+
+    #[test]
     fn only_the_spaces_own_agents_answer() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         for id in ["nobody", "../..", ""] {
             assert_eq!(instructions(&ws, id), None, "{id}");
+            assert_eq!(details(&ws, id), None, "{id}");
         }
     }
 }
