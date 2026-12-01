@@ -21,7 +21,7 @@ pub struct PageSummary {
     /// Where it was put by hand among the pages next to it. Pages without
     /// one come after those with one, by name.
     pub position: Option<f64>,
-    /// An emoji, or `assets/<file>` for an image in the page's folder
+    /// An emoji, `fluent:<name>` for an icon, or `assets/<file>` for an image
     /// (see `docsync::workspace::page_icon`).
     pub icon: Option<String>,
 }

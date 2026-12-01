@@ -1,12 +1,14 @@
-// A page's icon: an emoji or an image of the page's own, kept as `icon` in
-// its meta.json. Shown in the sidebar, the breadcrumb, search and above the
-// title, where it's picked.
+// Icons for pages and workspaces: an emoji, one of the Fluent UI icons or
+// an uploaded image, kept as `icon` in the page's meta.json or the
+// workspace's workspace.json. A page's is shown in the sidebar, the
+// breadcrumb, search and above its title, where it's picked; a workspace's
+// in place of its letter, and picked in Settings or its menu.
 import { type CSSProperties, type RefObject, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImageUp, SmilePlus } from "lucide-react";
 import { errorText } from "./api.ts";
-import { type Emoji, isImageIcon, searchEmoji, useEmoji, useEmojiList } from "./emoji.ts";
+import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
 import { useDismiss } from "./menu.ts";
-import { imageUrl } from "./pageAssets.ts";
+import { fileUrl, imageUrl } from "./pageAssets.ts";
 import { SpaceContext, useSpace } from "./space.ts";
 
 /** Bigger files would weigh on every device's copy of the space. */
@@ -15,26 +17,28 @@ const MAX_UPLOAD = 5 * 1024 * 1024;
 /** The icon of page `page`, `size` pixels square. */
 export function PageIcon({ icon, page, size }: { icon: string; page: string; size: number }) {
   const workspace = useContext(SpaceContext);
-  if (!isImageIcon(icon)) return <EmojiIcon emoji={icon} size={size} />;
-  if (!workspace) return null;
-  return (
-    <img
-      className="page-icon page-icon-image"
-      src={imageUrl(workspace, page, icon)}
-      width={size}
-      height={size}
-      alt=""
-      draggable={false}
-    />
-  );
+  return <Icon icon={icon} size={size} image={workspace && imageUrl(workspace, page, icon)} />;
 }
 
-function EmojiIcon({ emoji, size }: { emoji: string; size: number }) {
-  const picture = useEmoji(emoji);
+/** The icon of the space in folder `workspace`, `size` pixels square. */
+export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspace: string; size: number }) {
+  return <Icon icon={icon} size={size} image={fileUrl(workspace, icon)} />;
+}
+
+/** `image`: where an uploaded image (`assets/<file>`) loads from. */
+function Icon({ icon, size, image }: { icon: string; size: number; image: string | null }) {
+  if (!isImageIcon(icon)) return <PictureIcon icon={icon} size={size} />;
+  if (!image) return null;
+  return <img className="page-icon page-icon-image" src={image} width={size} height={size} alt="" draggable={false} />;
+}
+
+function PictureIcon({ icon, size }: { icon: string; size: number }) {
+  const picture = useIconPicture(icon);
   if (!picture) {
+    // An emoji is a character too; an icon's name isn't worth showing, so its place stays empty.
     return (
       <span className="page-icon page-icon-text" style={{ "--icon-size": `${size}px` } as CSSProperties}>
-        {emoji}
+        {isNamedIcon(icon) ? null : icon}
       </span>
     );
   }
@@ -89,13 +93,6 @@ export function PageIconControl({
     setOpen(false);
     void onChange(next);
   };
-  const upload = async (file: File) => {
-    if (!file.type.startsWith("image/")) throw new Error("That file isn't an image.");
-    if (file.size > MAX_UPLOAD) throw new Error("That image is over 5 MB. Choose a smaller one.");
-    const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] ?? "";
-    const link = await api.addPageAsset(page, new File([file], `icon${ext.toLowerCase()}`, { type: file.type }));
-    pick(link);
-  };
 
   return (
     <div ref={root} className={"page-icon-bar" + (icon ? "" : " empty")}>
@@ -115,26 +112,33 @@ export function PageIconControl({
           <SmilePlus size={14} aria-hidden /> Add icon
         </button>
       )}
-      {open && <IconPicker anchor={anchor} hasIcon={!!icon} onPick={pick} onUpload={upload} />}
+      {open && (
+        <IconPicker anchor={anchor} hasIcon={!!icon} onPick={pick} onSaveImage={(file) => api.addPageAsset(page, file)} />
+      )}
     </div>
   );
 }
 
-type Tab = "emoji" | "upload";
+type Tab = "pick" | "upload";
 
-/** Emoji to choose from, by category or by name, and a tab to upload an image. */
-function IconPicker({
+/**
+ * Icons and emoji to choose from, by section or found by name, and a tab to
+ * upload an image, which `onSaveImage` saves, returning its link
+ * (`assets/<file>`). Placed under `anchor`; the caller closes it on a click
+ * outside (`useDismiss` on an element holding both).
+ */
+export function IconPicker({
   anchor,
   hasIcon,
   onPick,
-  onUpload,
+  onSaveImage,
 }: {
   anchor: RefObject<HTMLElement | null>;
   hasIcon: boolean;
   onPick: (icon: string | null) => void;
-  onUpload: (file: File) => Promise<void>;
+  onSaveImage: (file: File) => Promise<string>;
 }) {
-  const [tab, setTab] = useState<Tab>("emoji");
+  const [tab, setTab] = useState<Tab>("pick");
   const [place, setPlace] = useState<CSSProperties | null>(null);
 
   // Under the icon, kept inside the window.
@@ -155,9 +159,9 @@ function IconPicker({
   return (
     <div className="menu icon-picker" role="dialog" aria-label="Page icon" style={place}>
       <div className="icon-picker-tabs" role="tablist">
-        {(["emoji", "upload"] as const).map((t) => (
+        {(["pick", "upload"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="icon-picker-tab" onClick={() => setTab(t)}>
-            {t === "emoji" ? "Emoji" : "Upload"}
+            {t === "pick" ? "Icons & emoji" : "Upload"}
           </button>
         ))}
         <div className="spacer" />
@@ -167,30 +171,36 @@ function IconPicker({
           </button>
         )}
       </div>
-      {tab === "emoji" ? <EmojiTab onPick={onPick} /> : <UploadTab onUpload={onUpload} />}
+      {tab === "pick" ? (
+        <PickTab onPick={onPick} />
+      ) : (
+        <UploadTab onUpload={async (file) => onPick(await onSaveImage(iconFile(file)))} />
+      )}
     </div>
   );
 }
 
-function EmojiTab({ onPick }: { onPick: (emoji: string) => void }) {
-  const list = useEmojiList();
+/** One field searches both sets; what it finds is listed as "Icons", then "Emoji". */
+function PickTab({ onPick }: { onPick: (icon: string) => void }) {
+  const list = useIconList();
   const [query, setQuery] = useState("");
   const sections = useMemo(() => {
-    if (!list) return [];
-    const found = searchEmoji(list, query);
-    if (query.trim()) return [{ category: null, emoji: found }];
-    const byCategory = new Map<string, Emoji[]>();
-    for (const e of found) byCategory.set(e.category, [...(byCategory.get(e.category) ?? []), e]);
-    return [...byCategory].map(([category, emoji]) => ({ category, emoji }));
+    const searching = !!query.trim();
+    const bySection = new Map<string, IconChoice[]>();
+    for (const c of searchIcons(list ?? [], query)) {
+      const section = searching && !isNamedIcon(c.value) ? "Emoji" : c.section;
+      bySection.set(section, [...(bySection.get(section) ?? []), c]);
+    }
+    return [...bySection];
   }, [list, query]);
-  const first = sections[0]?.emoji[0];
+  const first = sections[0]?.[1][0];
 
   return (
     <>
       <input
         className="input icon-picker-search"
-        placeholder="Search emoji"
-        aria-label="Search emoji"
+        placeholder="Search icons and emoji"
+        aria-label="Search icons and emoji"
         value={query}
         autoFocus
         autoComplete="off"
@@ -201,20 +211,20 @@ function EmojiTab({ onPick }: { onPick: (emoji: string) => void }) {
         onKeyDown={(e) => {
           if (e.key === "Enter" && first) {
             e.preventDefault();
-            onPick(first.emoji);
+            onPick(first.value);
           }
         }}
       />
       <div className="icon-picker-scroll">
         {!list && <p className="icon-picker-note">Loading…</p>}
-        {list && !first && <p className="icon-picker-note">No emoji called “{query.trim()}”.</p>}
-        {sections.map(({ category, emoji }) => (
-          <section key={category ?? "found"}>
-            {category && <h3 className="icon-picker-heading">{category}</h3>}
+        {list && !first && <p className="icon-picker-note">Nothing called “{query.trim()}”.</p>}
+        {sections.map(([section, choices]) => (
+          <section key={section}>
+            <h3 className="icon-picker-heading">{section}</h3>
             <div className="icon-picker-grid">
-              {emoji.map((e) => (
-                <button key={e.emoji} className="icon-picker-emoji" title={e.name} aria-label={e.name} onClick={() => onPick(e.emoji)}>
-                  <img src={e.src} width={24} height={24} alt="" draggable={false} loading="lazy" />
+              {choices.map((c) => (
+                <button key={c.value} className="icon-picker-choice" title={c.name} aria-label={c.name} onClick={() => onPick(c.value)}>
+                  <img src={c.src} width={24} height={24} alt="" draggable={false} loading="lazy" />
                 </button>
               ))}
             </div>
@@ -223,6 +233,14 @@ function EmojiTab({ onPick }: { onPick: (emoji: string) => void }) {
       </div>
     </>
   );
+}
+
+/** An uploaded image as it's saved: `icon.<ext>`; refused when it isn't an image or is too big. */
+function iconFile(file: File): File {
+  if (!file.type.startsWith("image/")) throw new Error("That file isn't an image.");
+  if (file.size > MAX_UPLOAD) throw new Error("That image is over 5 MB. Choose a smaller one.");
+  const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] ?? "";
+  return new File([file], `icon${ext.toLowerCase()}`, { type: file.type });
 }
 
 function UploadTab({ onUpload }: { onUpload: (file: File) => Promise<void> }) {

@@ -129,7 +129,7 @@ export function Sidebar(props: SidebarProps) {
             {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 3), left: 6 }} aria-hidden />}
             {order.drag && (
               <div className="tree-ghost space-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
-                <WorkspaceAvatar name={dragged?.name ?? ""} size={16} />
+                <WorkspaceAvatar name={dragged?.name ?? ""} icon={dragged?.info?.icon} workspace={dragged?.path} size={16} />
                 <span>{dragged?.name}</span>
               </div>
             )}

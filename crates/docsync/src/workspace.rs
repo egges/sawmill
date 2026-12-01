@@ -134,6 +134,37 @@ impl Workspace {
         })
     }
 
+    /// The workspace's icon, from `workspace.json`: like a page's (see
+    /// [`page_icon`]), with an uploaded image in the workspace's own
+    /// `assets/` folder.
+    pub fn icon(&self) -> Option<String> {
+        let value = self.read_json(&self.root.join(layout::WORKSPACE_FILE)).ok()?;
+        page_icon(&value).map(str::to_string)
+    }
+
+    /// Set the workspace's icon; `None` removes it.
+    pub fn set_icon(&self, icon: Option<&str>) -> Result<()> {
+        let path = self.root.join(layout::WORKSPACE_FILE);
+        if !path.exists() {
+            return self.write_json(&path, &json!({ PAGE_ICON: icon }));
+        }
+        self.update_json(&path, |settings| match icon {
+            Some(icon) => {
+                settings.insert(PAGE_ICON.into(), icon.into());
+            }
+            None => {
+                settings.remove(PAGE_ICON);
+            }
+        })
+    }
+
+    /// Save `bytes` in the workspace's own `assets/` folder, as
+    /// [`Workspace::add_page_asset`] does for a page. Returns the link to it
+    /// from the workspace's root: `assets/<file>`.
+    pub fn add_workspace_asset(&self, name: &str, bytes: &[u8]) -> Result<String> {
+        save_new_file(&self.root.join(layout::WORKSPACE_ASSETS), name, bytes)
+    }
+
     // ---- pages ---------------------------------------------------------
 
     pub fn create_page(&self, title: &str, parent: Option<&str>) -> Result<String> {
@@ -360,32 +391,7 @@ impl Workspace {
     /// before the last `/` or `\\` is dropped. Returns the link to the file
     /// from the page's text (see [`layout::asset_link`]).
     pub fn add_page_asset(&self, id: &str, name: &str, bytes: &[u8]) -> Result<String> {
-        let dir = self.page_assets_dir(id);
-        fs::create_dir_all(&dir).at(&dir)?;
-        let name = name
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or("")
-            .trim()
-            .trim_start_matches('.');
-        let name = if name.is_empty() { "file" } else { name };
-        let (stem, ext) = match name.rfind('.') {
-            Some(i) if i > 0 => (&name[..i], &name[i..]),
-            _ => (name, ""),
-        };
-        let mut file = name.to_string();
-        for n in 2.. {
-            let path = dir.join(&file);
-            match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(mut out) => {
-                    std::io::Write::write_all(&mut out, bytes).at(&path)?;
-                    break;
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => file = format!("{stem}-{n}{ext}"),
-                Err(e) => return Err(e).at(&path),
-            }
-        }
-        Ok(layout::asset_link(&file))
+        save_new_file(&self.page_assets_dir(id), name, bytes)
     }
 
     pub fn delete_page(&self, id: &str) -> Result<()> {
@@ -938,12 +944,44 @@ pub fn page_name(meta: &Value) -> &str {
         .unwrap_or_default()
 }
 
+/// Save `bytes` in `dir` as `name`, or as `name-2`, `name-3`, … when that's
+/// taken. `name` is only a suggestion: anything before the last `/` or `\\`
+/// is dropped. Returns the link to it from `dir`'s parent: `assets/<file>`
+/// (see [`layout::asset_link`]).
+fn save_new_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<String> {
+    fs::create_dir_all(dir).at(dir)?;
+    let name = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_start_matches('.');
+    let name = if name.is_empty() { "file" } else { name };
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    let mut file = name.to_string();
+    for n in 2.. {
+        let path = dir.join(&file);
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut out) => {
+                std::io::Write::write_all(&mut out, bytes).at(&path)?;
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => file = format!("{stem}-{n}{ext}"),
+            Err(e) => return Err(e).at(&path),
+        }
+    }
+    Ok(layout::asset_link(&file))
+}
+
 /// The field of a page's meta.json that holds its icon.
 pub const PAGE_ICON: &str = "icon";
 
-/// A page's icon from its meta.json: an emoji (`"🚀"`), or a link to an
-/// image in the page's `assets/` (`"assets/logo.png"`), as the page's text
-/// links to its images. `None` when it has none.
+/// A page's icon from its meta.json: an emoji (`"🚀"`), an icon by name
+/// (`"fluent:calendar"`), or a link to an image in the page's `assets/`
+/// (`"assets/logo.png"`), as the page's text links to its images. `None` when it has none.
 pub fn page_icon(meta: &Value) -> Option<&str> {
     meta[PAGE_ICON]
         .as_str()

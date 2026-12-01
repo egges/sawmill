@@ -7,7 +7,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from "lucide-react";
 import type { PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
-import { PageIcon } from "./PageIcon.tsx";
+import { PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
 import { tip } from "./shortcuts.ts";
 import { WINDOW_DRAG } from "./windowChrome.ts";

@@ -8,7 +8,7 @@ import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
 import { log } from "./devlog.ts";
-import { PageIconControl, usePageIcon } from "./PageIcon.tsx";
+import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
 import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl } from "./pageAssets.ts";
@@ -265,7 +265,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         return;
       }
       const dest = await save({ title: "Download image", defaultPath: path.split("/").pop() });
-      if (dest) await api.savePageAsset(path, dest);
+      if (dest) await api.savePageAsset(`pages/${path}`, dest);
     } catch (e) {
       onError(`Couldn't download the image: ${errorText(e)}`);
     }

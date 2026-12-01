@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus, FileText, Search as SearchIcon, TextSearch } from "lucide-react";
 import { type TextMatch, spaceApi } from "./api.ts";
-import { PageIcon } from "./PageIcon.tsx";
+import { PageIcon } from "./IconPicker.tsx";
 import { SpaceContext } from "./space.ts";
 import { log } from "./devlog.ts";
 import { type SearchAction, type SearchResult, type SearchSpace, highlight, searchSections } from "./search.ts";

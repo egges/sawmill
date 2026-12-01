@@ -13,15 +13,9 @@ Several development jobs run at the same time, so each one gets its own
 git worktree; nobody edits the main checkout directly.
 
 - **Before changing any file**, make a worktree on a new branch from the
-  latest `origin/main`, and do all the work there. Questions that only
-  read the code need none.
-  - **In T3 Code** (its `t3_*` tools are there): move the thread with
-    `t3_worktree_handoff` (`startFromOrigin: true`), never `git worktree
-    add`. A worktree made in the shell isn't the thread's: T3's project
-    scripts (Start) and its file and diff views still use the main
-    checkout. `t3_worktree_status` says which one the thread has.
-  - **Elsewhere:** `git fetch origin && git worktree add
-    .claude/worktrees/<name> -b <branch> origin/main` (or `EnterWorktree`).
+  latest `origin/main`: `git fetch origin && git worktree add
+  .claude/worktrees/<name> -b <branch> origin/main` (or `EnterWorktree`),
+  and do all the work there. Questions that only read the code need none.
 - A new worktree has no `target/` or `node_modules`: run `npm install` in
   `apps/desktop` and `packages/editor` before building or testing there.
   The first Cargo build there starts from scratch.
@@ -197,8 +191,9 @@ git worktree; nobody edits the main checkout directly.
   `spellCheck={false}` and `writingsuggestions="false"` (by a spread:
   React's types don't know it yet), as Search.tsx does. Playwright's
   WebKit never shows them, so a browser check won't catch it.
-- Page icons' emoji pictures are built by `apps/desktop/emoji.vite.ts`
-  (a Vite plugin serving `virtual:emoji`, loaded lazily by `emoji.ts`). A
+- Page icons' pictures (icons and emoji) are built by
+  `apps/desktop/icons.vite.ts` (a Vite plugin serving `virtual:icons`,
+  loaded lazily by `icons.ts`). A
   scratch Vite config that mounts something showing an icon needs that
   plugin too. Files next to vite.config.ts are type-checked with the app,
   whose `types` leave out Node's: such a file says

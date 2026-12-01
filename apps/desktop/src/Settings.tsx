@@ -1,7 +1,7 @@
 // Settings (⌘, or the gear in the sidebar): how the app looks on this
 // device and what the device is called, the workspace of the open page, the AI it works
 // with (AiSettings.tsx), the GitHub account, and what this build is.
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { AiSettings } from "./AiSettings.tsx";
@@ -11,7 +11,8 @@ import { showInFolderLabel } from "./fileManager.ts";
 import { FontChoices } from "./PageStyleMenu.tsx";
 import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 import { WorkspaceAvatar, Wordmark } from "./Graphics.tsx";
-import { pickFolder } from "./menu.ts";
+import { IconPicker } from "./IconPicker.tsx";
+import { pickFolder, useDismiss } from "./menu.ts";
 import { pageFont } from "./pageFont.ts";
 import { devLog, spellcheck } from "./preferences.ts";
 import { keysLabel, SHORTCUTS } from "./shortcuts.ts";
@@ -54,7 +55,7 @@ export function Settings(props: SettingsProps) {
 
   const nav: { id: SettingsSection; label: string; icon: ReactNode }[] = [
     { id: "preferences", label: "Preferences", icon: <SlidersHorizontal size={16} /> },
-    { id: "workspace", label: "Workspace", icon: <WorkspaceAvatar name={props.workspace.name} size={16} /> },
+    { id: "workspace", label: "Workspace", icon: <WorkspaceAvatar name={props.workspace.name} icon={props.workspace.icon} workspace={props.workspace.path} size={16} /> },
     { id: "ai", label: "AI", icon: <Sparkles size={16} /> },
     { id: "account", label: "Account", icon: <CircleUser size={16} /> },
     { id: "about", label: "About", icon: <Info size={16} /> },
@@ -111,6 +112,42 @@ function Row({ label, hint, wide, children }: { label: string; hint?: ReactNode;
       </div>
       <div className="settings-row-control">{children}</div>
     </div>
+  );
+}
+
+/** The workspace's icon, or its letter, which opens the icon picker. */
+function WorkspaceIconButton({
+  workspace,
+  onWorkspaceChange,
+  onError,
+}: Pick<SettingsProps, "workspace" | "onWorkspaceChange"> & { onError: (message: string) => void }) {
+  const space = spaceApi(workspace.path);
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const anchor = useRef<HTMLButtonElement>(null);
+  useDismiss(root, open, () => setOpen(false));
+  const pick = async (icon: string | null) => {
+    setOpen(false);
+    try {
+      onWorkspaceChange(await space.setWorkspaceIcon(icon));
+    } catch (e) {
+      onError(errorText(e));
+    }
+  };
+  return (
+    <span ref={root}>
+      <button
+        ref={anchor}
+        className="page-icon-button"
+        title="Change icon"
+        aria-label="Change the workspace's icon"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={32} />
+      </button>
+      {open && <IconPicker anchor={anchor} hasIcon={!!workspace.icon} onPick={(i) => void pick(i)} onSaveImage={space.addWorkspaceAsset} />}
+    </span>
   );
 }
 
@@ -284,6 +321,9 @@ function WorkspaceSettings({
         />
       </Row>
       {problem && <p className="error small">{problem}</p>}
+      <Row label="Icon" hint="Shown beside its name in the sidebar.">
+        <WorkspaceIconButton workspace={workspace} onWorkspaceChange={onWorkspaceChange} onError={setProblem} />
+      </Row>
       <Row label="Kept in" hint="Where it syncs to reach your other devices.">
         <span className="settings-value" title={workspace.remote ?? undefined}>
           {workspace.keptIn ?? "On this device"}

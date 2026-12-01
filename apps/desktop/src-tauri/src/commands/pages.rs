@@ -22,7 +22,7 @@ pub struct Page {
     title: String,
     body: String,
     conflicts: Vec<Conflict>,
-    /// An emoji, or `assets/<file>` (see `docsync::workspace::page_icon`).
+    /// An emoji, `fluent:<name>` or `assets/<file>` (see `docsync::workspace::page_icon`).
     icon: Option<String>,
     display: PageDisplay,
     /// Set for a page that shows a database instead of text.
@@ -411,17 +411,24 @@ pub async fn set_page_icon(
     .await
 }
 
-/// An icon is an emoji (a few characters, no spaces), or an image in the
-/// page's own `assets/` folder.
-fn check_icon(icon: &str) -> CmdResult<()> {
-    let ok = match icon.strip_prefix("assets/") {
-        Some(file) => !file.is_empty() && !file.contains(['/', '\\']) && file != "..",
-        None => icon.chars().count() <= 16 && !icon.chars().any(|c| c.is_whitespace() || c.is_control()),
+/// An icon is an emoji (a few characters, no spaces), one of the Fluent UI
+/// icons by name (`fluent:calendar`), or an image in the page's own
+/// `assets/` folder.
+pub(super) fn check_icon(icon: &str) -> CmdResult<()> {
+    let ok = if let Some(file) = icon.strip_prefix("assets/") {
+        !file.is_empty() && !file.contains(['/', '\\']) && file != ".."
+    } else if let Some(name) = icon.strip_prefix("fluent:") {
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    } else {
+        icon.chars().count() <= 16 && !icon.chars().any(|c| c.is_whitespace() || c.is_control())
     };
     if ok {
         Ok(())
     } else {
-        Err("That isn't an emoji or an image of this page.".into())
+        Err("That isn't an icon, an emoji or an image of this page.".into())
     }
 }
 
@@ -481,9 +488,15 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn an_icon_is_an_emoji_or_an_image_of_the_page() {
-        for icon in ["🚀", "👩🏽‍💻", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "assets/logo.png", "assets/my%20logo.png"]
-        {
+    fn an_icon_is_an_emoji_a_named_icon_or_an_image_of_the_page() {
+        for icon in [
+            "🚀",
+            "👩🏽‍💻",
+            "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+            "fluent:calendar-clock",
+            "assets/logo.png",
+            "assets/my%20logo.png",
+        ] {
             assert!(check_icon(icon).is_ok(), "{icon}");
         }
         for icon in [
@@ -492,6 +505,9 @@ mod tests {
             "assets/../../x.png",
             "assets/a/b.png",
             "assets/..",
+            "fluent:",
+            "fluent:Calendar",
+            "fluent:../x",
             "x\ny",
         ] {
             assert!(check_icon(icon).is_err(), "{icon}");

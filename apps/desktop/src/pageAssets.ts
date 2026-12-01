@@ -28,5 +28,13 @@ export function assetPath(pageId: string, src: string): string | null {
 /** The address the editor loads an image in page `pageId` of the space `workspace` from. */
 export function imageUrl(workspace: string, pageId: string, src: string): string {
   const path = assetPath(pageId, src);
-  return path === null ? src : `${convertFileSrc(path, "page-asset")}?workspace=${encodeURIComponent(workspace)}`;
+  return path === null ? src : fileUrl(workspace, `pages/${path}`);
+}
+
+/**
+ * The address of the file at `path` in the space `workspace`: in `pages/`,
+ * or in the workspace's own `assets/` (its icon).
+ */
+export function fileUrl(workspace: string, path: string): string {
+  return `${convertFileSrc(path, "page-asset")}?workspace=${encodeURIComponent(workspace)}`;
 }

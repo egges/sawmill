@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { cloudNames, joinable, joinableInCloud, otherWorkspaces } from "./Welcome.tsx";
 
 test("the welcome screen offers the known workspaces that aren't open", () => {
-  const open = { path: "a", name: "a", device: "Laptop", deviceId: "1", person: null, personId: null, remote: null, keptIn: null, insideCloud: null, movedTo: null };
+  const open = { path: "a", name: "a", icon: null, device: "Laptop", deviceId: "1", person: null, personId: null, remote: null, keptIn: null, insideCloud: null, movedTo: null };
   const entry = (path: string, info: typeof open | null = null) => ({ path, name: path, missing: false, info, lastOpened: 0 });
   expect(otherWorkspaces([entry("a", open), entry("b"), entry("c")]).map((e) => e.path)).toEqual(["b", "c"]);
 });

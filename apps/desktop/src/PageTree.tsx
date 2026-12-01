@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet } from "lucide-
 import type { PageSummary } from "./api.ts";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
 import { childrenOf } from "./pageTree.ts";
-import { PageIcon } from "./PageIcon.tsx";
+import { PageIcon } from "./IconPicker.tsx";
 
 /** How far the pointer moves before a press on a page becomes a drag. */
 const DRAG_DISTANCE = 4;

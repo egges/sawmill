@@ -135,6 +135,7 @@ pub fn run() {
             commands::show_workspace_folder,
             commands::workspace_info,
             commands::rename_workspace,
+            commands::set_workspace_icon,
             commands::set_device_name,
             commands::set_person_name,
             commands::close_workspace,

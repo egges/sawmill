@@ -21,7 +21,7 @@ import type { OpenMode } from "./databases.ts";
 import { log } from "./devlog.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import type { PageViewHandle } from "./PageView.tsx";
-import { PageIconControl, usePageIcon } from "./PageIcon.tsx";
+import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
 import { Popover } from "./Popover.tsx";
 import { useSpace } from "./space.ts";
 import { TableView } from "./TableView.tsx";

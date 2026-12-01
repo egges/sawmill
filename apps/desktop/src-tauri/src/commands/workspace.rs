@@ -245,6 +245,21 @@ pub async fn rename_workspace(
     Ok(info)
 }
 
+/// Give a space an icon on every device (an emoji, `fluent:<name>` or
+/// `assets/<file>`, as a page's), or remove it with null.
+#[tauri::command]
+pub async fn set_workspace_icon(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    icon: Option<String>,
+) -> CmdResult<WorkspaceInfo> {
+    let icon = icon.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
+    if let Some(icon) = &icon {
+        pages::check_icon(icon)?;
+    }
+    state.with(&workspace, |s| s.set_icon(icon.as_deref()))?
+}
+
 /// Show a space's folder in Finder, Explorer or the file manager.
 #[tauri::command]
 pub async fn show_workspace_folder(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<()> {
