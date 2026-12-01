@@ -478,7 +478,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [ ] **More view types.** List and calendar, next to table and board.
 - [x] **Images, the rest.** Resizing, captions, crop, expand and download
       (#90); an "Image" slash command and removing unused files (#188, PR #190).
-- [x] **Emoji.** (#189, PR #PRNUM)
+- [x] **Emoji.** (#189, PR #197)
 - [ ] **Callout icons.** A callout's icon picked with the page icon picker,
       in place of the one its type gives.
 - [x] **Coloured text and backgrounds.** (#183, PR #186)
