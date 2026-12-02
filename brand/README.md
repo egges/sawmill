@@ -20,7 +20,7 @@ hand at [TMview](https://www.tmdn.org/tmview/).
 | `logo/sawmill-app-icon.svg` | The mark on an Ink rounded square |
 | `logo/png/` | PNG copies with a transparent background, at twice the SVG size |
 | `spinner/` | The spinning saw: the SVG, the CSS and a demo page |
-| `build.py` | Draws the mark and writes the SVGs above, the app's icon sources, the favicon and `logoShapes.ts` |
+| `build.py` | Draws the mark and writes the SVGs above, the app's icon sources, the favicon, the website's logos and `logoShapes.ts` |
 | `tokens.css` | Every colour and both fonts as CSS variables |
 | `images/` | The pictures in this document |
 

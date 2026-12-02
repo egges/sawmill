@@ -51,7 +51,8 @@ git worktree; nobody edits the main checkout directly.
 
 - Before adding a dependency, check what's already in use:
   - Rust: `Cargo.toml` (workspace) and the crate's own `Cargo.toml` (`crates/*`, `apps/desktop/src-tauri`).
-  - Frontend: `apps/desktop/package.json`, `packages/*/package.json`.
+  - Frontend: `apps/desktop/package.json`, `packages/*/package.json`,
+    `website/package.json` (the site is separate: Astro only, nothing of the app's).
 - Use an existing dependency (or the standard library) when it can do the job reasonably.
 - Only add a new dependency when nothing in place fits, and say why in your summary.
 
