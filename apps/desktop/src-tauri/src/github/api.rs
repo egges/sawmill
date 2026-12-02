@@ -146,6 +146,36 @@ pub struct Access {
     pub all_repositories: bool,
     /// Where to install it or change its repositories.
     pub manage_url: String,
+    /// The organizations it's installed on, where new spaces can go too.
+    pub organizations: Vec<Organization>,
+    /// Where to install it on another account: GitHub lets the user pick
+    /// one of the organizations they own.
+    pub install_url: String,
+}
+
+/// An organization the App is installed on.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Organization {
+    pub login: String,
+    pub avatar_url: String,
+    pub all_repositories: bool,
+    /// Where an owner changes which of its repositories the App reaches.
+    pub manage_url: String,
+}
+
+impl Access {
+    /// Where to choose the repositories the App reaches for new
+    /// repositories on `owner` (an organization, or the user's own account).
+    pub fn manage_url_for(&self, owner: Option<&str>) -> String {
+        owner
+            .and_then(|o| {
+                self.organizations
+                    .iter()
+                    .find(|org| org.login.eq_ignore_ascii_case(o))
+            })
+            .map_or_else(|| self.manage_url.clone(), |org| org.manage_url.clone())
+    }
 }
 
 #[derive(Deserialize)]
@@ -163,6 +193,24 @@ struct Installation {
 #[derive(Deserialize)]
 struct InstallationAccount {
     id: u64,
+    login: String,
+    avatar_url: String,
+    /// "User" or "Organization".
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+impl Installation {
+    fn manage_url(&self) -> String {
+        if self.account.kind == "Organization" {
+            format!(
+                "https://github.com/organizations/{}/settings/installations/{}",
+                self.account.login, self.id
+            )
+        } else {
+            format!("https://github.com/settings/installations/{}", self.id)
+        }
+    }
 }
 
 fn installations(token: &str) -> Result<Vec<Installation>, String> {
@@ -178,20 +226,25 @@ pub(super) fn installed_on(token: &str, user: &GitHubUser) -> Result<bool, Strin
 pub fn access() -> Result<Access, String> {
     let token = signed_in_token()?;
     let user = user().ok_or("Sign in with GitHub first.")?;
-    let own = installations(&token)?
-        .into_iter()
-        .find(|i| i.account.id == user.id);
-    Ok(match own {
-        Some(i) => Access {
-            installed: true,
+    let found = installations(&token)?;
+    let own = found.iter().find(|i| i.account.id == user.id);
+    let mut organizations: Vec<Organization> = found
+        .iter()
+        .filter(|i| i.account.kind == "Organization")
+        .map(|i| Organization {
+            login: i.account.login.clone(),
+            avatar_url: i.account.avatar_url.clone(),
             all_repositories: i.repository_selection == "all",
-            manage_url: format!("https://github.com/settings/installations/{}", i.id),
-        },
-        None => Access {
-            installed: false,
-            all_repositories: false,
-            manage_url: install_url(),
-        },
+            manage_url: i.manage_url(),
+        })
+        .collect();
+    organizations.sort_by_key(|o| o.login.to_lowercase());
+    Ok(Access {
+        installed: own.is_some(),
+        all_repositories: own.is_some_and(|i| i.repository_selection == "all"),
+        manage_url: own.map_or_else(install_url, Installation::manage_url),
+        organizations,
+        install_url: install_url(),
     })
 }
 
@@ -215,9 +268,20 @@ pub fn repo_name(workspace: &str) -> String {
     if out.is_empty() { "notes".into() } else { out }
 }
 
-/// Create a private repository for a workspace on the user's account,
-/// picking "Name-2" and so on if the name is taken.
-pub fn create_private_repo(workspace: &str) -> Result<Repo, String> {
+/// Whether `owner` can be a GitHub account name, so it's safe in a URL.
+fn is_login(owner: &str) -> bool {
+    !owner.is_empty() && owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// Create a private repository for a workspace on the user's account, or
+/// in the organization `owner`, picking "Name-2" and so on if the name is
+/// taken.
+pub fn create_private_repo(workspace: &str, owner: Option<&str>) -> Result<Repo, String> {
+    let path = match owner {
+        None => "/user/repos".to_string(),
+        Some(o) if is_login(o) => format!("/orgs/{o}/repos"),
+        Some(o) => return Err(format!("“{o}” isn't a GitHub organization.")),
+    };
     let token = signed_in_token()?;
     let base = repo_name(workspace);
     for n in 1..=20 {
@@ -234,7 +298,7 @@ pub fn create_private_repo(workspace: &str) -> Result<Repo, String> {
             "has_projects": false,
             "has_wiki": false,
         });
-        match api::<Repo>("POST", "/user/repos", &token, Some(body)) {
+        match api::<Repo>("POST", &path, &token, Some(body)) {
             Ok(repo) => {
                 devlog::info("github", format!("Created the private repo {}", repo.full_name));
                 // Only for finding it again from other devices; the
@@ -252,17 +316,25 @@ pub fn create_private_repo(workspace: &str) -> Result<Repo, String> {
             }
             Err(e) if e.status == 422 && e.message.contains("already exists") => continue,
             Err(e) if e.status == 403 || e.status == 404 => {
-                return Err(format!(
-                    "Sawmill isn't allowed to create repositories on your account yet. Install it \
-                     on your account at {} and try again. ({e})",
-                    install_url()
-                ));
+                return Err(match owner {
+                    None => format!(
+                        "Sawmill isn't allowed to create repositories on your account yet. Install it \
+                         on your account at {} and try again. ({e})",
+                        install_url()
+                    ),
+                    Some(o) => format!(
+                        "Sawmill isn't allowed to create repositories in {o}. An owner of {o} can \
+                         install it there at {}, and {o} has to let you create repositories. ({e})",
+                        install_url()
+                    ),
+                });
             }
             Err(e) => return Err(e.to_string()),
         }
     }
+    let who = owner.map_or_else(|| "You already have".to_string(), |o| format!("{o} already has"));
     Err(format!(
-        "You already have repositories called {base}, {base}-2 and so on up to 20."
+        "{who} repositories called {base}, {base}-2 and so on up to 20."
     ))
 }
 
@@ -431,6 +503,16 @@ mod tests {
         assert_eq!(repo_name("Ünïcode café"), "n-code-caf");
         assert_eq!(repo_name("???"), "notes");
         assert_eq!(repo_name("v1.2_final"), "v1.2_final");
+    }
+
+    #[test]
+    fn only_takes_account_names_as_owners() {
+        assert!(is_login("acme-inc"));
+        assert!(!is_login(""));
+        assert!(!is_login("acme/../user"));
+        assert!(!is_login("acme?x=1"));
+        let refused = create_private_repo("Notes", Some("../user")).unwrap_err();
+        assert!(refused.contains("isn't a GitHub organization"), "{refused}");
     }
 
     #[test]

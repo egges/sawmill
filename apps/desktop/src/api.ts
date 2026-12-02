@@ -225,9 +225,22 @@ export interface DeviceCode {
 
 /** Where the GitHub App is installed. */
 export interface GitHubAccess {
+  /** On the user's own account. */
   installed: boolean;
   allRepositories: boolean;
   /** Install it, or choose its repositories. */
+  manageUrl: string;
+  /** Organizations it's installed on, where new spaces can go too. */
+  organizations: GitHubOrganization[];
+  /** Install it on another account, such as an organization the user owns. */
+  installUrl: string;
+}
+
+/** An organization the GitHub App is installed on. */
+export interface GitHubOrganization {
+  login: string;
+  avatarUrl: string;
+  allRepositories: boolean;
   manageUrl: string;
 }
 
@@ -326,7 +339,9 @@ export const api = {
   githubSignInBrowser: (attempt: number) => invoke<GitHubUser | null>("github_sign_in_browser", { attempt }),
   githubWorkspaces: () => invoke<RemoteWorkspace[]>("github_workspaces"),
   /** A new workspace that syncs with a new private repo. */
-  createGitHubWorkspace: (name: string) => invoke<NewGitHubWorkspace>("create_github_workspace", { name }),
+  /** `owner`: an organization's login, or null for the user's own account. */
+  createGitHubWorkspace: (name: string, owner: string | null) =>
+    invoke<NewGitHubWorkspace>("create_github_workspace", { name, owner }),
   githubSignInStart: (attempt: number) => invoke<DeviceCode>("github_sign_in_start", { attempt }),
   /** Waits until the code is approved on GitHub; null when cancelled. */
   githubSignInFinish: (attempt: number) => invoke<GitHubUser | null>("github_sign_in_finish", { attempt }),
@@ -383,7 +398,8 @@ function makeSpaceApi(workspace: string) {
     /** Move it out of the cloud folder it's in, syncing through it instead. */
     moveOutOfCloud: () => call<WorkspaceInfo>("move_out_of_cloud"),
     /** A private repo for it, which it then syncs with instead of where it synced. */
-    githubCreateRepo: () => call<CreatedRepo>("github_create_repo"),
+    /** `owner`: an organization's login, or null for the user's own account. */
+    githubCreateRepo: (owner: string | null) => call<CreatedRepo>("github_create_repo", { owner }),
     syncStatus: () => call<SyncStatus | null>("sync_status"),
     syncNow: () => call<void>("sync_now"),
     /** Files changed on disk in this space: a sync pulled changes in, or another program edited them. */

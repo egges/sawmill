@@ -276,7 +276,7 @@ trusted rather than verified, as in a shared folder.
 Opening several spaces at once, and using in one space what another makes,
 moved to [step 5](#5-agents-as-files) on 2026-11-30.
 
-- [ ] **A company's spaces.** On GitHub the company is an organization: the
+- [ ] **A company's spaces.** (#221) On GitHub the company is an organization: the
       app lists the spaces a person can open there, and creates new ones in
       it.
 - [ ] **A private space** for each person, synced only between their own

@@ -190,6 +190,36 @@
   background: var(--border);
 }
 
+/* Where a new repository goes: the user's account or an organization (Welcome.tsx). */
+.owner-choices {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -8px;
+}
+
+.owner-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.owner-choice:hover {
+  background: var(--hover);
+}
+
+/* The card around it is `.selected` too (welcome.css's `.selected .radio`). */
+.owner-choice:not(.selected) .radio {
+  border: 1.5px solid var(--muted);
+}
+
 .dialog.sign-in {
   width: min(420px, calc(100vw - 32px));
   padding: 18px 20px;
