@@ -15,6 +15,8 @@ export interface WorkspaceInfo {
   person: string | null;
   /** Their id, as conflict blocks record it: whose versions are "You". */
   personId: string | null;
+  /** The pages this person marked as favorites here, by id, in the order they were added (favorites.ts). */
+  favorites: string[];
   remote: string | null;
   /** Where it's kept besides this device: "Dropbox › Work", "GitHub", ... */
   keptIn: string | null;
@@ -299,6 +301,9 @@ export const api = {
   listWorkspaces: () => invoke<WorkspaceEntry[]>("list_workspaces"),
   /** Put the sidebar's spaces in this order, by folder. */
   reorderWorkspaces: (order: string[]) => invoke<void>("reorder_workspaces", { order }),
+  /** Add a page to this person's favorites in a space, on all their devices, or take it off them. */
+  setFavorite: (workspace: string, page: string, favorite: boolean) =>
+    invoke<WorkspaceInfo>("set_favorite", { workspace, page, favorite }),
   /** Take a workspace off the list; its files stay where they are. */
   forgetWorkspace: (path: string) => invoke<void>("forget_workspace", { path }),
   /** The workspace listed at `from` is now in `to`: open it there. Called through `locateFolder` (trust.ts). */

@@ -5,29 +5,6 @@
   padding-left: 8px;
 }
 
-.agent-row {
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-button.tree-row.agent-row {
-  width: 100%;
-}
-
-/* The agent itself, between its fold button and its "+". */
-.tree-row > .agent-row {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  align-self: stretch;
-  min-width: 0;
-  padding: 0;
-  cursor: pointer;
-}
-
 /* Without an icon of its own, the robot, in the accent colour. */
 .agent-page .page-icon-button > svg {
   color: var(--accent);
@@ -134,11 +111,3 @@ pre.agent-skill-file-text {
   overflow-wrap: anywhere;
 }
 
-.agents + .space {
-  margin-top: 6px;
-}
-
-.agents-icon {
-  flex: none;
-  color: var(--muted);
-}

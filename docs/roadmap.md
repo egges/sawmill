@@ -278,7 +278,8 @@ moved to [step 5](#5-agents-as-files) on 2026-11-30.
       Each device belongs to a person, and commits record the person as well
       as the device. Agents get a profile too, so their edits and comments
       show up like anyone else's. Device-only settings (theme, window,
-      sidebar) stay out of the workspace.
+      sidebar) stay out of the workspace. A person's favorite pages are
+      already in `people/<person-id>/`.
 - [ ] **Sharing.** A "Share" button that invites people to the space's
       GitHub repo, and accepting the invitation on their device. View-only
       access needs the repo to be in an organization.
@@ -471,10 +472,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       an uploaded image per page, picked above the title and shown in the
       sidebar, the breadcrumb and search; workspaces have one too. Still to
       do: in links in the text.
-- [ ] **Favorites in the sidebar.** "Add to favorites" on a page, and a
-      Favorites section at the top of the sidebar. Favorites are a
-      person's, not the workspace's: kept in this device's settings until
-      People arrive in step 7, then with the person.
+- [x] **Favorites in the sidebar.** (#204, PR #207)
 - [ ] **More view types.** List and calendar, next to table and board.
 - [x] **Images, the rest.** Resizing, captions, crop, expand and download
       (#90); an "Image" slash command and removing unused files (#188, PR #190).

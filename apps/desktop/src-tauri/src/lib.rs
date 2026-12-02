@@ -143,6 +143,7 @@ pub fn run() {
             commands::list_workspaces,
             commands::forget_workspace,
             commands::reorder_workspaces,
+            commands::set_favorite,
             commands::locate_workspace,
             commands::move_workspace,
             commands::cloud_folders,

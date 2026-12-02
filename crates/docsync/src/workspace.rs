@@ -166,6 +166,63 @@ impl Workspace {
         save_new_file(&self.root.join(layout::WORKSPACE_ASSETS), name, bytes)
     }
 
+    // ---- people --------------------------------------------------------
+
+    /// The pages `person` marked as favorites, in the order they were
+    /// added. They're kept in the workspace, in a file of the person's own,
+    /// so they reach the person's other devices; each page is a field
+    /// (holding when it was added), so pages added on two devices merge.
+    /// Pages that are gone are still listed.
+    pub fn favorites(&self, person: &str) -> Vec<String> {
+        let Ok(value) = self.favorites_file(person).and_then(|path| self.read_json(&path)) else {
+            return Vec::new();
+        };
+        let Some(pages) = value.get(FAVORITE_PAGES).and_then(Value::as_object) else {
+            return Vec::new();
+        };
+        let mut pages: Vec<(u64, &String)> = pages
+            .iter()
+            .map(|(page, added)| (added.as_u64().unwrap_or(0), page))
+            .collect();
+        pages.sort();
+        pages.into_iter().map(|(_, page)| page.clone()).collect()
+    }
+
+    /// Add `page` to the favorites of `person`, last, or take it off them.
+    pub fn set_favorite(&self, person: &str, page: &str, favorite: bool) -> Result<()> {
+        let path = self.favorites_file(person)?;
+        if !path.exists() {
+            if favorite {
+                self.write_json(&path, &json!({ FAVORITE_PAGES: { page: next_ms() } }))?;
+            }
+            return Ok(());
+        }
+        self.update_json(&path, |favorites| {
+            let pages = object_field(favorites, FAVORITE_PAGES);
+            if !favorite {
+                pages.remove(page);
+            } else if !pages.contains_key(page) {
+                pages.insert(page.into(), next_ms().into());
+            }
+        })
+    }
+
+    /// `people/<person>/favorites.json`. The id names a folder, so one that
+    /// isn't plain letters and digits is refused.
+    fn favorites_file(&self, person: &str) -> Result<PathBuf> {
+        if person.is_empty() || !person.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(Error::InvalidData {
+                path: layout::PEOPLE_DIR.into(),
+                message: format!("\"{person}\" isn't a person's id"),
+            });
+        }
+        Ok(self
+            .root
+            .join(layout::PEOPLE_DIR)
+            .join(person)
+            .join(layout::PERSON_FAVORITES))
+    }
+
     // ---- pages ---------------------------------------------------------
 
     pub fn create_page(&self, title: &str, parent: Option<&str>) -> Result<String> {
@@ -985,6 +1042,10 @@ impl Workspace {
     }
 }
 
+/// The field of a person's favorites.json that holds their favorite pages,
+/// each with the time it was added.
+const FAVORITE_PAGES: &str = "pages";
+
 /// The field of a page's meta.json that holds its name (its title).
 pub const PAGE_NAME: &str = "name";
 
@@ -1113,10 +1174,15 @@ pub fn page_properties_from(meta: &Value) -> (Vec<Column>, Map<String, Value>) {
     (columns, values)
 }
 
-/// Where a new row goes: the time in milliseconds, but always after the
-/// last one handed out here, so rows added in one go (an import, an agent)
-/// stay in the order they were added.
+/// Where a new row goes: the time it was added, so rows stay in that order.
 fn next_row_position() -> f64 {
+    next_ms() as f64
+}
+
+/// The time in milliseconds, but always after the last one handed out
+/// here, so what's added in one go (an import, an agent) stays in the order
+/// it was added.
+fn next_ms() -> u64 {
     static LAST: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1124,7 +1190,7 @@ fn next_row_position() -> f64 {
         .unwrap_or_default();
     let mut last = LAST.lock().unwrap();
     *last = now.max(*last + 1);
-    *last as f64
+    *last
 }
 
 /// `map[key]` as an object, made one if it's missing or something else.

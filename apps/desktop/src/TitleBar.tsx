@@ -5,7 +5,7 @@
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
 import { Fragment, type ReactNode } from "react";
-import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from "lucide-react";
+import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2 } from "lucide-react";
 import type { PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
@@ -62,6 +62,8 @@ export function PageTitleBar({
   onSearch,
   onSelect,
   onDelete,
+  favorite,
+  onFavorite,
   display,
   onDisplayChange,
 }: {
@@ -73,6 +75,9 @@ export function PageTitleBar({
   onSearch: () => void;
   onSelect: (id: string) => void;
   onDelete?: () => void;
+  /** Whether the open page is one of this person's favorites, and the star that changes it. */
+  favorite: boolean;
+  onFavorite: (favorite: boolean) => void;
   /** The open page's display options (null while it loads). */
   display: PageDisplay | null;
   onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
@@ -105,6 +110,17 @@ export function PageTitleBar({
         })}
       </nav>
       <div className="spacer" />
+      {trail.length > 0 && (
+        <button
+          className="icon-button favorite-toggle"
+          title={favorite ? "Remove from favorites" : "Add to favorites"}
+          aria-label="Favorite"
+          aria-pressed={favorite}
+          onClick={() => onFavorite(!favorite)}
+        >
+          <Star size={15} />
+        </button>
+      )}
       {trail.length > 0 && <PageStyleMenu display={display} onChange={onDisplayChange} />}
       {onDelete && (
         <button className="icon-button danger" title={tip("Delete page", "deletePage")} aria-label="Delete page" onClick={onDelete}>

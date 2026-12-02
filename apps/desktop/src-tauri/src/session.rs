@@ -90,6 +90,10 @@ pub struct WorkspaceInfo {
     /// id that conflict blocks record: whose versions are "You".
     pub person: Option<String>,
     pub person_id: Option<String>,
+    /// The pages this person marked as favorites here, by id, in the order
+    /// they were added. Kept in the workspace, so their other devices have
+    /// them too (see `docsync::Workspace::favorites`).
+    pub favorites: Vec<String>,
     pub remote: Option<String>,
     /// Where it's kept besides this device, for the sync panel:
     /// "Dropbox › Work", "GitHub", "gitlab.com".
@@ -212,6 +216,7 @@ impl Session {
             device_id: install_id().to_string(),
             person: None,
             person_id: None,
+            favorites: Vec::new(),
             remote: settings.remote.clone(),
             kept_in: settings.remote.as_deref().map(kept_in),
             inside_cloud: cloud::containing(&root, &cloud::detect()).map(|f| f.name),
@@ -297,8 +302,28 @@ impl Session {
             icon: ws.icon(),
             person: writer.person,
             person_id: writer.person_id,
+            favorites: ws.favorites(&self.person_id()),
             ..self.info.clone()
         }
+    }
+
+    /// Whose favorites are shown here: the person on this device, who has
+    /// an id even before they have a name (see `person.rs`).
+    fn person_id(&self) -> String {
+        crate::person::id(
+            crate::github::known_user().as_ref(),
+            crate::person::linked(self.info.remote.as_deref()),
+        )
+    }
+
+    /// Add a page to this person's favorites, on all their devices, or take
+    /// it off them.
+    pub fn set_favorite(&self, page: &str, favorite: bool) -> Result<WorkspaceInfo, String> {
+        Workspace::new(self.engine.root())
+            .set_favorite(&self.person_id(), page, favorite)
+            .map_err(|e| e.to_string())?;
+        self.worker.edit_notifier()();
+        Ok(self.info())
     }
 
     /// Rename the workspace on every device. The folder and the remote keep
@@ -741,6 +766,30 @@ mod tests {
         // A rename from another device shows up without reopening.
         Workspace::new(&root).set_name("Synced name").unwrap();
         assert_eq!(session.info().name, "Synced name");
+    }
+
+    #[test]
+    fn favorites_are_kept_in_the_workspace_for_the_person() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Notes");
+        let session = Session::open_or_create(&root, NoEvents).unwrap();
+        assert!(session.info().favorites.is_empty());
+        session.set_favorite("one", true).unwrap();
+        assert_eq!(
+            session.set_favorite("two", true).unwrap().favorites,
+            ["one", "two"]
+        );
+        assert_eq!(session.set_favorite("one", false).unwrap().favorites, ["two"]);
+        drop(session);
+
+        let session = Session::open_or_create(&root, NoEvents).unwrap();
+        assert_eq!(session.info().favorites, ["two"]);
+        // One added on another of this person's devices shows up without
+        // reopening; another person's doesn't.
+        let ws = Workspace::new(&root);
+        ws.set_favorite(&session.person_id(), "three", true).unwrap();
+        ws.set_favorite("someoneelse", "four", true).unwrap();
+        assert_eq!(session.info().favorites, ["two", "three"]);
     }
 
     #[test]
