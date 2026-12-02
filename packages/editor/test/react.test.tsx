@@ -5,7 +5,7 @@ import { AllSelection, NodeSelection, TextSelection } from "@milkdown/kit/prose/
 import { CellSelection } from "@milkdown/kit/prose/tables";
 import { undo } from "@milkdown/kit/prose/history";
 import type { PageEditor, Writer } from "../src/index.ts";
-import { PageEditorView } from "../src/react/index.ts";
+import { type IconPickerProps, PageEditorView } from "../src/react/index.ts";
 
 // Tell React this is a test environment, so act() works.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -1258,4 +1258,47 @@ test("the image viewer goes to the page's other images and zooms", async () => {
   expect(downloaded).toEqual(["assets/a.png"]);
   press("Close");
   expect(container.querySelector(".page-image-viewer")).toBeNull();
+});
+
+describe("callout icon picker", () => {
+  test("the callout's menu opens the app's picker under its icon, and what's picked is its icon", async () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    let editor!: PageEditor;
+    let picker!: IconPickerProps;
+    await act(async () => {
+      createRoot(container).render(
+        <PageEditorView
+          markdown={"> [!TIP]\n> Text.\n"}
+          onReady={(ed) => (editor = ed)}
+          renderIconPicker={(props) => {
+            picker = props;
+            return <div className="app-picker" />;
+          }}
+        />,
+      );
+    });
+    const icon = container.querySelector(".page-callout-icon")!;
+    await act(() => {
+      icon.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    await act(() => {
+      container.querySelector(".page-callout-pick")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(container.querySelector(".app-picker")).not.toBeNull();
+    expect(picker.anchor).toBe(icon);
+    expect(picker.icon).toBeNull();
+    await act(() => picker.onPick("🎬"));
+    expect(container.querySelector(".app-picker")).toBeNull();
+    expect(editor.save()).toBe("> [!🎬]\n> Text.\n");
+    await act(() => {
+      icon.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    await act(() => {
+      container.querySelector(".page-callout-pick")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(picker.icon).toBe("🎬");
+    await act(() => picker.onPick(null)); // Remove
+    expect(editor.save()).toBe("> [!NOTE]\n> Text.\n");
+  });
 });

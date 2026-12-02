@@ -4,7 +4,8 @@
 // the sidebar, the breadcrumb, search and above its title, where it's
 // picked; a workspace's in place of its letter, and picked in Settings or
 // its menu; an agent's in the sidebar, the chat's picker and on its page,
-// where it's picked.
+// where it's picked. A callout's icon in a page is picked here too, without
+// the upload (it's kept in the Markdown, as its type).
 import {
   type CSSProperties,
   type ReactNode,
@@ -16,6 +17,7 @@ import {
   useState,
 } from "react";
 import { Bot, ImageUp, SmilePlus } from "lucide-react";
+import type { IconPickerProps, RenderIconPicker } from "@sawmill/editor/react";
 import { errorText } from "./api.ts";
 import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
 import { useDismiss } from "./menu.ts";
@@ -171,13 +173,27 @@ export function IconControl({
   );
 }
 
+/** The picker for a callout's icon (PageEditorView's `renderIconPicker`): no upload; it closes on a click outside. */
+export const renderCalloutIconPicker: RenderIconPicker = (props) => <CalloutIconPicker {...props} />;
+
+function CalloutIconPicker({ anchor, icon, onPick, onClose }: IconPickerProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
+  useDismiss(root, true, onClose);
+  return (
+    <div ref={root}>
+      <IconPicker anchor={anchorRef} hasIcon={!!icon} onPick={onPick} />
+    </div>
+  );
+}
+
 type Tab = "pick" | "upload";
 
 /**
- * Icons and emoji to choose from, by section or found by name, and a tab to
- * upload an image, which `onSaveImage` saves, returning its link
- * (`assets/<file>`). Placed under `anchor`; the caller closes it on a click
- * outside (`useDismiss` on an element holding both).
+ * Icons and emoji to choose from, by section or found by name, and, with
+ * `onSaveImage`, a tab to upload an image, which it saves, returning its
+ * link (`assets/<file>`). Placed under `anchor`; the caller closes it on a
+ * click outside (`useDismiss` on an element holding both).
  */
 export function IconPicker({
   anchor,
@@ -188,7 +204,7 @@ export function IconPicker({
   anchor: RefObject<HTMLElement | null>;
   hasIcon: boolean;
   onPick: (icon: string | null) => void;
-  onSaveImage: (file: File) => Promise<string>;
+  onSaveImage?: (file: File) => Promise<string>;
 }) {
   const [tab, setTab] = useState<Tab>("pick");
   const [place, setPlace] = useState<CSSProperties | null>(null);
@@ -211,7 +227,7 @@ export function IconPicker({
   return (
     <div className="menu icon-picker" role="dialog" aria-label="Icon" style={place}>
       <div className="icon-picker-tabs" role="tablist">
-        {(["pick", "upload"] as const).map((t) => (
+        {(onSaveImage ? (["pick", "upload"] as const) : (["pick"] as const)).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="icon-picker-tab" onClick={() => setTab(t)}>
             {t === "pick" ? "Icons & emoji" : "Upload"}
           </button>
@@ -223,7 +239,7 @@ export function IconPicker({
           </button>
         )}
       </div>
-      {tab === "pick" ? (
+      {tab === "pick" || !onSaveImage ? (
         <PickTab onPick={onPick} />
       ) : (
         <UploadTab onUpload={async (file) => onPick(await onSaveImage(iconFile(file)))} />

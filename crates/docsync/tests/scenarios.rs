@@ -1070,3 +1070,42 @@ fn page_properties_added_on_two_devices_merge() {
     assert_eq!(values[&when], "2026-12-01");
     assert_eq!(values[&done], true);
 }
+
+#[test]
+fn a_persons_favorites_reach_their_other_devices_and_merge() {
+    let net = Net::new();
+    let a = net.device("a");
+    let [one, two, three] = ["One", "Two", "Three"].map(|title| a.ws.create_page(title, None).unwrap());
+    a.sync();
+    let b = net.device("b");
+    // Each device starts the person's list by itself.
+    a.ws.set_favorite("ada", &one, true).unwrap();
+    b.ws.set_favorite("ada", &two, true).unwrap();
+    b.ws.set_favorite("sam", &three, true).unwrap();
+    a.sync();
+    assert!(b.sync().conflicts.is_empty());
+    settle(&[&a, &b]);
+    assert_eq!(a.ws.favorites("ada"), [one.as_str(), two.as_str()]);
+    assert_eq!(
+        a.ws.favorites("sam"),
+        [three.as_str()],
+        "each person has their own"
+    );
+    assert_eq!(a.ws.favorites("nobody"), Vec::<String>::new());
+
+    // Taken off on one device while another is added elsewhere.
+    a.ws.set_favorite("ada", &one, false).unwrap();
+    b.ws.set_favorite("ada", &three, true).unwrap();
+    // Adding one again keeps its place; taking off one that isn't there is fine.
+    b.ws.set_favorite("ada", &two, true).unwrap();
+    b.ws.set_favorite("sam", &one, false).unwrap();
+    a.sync();
+    assert!(b.sync().conflicts.is_empty());
+    settle(&[&a, &b]);
+    assert_eq!(a.ws.favorites("ada"), [two.as_str(), three.as_str()]);
+    assert_converged(&[&a, &b]);
+
+    // The id names a folder.
+    assert!(a.ws.set_favorite("../ada", &one, true).is_err());
+    assert!(a.ws.set_favorite("", &one, true).is_err());
+}

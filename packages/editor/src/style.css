@@ -384,6 +384,9 @@
 .page-editor .page-callout-choice:hover,
 .page-editor .page-callout-choice[aria-checked="true"] { background: var(--page-menu-hover); }
 .page-editor .page-callout-choice-icon { display: flex; }
+.page-editor .page-callout-pick .page-callout-choice-icon { color: var(--page-muted); }
+.page-editor .page-callout-separator { height: 1px; margin: 4px 2px; background: var(--page-border); }
+.page-editor .ProseMirror .page-callout-picture { width: 1.2em; height: 1.2em; }
 .page-editor .page-callout-choice[data-callout="NOTE"] .page-callout-choice-icon { color: var(--page-callout-note); }
 .page-editor .page-callout-choice[data-callout="TIP"] .page-callout-choice-icon { color: var(--page-callout-tip); }
 .page-editor .page-callout-choice[data-callout="IMPORTANT"] .page-callout-choice-icon { color: var(--page-callout-important); }

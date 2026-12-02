@@ -129,6 +129,12 @@ body.resizing .layout {
   color: var(--text);
 }
 
+/* The star of a page that's a favorite: filled in, in the brand's amber. */
+.favorite-toggle[aria-pressed="true"] svg {
+  color: var(--brand);
+  fill: currentColor;
+}
+
 /*
  * Shows and hides the sidebar. Always in the same spot, right of the
  * window's buttons, over whichever strip is leftmost.
@@ -252,8 +258,15 @@ body.resizing {
 
 /* ---- workspaces in the sidebar (SpaceHeader.tsx) -------------------------- */
 
-.space + .space {
+/* The favorites, the agents and each space. */
+.tree > section + section {
   margin-top: 6px;
+}
+
+/* The icon of a section that isn't a space, where a space has its avatar. */
+.section-icon {
+  flex: none;
+  color: var(--muted);
 }
 
 /* A space being dragged to another place in the list. */
@@ -554,7 +567,7 @@ body.dragging-page * {
   -webkit-user-select: none;
 }
 
-body.dragging-page .tree-row .add-child {
+body.dragging-page .tree-row .row-action {
   visibility: hidden;
 }
 
@@ -659,12 +672,43 @@ body.dragging-page .tree-row .add-child {
   color: var(--muted);
 }
 
-.add-child {
+/* A row that is a button (a skill), or the button in one, beside its other buttons (an agent, a favorite). */
+.row-button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.tree-row.row-button {
+  width: 100%;
+}
+
+.tree-row > .row-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  /* As in the row itself, so titles line up with the pages'. */
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* What a row offers at its end ("+", "remove"), shown under the pointer. */
+.row-action {
   visibility: hidden;
   width: 22px;
   height: 22px;
 }
 
-.tree-row:hover .add-child {
+.tree-row:hover .row-action {
   visibility: visible;
+}
+
+/* A favorite has nothing to fold: its icon lines up with the pages' below. */
+.favorites .tree-row {
+  padding-left: 26px;
 }

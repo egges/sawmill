@@ -218,6 +218,23 @@ export function PageTree({
   );
 }
 
+/** A page's icon in the sidebar: its own, or one for the kind of page it is. */
+export function TreeIcon({ page, hasPages }: { page: PageSummary; hasPages: boolean }) {
+  return (
+    <span className="tree-icon" aria-hidden>
+      {page.icon ? (
+        <PageIcon icon={page.icon} page={page.id} size={16} />
+      ) : page.kind === "database" ? (
+        <Sheet size={15} />
+      ) : hasPages ? (
+        <Files size={15} />
+      ) : (
+        <FileText size={15} />
+      )}
+    </span>
+  );
+}
+
 type Pointer = {
   onPointerDown: (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => void;
   onPointerMove: (e: ReactPointerEvent<HTMLElement>) => void;
@@ -279,20 +296,10 @@ function TreeItem({
         >
           {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
-        <span className="tree-icon" aria-hidden>
-          {page.icon ? (
-            <PageIcon icon={page.icon} page={page.id} size={16} />
-          ) : page.kind === "database" ? (
-            <Sheet size={15} />
-          ) : kids.length ? (
-            <Files size={15} />
-          ) : (
-            <FileText size={15} />
-          )}
-        </span>
+        <TreeIcon page={page} hasPages={kids.length > 0} />
         <span className={"tree-title" + (page.title ? "" : " untitled")}>{page.title || "Untitled"}</span>
         <button
-          className="icon-button add-child"
+          className="icon-button row-action"
           title="Add a page inside"
           aria-label="Add a page inside"
           onClick={(e) => {

@@ -101,7 +101,7 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
           <span className="space-chevron" aria-hidden>
             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </span>
-          <Bot className="agents-icon" size={18} aria-hidden />
+          <Bot className="section-icon" size={18} aria-hidden />
           <span className="space-name">Agents</span>
         </button>
         {newAgent("icon-button space-action", <Plus size={15} />)}
@@ -127,7 +127,7 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
                     {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                   </button>
                   <button
-                    className="agent-row"
+                    className="row-button"
                     title={[`Lives in “${space.name}”`, agent.description].filter(Boolean).join("\n")}
                     aria-current={selected ? "page" : undefined}
                     onClick={() => {
@@ -142,7 +142,7 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
                     <span className="tree-title">{agent.name}</span>
                   </button>
                   <button
-                    className="icon-button add-child"
+                    className="icon-button row-action"
                     title="New skill"
                     aria-label={`New skill for ${agent.name}`}
                     onClick={() => {
@@ -160,7 +160,7 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
                       return (
                         <li key={skill.id}>
                           <button
-                            className={"tree-row agent-row" + (on ? " selected" : "")}
+                            className={"tree-row row-button" + (on ? " selected" : "")}
                             style={{ paddingLeft: SKILL_INDENT }}
                             aria-current={on ? "page" : undefined}
                             onClick={() => onSelect(space.path, agent.id, { kind: "skill", id: skill.id })}

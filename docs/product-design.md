@@ -292,6 +292,11 @@ from now on changes itself wherever it is (decided on 2026-12-01).
   them: one Inbox with one count, and one list of agents grouped by space.
   There is no "Agents" row inside each space, which would add a row per
   space to the tree.
+- **Favorites come first,** above Agents: the pages a person starred in
+  the title bar, from every space in one list, and no row at all while
+  there are none. They are the person's own, and the same on all their
+  devices: each workspace keeps them in a file per person
+  ([sync-design.md](sync-design.md#on-disk-format)).
 - **Every space is listed, one below the other,** each with its page tree,
   all open and syncing at once. Nobody switches between spaces. The Inbox
   needs this: with one space open at a time it could only show that space's

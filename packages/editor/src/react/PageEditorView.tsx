@@ -4,6 +4,7 @@ import type { ImageOptions } from "../images.ts";
 import type { Reader } from "../conflicts.ts";
 import type { Writer } from "../writing.ts";
 import { BlockHandle } from "./BlockHandle.tsx";
+import { CalloutIconPicker, type RenderIconPicker } from "./CalloutIconPicker.tsx";
 import { ConflictFrames } from "./ConflictFrames.tsx";
 import { type FindEmoji, PageEmojiMenu } from "./EmojiMenu.tsx";
 import { FileDrop } from "./FileDrop.tsx";
@@ -44,6 +45,13 @@ export interface PageEditorViewProps extends ImageOptions {
   writer?: Writer;
   /** The emoji to offer for a ":name" being typed. Without it, ":" offers nothing. */
   findEmoji?: FindEmoji;
+  /**
+   * The app's icon picker. With it, a callout's icon menu offers any emoji
+   * or icon; without it, only the five types. Read once.
+   */
+  renderIconPicker?: RenderIconPicker;
+  /** The picture of a callout's own icon (an emoji, `fluent:…`), as an address for an `<img>`; null for none. */
+  iconPicture?: (icon: string) => Promise<string | null>;
   className?: string;
 }
 
@@ -69,6 +77,8 @@ export function PageEditorView({
   onTogglesChange,
   writer,
   findEmoji,
+  renderIconPicker,
+  iconPicture,
   className,
   imageSrc,
   addImage,
@@ -81,9 +91,9 @@ export function PageEditorView({
   const [, rerender] = useReducer((n: number) => n + 1, 0);
 
   // Latest callbacks, so the editor is created once but always calls the current ones.
-  const callbacks = useRef({ onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage });
+  const callbacks = useRef({ onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, iconPicture });
   useLayoutEffect(() => {
-    callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage };
+    callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, iconPicture };
   });
   const [dropImage] = useState(() => (file: File) => (callbacks.current.addImage ?? addImage!)(file));
   // The slash and emoji menus take over arrow keys, Enter and Escape while they're open.
@@ -109,6 +119,8 @@ export function PageEditorView({
       // Whether images can be added at all is fixed when the editor is made.
       addImage: addImage && ((file) => (callbacks.current.addImage ?? addImage)(file)),
       downloadImage: downloadImage && ((src) => (callbacks.current.downloadImage ?? downloadImage)(src)),
+      pickIcon: !!renderIconPicker,
+      iconPicture: iconPicture && ((icon) => (callbacks.current.iconPicture ?? iconPicture)(icon)),
     }).then((ed) => {
       if (cancelled) {
         void ed.destroy();
@@ -182,6 +194,7 @@ export function PageEditorView({
       {editor && <LinkPopover editor={editor} container={container} onOpen={openLink} />}
       {editor && <SlashMenu editor={editor} container={container} keyHandler={slashKeys} images={!!addImage} emoji={!!findEmoji} />}
       {editor && findEmoji && <PageEmojiMenu editor={editor} find={findEmoji} keyHandler={emojiKeys} />}
+      {editor && renderIconPicker && <CalloutIconPicker editor={editor} render={renderIconPicker} />}
       {editor && <BlockHandle editor={editor} container={container} />}
       {editor && <TableHandles editor={editor} container={container} />}
       {editor && <ConflictFrames editor={editor} container={container} />}
