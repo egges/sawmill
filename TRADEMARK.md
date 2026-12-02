@@ -39,10 +39,10 @@ as it doesn't suggest you are the project or are endorsed by it.
 ## Official channels
 
 The only official source of Sawmill is the repository at
-[github.com/egges/sawmill](https://github.com/egges/sawmill), its releases,
+[github.com/sawmillhq/sawmill](https://github.com/sawmillhq/sawmill), its releases,
 and the install script in it.
 
 ## Questions
 
 To ask for permission beyond this, or to report a use that looks official
-when it isn't, open an [issue](https://github.com/egges/sawmill/issues).
+when it isn't, open an [issue](https://github.com/sawmillhq/sawmill/issues).

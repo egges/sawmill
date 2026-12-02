@@ -19,7 +19,7 @@ already use can read and change them alongside you.
 macOS on Apple Silicon only, for now. Paste this in Terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/egges/sawmill/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sawmillhq/sawmill/main/scripts/install.sh | sh
 ```
 
 It downloads the latest release, puts Sawmill in Applications and opens
@@ -28,7 +28,7 @@ it. Run it again any time to reinstall.
 Or install it by hand:
 
 1. Download
-   [Sawmill_aarch64.dmg](https://github.com/egges/sawmill/releases/latest/download/Sawmill_aarch64.dmg)
+   [Sawmill_aarch64.dmg](https://github.com/sawmillhq/sawmill/releases/latest/download/Sawmill_aarch64.dmg)
    from the latest release.
 2. Open it and drag **Sawmill** to Applications.
 3. Open Sawmill. The first time, macOS blocks it, because the app isn't
@@ -102,7 +102,7 @@ Want to help? Bug fixes are welcome; see
 
 The plan, in order, with what is done: [docs/roadmap.md](docs/roadmap.md).
 Bugs, features and chores are tracked in
-[GitHub issues](https://github.com/egges/sawmill/issues).
+[GitHub issues](https://github.com/sawmillhq/sawmill/issues).
 
 Where it is going: the place a company's team works, with pages, conversation
 and agents that do much of the work, all in git repositories the company

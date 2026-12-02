@@ -197,7 +197,7 @@ piece of code.
    folders, and the open Dependabot alerts (they cover the Rust side):
 
    ```sh
-   gh api 'repos/egges/sawmill/dependabot/alerts?state=open' --jq '.[] |
+   gh api 'repos/sawmillhq/sawmill/dependabot/alerts?state=open' --jq '.[] |
      "\(.security_advisory.severity)  \(.dependency.package.name)  \(.dependency.manifest_path)  \(.security_advisory.summary)"'
    ```
 

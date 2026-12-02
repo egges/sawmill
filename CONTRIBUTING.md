@@ -25,7 +25,7 @@ Pull requests for any of these are closed, however good they are:
 - Big refactors or changes to the architecture.
 
 Have an idea for one of these? Open an
-[issue](https://github.com/egges/sawmill/issues) that describes the problem
+[issue](https://github.com/sawmillhq/sawmill/issues) that describes the problem
 it solves. That's the most useful thing you can do for a feature: it may
 well shape what gets built.
 
@@ -51,7 +51,7 @@ The [PR template](.github/pull_request_template.md) asks for all of this.
 
 ## Reporting bugs
 
-Open a [bug report](https://github.com/egges/sawmill/issues/new?template=bug.yml)
+Open a [bug report](https://github.com/sawmillhq/sawmill/issues/new?template=bug.yml)
 with the steps, what happened and what you expected. The app's log
 (Settings › About › Log file) often shows what went wrong. The repository
 is public, so leave out anything private from your pages, emails or log.

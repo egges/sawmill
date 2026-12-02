@@ -389,7 +389,7 @@ git worktree; nobody edits the main checkout directly.
 
 ## Tracking work in GitHub issues
 
-Bugs, features and chores are tracked as issues on `egges/sawmill`.
+Bugs, features and chores are tracked as issues on `sawmillhq/sawmill`.
 `docs/roadmap.md` is the plan: the order of the work. The reasons for that
 order, and changes to it, go in `docs/decisions.md` as a dated entry.
 Issues hold the concrete work.

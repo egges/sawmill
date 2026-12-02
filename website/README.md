@@ -56,7 +56,7 @@ the text in the HTML, and the short links (`/download`, `/install`) are a
 
 ## Setting up Cloudflare Pages (once)
 
-1. **Workers & Pages › Create › Pages › Connect to Git**, and pick `egges/sawmill`.
+1. **Workers & Pages › Create › Pages › Connect to Git**, and pick `sawmillhq/sawmill`.
 2. Build settings:
    - Production branch: `main`
    - Framework preset: Astro
@@ -99,6 +99,6 @@ someone qualified look at it before relying on it.
 ## Once sawmill.so is live
 
 Replace the long install command
-(`curl -fsSL https://raw.githubusercontent.com/egges/sawmill/main/scripts/install.sh | sh`)
+(`curl -fsSL https://raw.githubusercontent.com/sawmillhq/sawmill/main/scripts/install.sh | sh`)
 with `curl -fsSL https://sawmill.so/install | sh` in the README and in the
 comment at the top of `scripts/install.sh`.
