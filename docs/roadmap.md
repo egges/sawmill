@@ -69,8 +69,9 @@ another device, and the chat lists each page it touched, so they're easy to
 check. Drafts with review and apply come in step 5.
 
 - [x] **MCP server** (#79), which can also show a page in the app's
-      window (#85). Still to do: changing a database's columns and a page's
-      properties (#78).
+      window (#85), and does what the window does but delete: icons,
+      moving pages, files, columns and properties, views (#78, #170, #210,
+      #211, #212).
 - [x] **Connecting an AI** (#81): Claude, through Claude Code, in
       Settings › AI ([apps/desktop/README.md](../apps/desktop/README.md#ai)).
 - [x] **Harness adapter: Claude Code** (#81, #85): questions that
