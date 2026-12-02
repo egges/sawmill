@@ -1188,7 +1188,6 @@
   background: var(--page-menu-bg);
   border: 1px solid var(--page-border);
   border-radius: 6px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
   animation: page-handle-in 120ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) { .page-table-size { animation: none; } }

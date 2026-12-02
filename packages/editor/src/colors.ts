@@ -89,7 +89,7 @@ const CLOSE = /^<\/span\s*>$/i;
  * text. A span of a colour we don't know, or whose end is in another piece
  * of formatting, stays raw HTML.
  */
-export function groupColors(node: MarkdownNode): void {
+function groupColors(node: MarkdownNode): void {
   const children = node.children;
   if (!children) return;
   for (let i = 0; i < children.length; i++) {
