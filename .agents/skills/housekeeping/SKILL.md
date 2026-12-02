@@ -177,7 +177,9 @@ piece of code.
      in `.github/workflows/`, and the Rust and Node versions CI uses.
      `@types/node` follows that Node version, not the newest.
      The Playwright image of the browser tests (`editor.yml`) follows
-     `playwright-core`: CI fails until both say the same version.
+     `playwright-core`: CI fails until both say the same version. The
+     version is in `editor.yml` twice, the image tag and the step that
+     checks it: change both.
      `release.yml` pins its actions to a commit: `gh api
      repos/<owner>/<action>/commits/<tag> --jq .sha` gives a tag's.
    - An update also moves what the package itself depends on, so run the

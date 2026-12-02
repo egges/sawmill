@@ -52,7 +52,7 @@ jobs:
       - name: Check the image is for this playwright-core
         run: |
           version=$(node -p "require('playwright-core/package.json').version")
-          if [ "$version" != 1.65.1 ]; then
+          if [ "$version" != 1.65.2 ]; then
             echo "::error::playwright-core is $version: set the container image in editor.yml to playwright:v$version-noble"
             exit 1
           fi
