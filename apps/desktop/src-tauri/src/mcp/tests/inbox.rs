@@ -200,3 +200,64 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
             .any(|line| line.ends_with("| Report “9 replies to approve”"))
     );
 }
+
+#[test]
+fn an_agent_lists_its_items_open_and_closed() {
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Email", "").unwrap()));
+    let For::Agent(email) = agent.server.tools.who().clone() else {
+        unreachable!()
+    };
+    assert_eq!(agent.ask("list_reports", json!({})), json!([]));
+    agent.ask(
+        "report",
+        json!({ "name": "numbers", "title": "Weekly numbers", "summary": "Up 4%" }),
+    );
+    let asked = agent.ask(
+        "report",
+        json!({
+            "name": "sponsor",
+            "title": "Reply to the sponsor?",
+            "needs": "Sending asks first",
+            "decision": { "question": "Send it?", "options": [{ "label": "Send" }, { "label": "Wait" }] },
+        }),
+    );
+    let ws = agent.ws();
+    ws.answer_item(
+        &email,
+        asked["id"].as_str().unwrap(),
+        json!({ "choice": "Send" }),
+        crate::util::now_secs(),
+    )
+    .unwrap();
+
+    let open = agent.ask("list_reports", json!({}));
+    assert_eq!(open.as_array().unwrap().len(), 1);
+    let numbers = &open[0];
+    assert_eq!(
+        (
+            &numbers["name"],
+            &numbers["title"],
+            &numbers["summary"],
+            &numbers["asks"]
+        ),
+        (
+            &json!("numbers"),
+            &json!("Weekly numbers"),
+            &json!("Up 4%"),
+            &json!(false)
+        )
+    );
+    assert!(numbers["made"].as_str().unwrap().starts_with("20"), "{numbers}");
+
+    let all = agent.ask("list_reports", json!({ "closed": true }));
+    let sponsor = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["name"] == "sponsor")
+        .unwrap();
+    assert_eq!(sponsor["asks"], true);
+    assert_eq!(sponsor["needs"], "Sending asks first");
+    assert_eq!(sponsor["answer"], json!({ "choice": "Send" }));
+    assert_eq!(sponsor["closed_by"], "the person");
+}

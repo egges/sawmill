@@ -50,7 +50,8 @@ pub struct PageDisplay {
 /// The values each display option may take (anything else reads as the default).
 const DISPLAY_OPTIONS: &[(&str, &[&str])] = &[("width", &["full"]), ("textSize", &["small", "large"])];
 
-fn display_option(meta: &serde_json::Value, key: &str) -> Option<String> {
+/// A page's display option `key`, when it's set to one of its choices.
+pub(crate) fn display_option(meta: &serde_json::Value, key: &str) -> Option<String> {
     let value = meta["display"][key].as_str()?;
     let allowed = DISPLAY_OPTIONS.iter().find(|(k, _)| *k == key)?.1;
     allowed.contains(&value).then(|| value.to_string())
@@ -359,14 +360,8 @@ pub async fn set_page_display(
     key: String,
     value: Option<String>,
 ) -> CmdResult<()> {
-    let Some((_, allowed)) = DISPLAY_OPTIONS.iter().find(|(k, _)| *k == key) else {
-        return Err(format!("Unknown page option “{key}”."));
-    };
-    if value.as_deref().is_some_and(|v| !allowed.contains(&v)) {
-        return Err(format!(
-            "“{}” isn't a choice for {key}.",
-            value.unwrap_or_default()
-        ));
+    if let Some(value) = &value {
+        check_display(&key, value)?;
     }
     let (engine, edited) = state.engine(&workspace)?;
     blocking("set_page_display", move || {
@@ -381,6 +376,17 @@ pub async fn set_page_display(
         Ok(())
     })
     .await
+}
+
+/// Refuse a display option that isn't one, or a value it can't take.
+pub(crate) fn check_display(key: &str, value: &str) -> CmdResult<()> {
+    let Some((_, allowed)) = DISPLAY_OPTIONS.iter().find(|(k, _)| *k == key) else {
+        return Err(format!("Unknown page option “{key}”."));
+    };
+    if !allowed.contains(&value) {
+        return Err(format!("“{value}” isn't a choice for {key}."));
+    }
+    Ok(())
 }
 
 /// Give a page an icon (see `docsync::workspace::page_icon`), or remove it

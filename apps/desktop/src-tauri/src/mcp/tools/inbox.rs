@@ -92,6 +92,19 @@ pub fn definitions(who: &For) -> Vec<Value> {
             },
         }),
         json!({
+            "name": "list_reports",
+            "description": "Your items in the Inbox, the last updated first: what each is called, \
+                            its title and summary, whether it asks something, and when it was \
+                            reported and updated (UTC). Look here before you report, to update an \
+                            item rather than make another, and to withdraw what's settled.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "closed": { "type": "boolean", "description": "Also the items that left the Inbox: answered, marked done or withdrawn." },
+                },
+            },
+        }),
+        json!({
             "name": "withdraw",
             "description": "Take an item of yours out of the Inbox, when nothing in it needs the \
                             person any more: what it asked settled itself, or it no longer holds. \
@@ -224,6 +237,7 @@ impl Tools {
         }
         Some(match name {
             "report" => self.report(args),
+            "list_reports" => self.list_reports(args),
             "withdraw" => self.withdraw(args),
             _ => return None,
         })
@@ -279,6 +293,41 @@ impl Tools {
         Ok(json!({ "id": reported.id, "did": did }))
     }
 
+    fn list_reports(&self, args: &Value) -> CmdResult<Value> {
+        let agent = self.agent()?;
+        let closed_too = args["closed"].as_bool().unwrap_or(false);
+        let items = self.ws().list_items(&agent).map_err(text)?;
+        Ok(items
+            .iter()
+            .filter(|item| closed_too || item.is_open())
+            .map(|item| {
+                let mut entry = json!({
+                    "name": item.name,
+                    "title": item.title,
+                    "asks": item.decision.is_some(),
+                    "made": utc(item.made),
+                    "updated": utc(item.updated),
+                });
+                for (key, line) in [("summary", Some(&item.summary)), ("needs", item.needs.as_ref())] {
+                    if let Some(line) = line.filter(|l| !l.is_empty()) {
+                        entry[key] = line.as_str().into();
+                    }
+                }
+                if let Some(answer) = &item.answer {
+                    entry["answer"] = answer.clone();
+                }
+                if let Some(closed) = item.closed.as_ref().filter(|_| !item.is_open()) {
+                    entry["closed"] = utc(closed.at).into();
+                    entry["closed_by"] = if closed.by_agent { "you" } else { "the person" }.into();
+                    if let Some(why) = &closed.why {
+                        entry["why"] = why.as_str().into();
+                    }
+                }
+                entry
+            })
+            .collect())
+    }
+
     fn withdraw(&mut self, args: &Value) -> CmdResult<Value> {
         let agent = self.agent()?;
         let name = item_name(args)?;
@@ -295,6 +344,26 @@ impl Tools {
     }
 }
 
+/// Seconds since the Unix epoch as "2026-12-02 14:05" (UTC).
+fn utc(secs: i64) -> String {
+    let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    // Howard Hinnant's days-to-civil: the date of a day count.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02}",
+        rest / 3600,
+        rest % 3600 / 60
+    )
+}
+
 /// The item's name, which names it for good.
 fn item_name(args: &Value) -> CmdResult<&str> {
     let name = required(args, "name")?.trim();
@@ -304,4 +373,16 @@ fn item_name(args: &Value) -> CmdResult<&str> {
         ));
     }
     Ok(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::utc;
+
+    #[test]
+    fn times_are_written_as_dates_in_utc() {
+        assert_eq!(utc(0), "1970-01-01 00:00");
+        assert_eq!(utc(951_782_400), "2000-02-29 00:00");
+        assert_eq!(utc(1_796_220_300), "2026-12-02 14:05");
+    }
 }
