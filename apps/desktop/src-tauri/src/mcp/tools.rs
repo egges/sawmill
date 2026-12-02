@@ -423,7 +423,7 @@ impl Tools {
         let whole = optional(args, "text").map(with_newline);
         let append = optional(args, "append");
         let edits = edits_from(args.get("edits"))?;
-        let looks = Looks::from_args(args)?;
+        let looks = arrange::Looks::from_args(args)?;
         let ways =
             usize::from(whole.is_some()) + usize::from(append.is_some()) + usize::from(!edits.is_empty());
         if ways > 1 {
@@ -871,74 +871,6 @@ fn appended(body: &str, more: &str) -> String {
         with_newline(more)
     } else {
         format!("{body}\n\n{}", with_newline(more))
-    }
-}
-
-/// What update_page changes in how a page looks. Each `Some` is a change;
-/// `Some(None)` puts it back to the default.
-#[derive(Default)]
-struct Looks {
-    icon: Option<Option<String>>,
-    /// Display options by their key in meta.json.
-    display: Vec<(&'static str, Option<String>)>,
-}
-
-impl Looks {
-    fn from_args(args: &Value) -> CmdResult<Self> {
-        let mut looks = Looks::default();
-        if let Some(icon) = args.get("icon") {
-            let icon = match icon {
-                Value::Null => None,
-                Value::String(icon) => Some(icon.trim().to_string()).filter(|i| !i.is_empty()),
-                _ => return Err("“icon” is text: an emoji, “fluent:<name>” or “assets/<file>”.".into()),
-            };
-            if let Some(icon) = &icon {
-                crate::commands::check_icon(icon)?;
-            }
-            looks.icon = Some(icon);
-        }
-        // The argument, its key in meta.json, and the default's name.
-        for (arg, key, normal) in [("width", "width", "normal"), ("text_size", "textSize", "normal")] {
-            if let Some(value) = optional(args, arg) {
-                let value = Some(value.to_string()).filter(|v| v != normal);
-                if let Some(value) = &value {
-                    crate::commands::check_display(key, value)
-                        .map_err(|_| format!("“{value}” isn't a choice for “{arg}”."))?;
-                }
-                looks.display.push((key, value));
-            }
-        }
-        Ok(looks)
-    }
-
-    fn is_empty(&self) -> bool {
-        self.icon.is_none() && self.display.is_empty()
-    }
-
-    fn apply(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
-        if let Some(icon) = &self.icon {
-            // As add_file gives it: URI-encoded, as a link is.
-            if let Some(file) = icon.as_deref().and_then(|i| i.strip_prefix("assets/"))
-                && !ws
-                    .page_assets_dir(id)
-                    .join(
-                        percent_encoding::percent_decode_str(file)
-                            .decode_utf8_lossy()
-                            .as_ref(),
-                    )
-                    .is_file()
-            {
-                return Err(format!(
-                    "The page has no file “{file}” in its assets: add it with add_file first."
-                ));
-            }
-            ws.set_page_icon(id, icon.as_deref()).map_err(text)?;
-        }
-        for (key, value) in &self.display {
-            ws.set_page_display(id, key, value.clone().map(Value::from))
-                .map_err(text)?;
-        }
-        Ok(())
     }
 }
 

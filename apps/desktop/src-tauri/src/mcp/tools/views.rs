@@ -201,6 +201,7 @@ impl Tools {
         let ws = self.ws();
         let (shown, schema) = database_page(&ws, page)?;
         let db = shown.database.clone().unwrap_or_default();
+        page_kind(&ws, row)?;
         if ws.find_row(row).as_deref() != Some(db.as_str()) {
             return Err(format!(
                 "“{row}” isn't a row of “{}”. Find rows with query_database.",

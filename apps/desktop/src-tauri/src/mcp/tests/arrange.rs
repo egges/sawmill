@@ -55,6 +55,7 @@ fn an_agent_sets_a_pages_icon_and_how_it_is_shown() {
     for wrong in [
         json!({ "icon": "two words" }),
         json!({ "icon": "assets/missing.png" }),
+        json!({ "icon": "assets/..%2F..%2Fworkspace.json" }),
         json!({ "width": "huge" }),
         json!({ "text_size": "tiny" }),
     ] {

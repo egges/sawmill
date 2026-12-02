@@ -1,9 +1,10 @@
-//! The tools for where things are and what the space is called: moving a
-//! page in the sidebar, and the space's name and icon.
+//! How pages look and where they are, and what the space is called: a
+//! page's icon and display options (which update_page sets), moving a page
+//! in the sidebar, and the space's name and icon.
 
 use std::collections::BTreeMap;
 
-use docsync::layout;
+use docsync::{Workspace, layout};
 use serde_json::{Value, json};
 
 use super::{Tools, optional, page_kind, required};
@@ -147,6 +148,74 @@ impl Tools {
         })?;
         let ws = self.ws();
         Ok(json!({ "name": ws.name(), "icon": ws.icon() }))
+    }
+}
+
+/// What update_page changes in how a page looks. Each `Some` is a change;
+/// `Some(None)` puts it back to the default.
+#[derive(Default)]
+pub(super) struct Looks {
+    icon: Option<Option<String>>,
+    /// Display options by their key in meta.json.
+    display: Vec<(&'static str, Option<String>)>,
+}
+
+impl Looks {
+    pub(super) fn from_args(args: &Value) -> CmdResult<Self> {
+        let mut looks = Looks::default();
+        if let Some(icon) = args.get("icon") {
+            let icon = match icon {
+                Value::Null => None,
+                Value::String(icon) => Some(icon.trim().to_string()).filter(|i| !i.is_empty()),
+                _ => return Err("“icon” is text: an emoji, “fluent:<name>” or “assets/<file>”.".into()),
+            };
+            if let Some(icon) = &icon {
+                crate::commands::check_icon(icon)?;
+            }
+            looks.icon = Some(icon);
+        }
+        // The argument, its key in meta.json, and the default's name.
+        for (arg, key, normal) in [("width", "width", "normal"), ("text_size", "textSize", "normal")] {
+            if let Some(value) = optional(args, arg) {
+                let value = Some(value.to_string()).filter(|v| v != normal);
+                if let Some(value) = &value {
+                    crate::commands::check_display(key, value)
+                        .map_err(|_| format!("“{value}” isn't a choice for “{arg}”."))?;
+                }
+                looks.display.push((key, value));
+            }
+        }
+        Ok(looks)
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.icon.is_none() && self.display.is_empty()
+    }
+
+    pub(super) fn apply(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
+        if let Some(icon) = &self.icon {
+            // As add_file gives it: URI-encoded, as a link is.
+            // Decoded, it names a file in the page's assets/ and nowhere else.
+            if let Some(file) = icon.as_deref().and_then(|i| i.strip_prefix("assets/"))
+                && !percent_encoding::percent_decode_str(file)
+                    .decode_utf8()
+                    .is_ok_and(|file| {
+                        !file.contains(['/', '\\'])
+                            && file != ".."
+                            && ws.page_assets_dir(id).join(&*file).is_file()
+                    })
+            {
+                return Err(format!(
+                    "The page has no file “{file}” in its assets: add it with add_file first."
+                ));
+            }
+            ws.set_page_icon(id, icon.as_deref()).map_err(text)?;
+        }
+        for (key, value) in &self.display {
+            ws.set_page_display(id, key, value.clone().map(Value::from))
+                .map_err(text)?;
+        }
+        Ok(())
     }
 }
 

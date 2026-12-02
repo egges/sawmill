@@ -455,4 +455,68 @@ mod tests {
             changed("Took an item out of the Inbox", None)
         );
     }
+
+    #[test]
+    fn pages_moved_and_databases_reshaped() {
+        let mut space = Space::new();
+        let (_, result) = space.call("create_page", json!({"title": "Plan"}));
+        let plan = result["id"].as_str().unwrap().to_string();
+        let (_, result) = space.call("create_page", json!({"title": "Notes"}));
+        let notes = result["id"].as_str().unwrap().to_string();
+        let on_page = |done: &str, what: &str, page: &str| Step {
+            page: Some(page.to_string()),
+            changed: true,
+            ..did(done, Some(what))
+        };
+        assert_eq!(
+            space.call("move_page", json!({"id": notes, "parent": plan})).0,
+            on_page("Moved", "Notes", &notes)
+        );
+        assert_eq!(
+            space
+                .call(
+                    "update_page",
+                    json!({"id": plan, "properties": {"Due": "2026-12-24"}})
+                )
+                .0,
+            on_page("Changed", "Plan", &plan)
+        );
+        assert_eq!(
+            space.call("add_column", json!({"page": plan, "name": "Owner"})).0,
+            on_page("Added a property to", "Plan", &plan)
+        );
+
+        let (_, result) = space.call(
+            "create_database",
+            json!({"name": "Tasks", "columns": [{"name": "Status", "type": "select"}]}),
+        );
+        let db = result["database"].as_str().unwrap().to_string();
+        let page = result["page"].as_str().unwrap().to_string();
+        assert_eq!(
+            space
+                .call(
+                    "add_column",
+                    json!({"database": db, "name": "Due", "type": "date"})
+                )
+                .0,
+            on_page("Added a column to", "Tasks", &page)
+        );
+        assert_eq!(
+            space.call("set_view", json!({"page": page, "type": "board"})).0,
+            on_page("Set up a view of", "Tasks", &page)
+        );
+        assert_eq!(
+            space
+                .call("rename_database", json!({"database": db, "name": "Work"}))
+                .0,
+            on_page("Renamed the database to", "Work", &page)
+        );
+        assert_eq!(
+            space.call("update_space", json!({"name": "Studio"})).0,
+            Step {
+                changed: true,
+                ..did("Renamed the space to", Some("Studio"))
+            }
+        );
+    }
 }
