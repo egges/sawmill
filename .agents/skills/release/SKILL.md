@@ -35,12 +35,18 @@ Add a section at the top of `CHANGELOG.md` (under the comment):
 - **Feature name.** What people can do now, in a sentence.
 - A smaller change, in one line.
 - Fixes for …
+- Plus smaller improvements to style, wording and security, and fixes.
 ```
 
 - Written for the people using the app, not developers: what they can do,
   not how it was built. Leave out chores, docs, refactoring and CI.
 - Most notable first; a **bold** lead for features. Group small fixes into
   one line.
+- End with one line naming the kinds of smaller changes the list leaves
+  out, without a count: `- Plus smaller improvements to style, wording and
+  security, and fixes.` Take the kinds from every PR's description since the
+  last release (style, motion, wording, keyboard shortcuts, performance,
+  security, fixes); not chores, docs, CI or changes only developers see.
 - One line per item (the app reads `- ` lines; it doesn't join wrapped
   ones). `**bold**` and `` `code` `` are the only formatting it shows.
 - Heading exactly `## X.Y.Z — <day> <Month> <year>` (an em dash): the

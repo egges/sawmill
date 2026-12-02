@@ -7,6 +7,23 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.5.0 — 2 December 2026
+
+- **Agents.** Talk to Sawyer, the built-in assistant, or to one of your space's agents in the AI chat. Make a new agent by telling it what it should do, and ask it to change itself as you work. Several chats can answer at once.
+- **Agents in the sidebar.** Every agent has its own page with its name, icon, skills and notes, and its skills are listed under it in the sidebar, where you can open, edit and add them.
+- **Inbox.** Agents report what needs you or what to read, and you answer their questions right from the list.
+- **Favorites.** Star a page to keep it at the top of the sidebar.
+- **Page and workspace icons.** Pick a colourful icon or emoji, or upload an image. Callouts can have any emoji or icon too.
+- **Coloured text and backgrounds**, from the selection toolbar or the block menu.
+- **Emoji.** Type `:` and a name, or an emoticon, in pages and the AI chat.
+- **Side peek.** Open a database row beside its table or board; ⌘-click opens it as the full page.
+- **Search across every space** at once.
+- An **Image** command in the slash menu, and image files a page no longer uses are cleaned up.
+- Only database rows have properties now; regular pages keep just their text.
+- Agents working through Sawmill's MCP server can now set icons, move pages, add properties and use the Inbox.
+- Questions and notices appear in Sawmill's own dialogs, and menus, panels and dragging move more smoothly.
+- Plus smaller improvements to style, motion, wording, keyboard shortcuts and security, and fixes.
+
 ## 0.4.0 — 30 November 2026
 
 - **All your workspaces at once.** Every workspace is open and syncing, listed one below the other in the sidebar. Drag them into the order you like.
