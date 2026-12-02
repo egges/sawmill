@@ -380,7 +380,7 @@ fn a_rewrite_keeps_what_the_person_typed_since_the_agent_read_the_page() {
 }
 
 #[test]
-fn front_matter_becomes_the_title_and_properties() {
+fn front_matter_becomes_the_title_and_leaves_the_text() {
     let mut agent = Agent::new();
     let page = agent.ask(
         "create_page",
@@ -389,7 +389,7 @@ fn front_matter_becomes_the_title_and_properties() {
     let read = agent.call("read_page", json!({ "id": page["id"] })).unwrap();
     let page: Value = serde_json::from_str(&read[0]).unwrap();
     assert_eq!(page["title"], "Budget");
-    assert_eq!(page["properties"], json!({ "status": "open" }));
+    assert_eq!(page.get("properties"), None);
     assert_eq!(read[1], "The numbers.\n");
 }
 

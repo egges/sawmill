@@ -88,7 +88,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   // The file holds a conflict the editor can't show as a block (one inside
   // a code block, say): list them all above the page instead.
   const [listConflicts, setListConflicts] = useState(false);
-  const [properties, setProperties] = useState<Properties>(initial.properties);
+  const [properties, setProperties] = useState<Properties | null>(initial.row?.properties ?? null);
   const pageIcon = usePageIcon(id, initial.icon, { onSaved: onRenamed, onError });
   const [notice, setNotice] = useState<string | null>(null);
   // A save problem the saver is retrying. Shown only if it lasts.
@@ -189,7 +189,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         if (cancelled) return;
         await saver.refresh(page);
         onDisplay(page.display);
-        setProperties(page.properties);
+        setProperties(page.row?.properties ?? null);
         pageIcon.reread(page.icon);
         if (document.activeElement !== titleInput.current && page.title !== titleSaved.current) {
           titleSaved.current = page.title;
@@ -222,7 +222,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
 
   /** Show a property edit at once, save it, then read the properties back from disk. */
   const editProperties = async <T,>(local: ((p: Properties) => Properties) | null, save: () => Promise<T>) => {
-    if (local) setProperties(local);
+    if (local) setProperties((p) => p && local(p));
     try {
       return await save();
     } catch (e) {
@@ -231,7 +231,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
     } finally {
       await api
         .readPage(id)
-        .then((page) => setProperties(page.properties))
+        .then((page) => setProperties(page.row?.properties ?? null))
         .catch(() => {});
     }
   };
@@ -349,7 +349,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           </span>
         )}
       </header>
-      <PageProperties properties={properties} database={initial.row?.name ?? null} actions={propertyActions} />
+      {properties && <PageProperties properties={properties} database={initial.row?.name ?? ""} actions={propertyActions} />}
       <ConflictPanel
         conflicts={conflicts}
         inPage={conflictsInPage}

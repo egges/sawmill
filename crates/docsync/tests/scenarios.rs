@@ -1050,28 +1050,6 @@ fn deleting_a_database_while_a_row_page_is_written_elsewhere_restores_the_databa
 }
 
 #[test]
-fn page_properties_added_on_two_devices_merge() {
-    let net = Net::new();
-    let a = net.device("a");
-    let page = a.ws.create_page("Trip", None).unwrap();
-    a.sync();
-    let b = net.device("b");
-    let when = a.ws.add_page_property(&page, "When", ColumnType::Date).unwrap();
-    a.ws.set_page_property(&page, &when, json!("2026-12-01")).unwrap();
-    let done =
-        b.ws.add_page_property(&page, "Booked", ColumnType::Checkbox)
-            .unwrap();
-    b.ws.set_page_property(&page, &done, json!(true)).unwrap();
-    a.sync();
-    assert!(b.sync().conflicts.is_empty());
-    settle(&[&a, &b]);
-    let (columns, values) = a.ws.page_properties(&page).unwrap();
-    assert_eq!(columns.len(), 2);
-    assert_eq!(values[&when], "2026-12-01");
-    assert_eq!(values[&done], true);
-}
-
-#[test]
 fn a_persons_favorites_reach_their_other_devices_and_merge() {
     let net = Net::new();
     let a = net.device("a");

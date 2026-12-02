@@ -83,11 +83,9 @@ deleted or retyped, as in Notion. Rows don't
 show in the page tree. A row is its own entity for sync, but a database and
 its rows are restored together: deleting a database (which deletes its
 rows) on one device while one of its rows is edited or added on another
-brings back the database with every row it had. Any page can have typed
-properties too: `meta.json` keeps their values in `properties` and their
-types in `property_schema`, in the format of a database's `columns`. A
-value without a type (front matter, an agent) reads as a text property
-named by its key.
+brings back the database with every row it had. Only rows have
+properties; another page's `properties` holds only front matter it was
+given (below), kept but not shown.
 
 A page's `icon` is an emoji (`"🚀"`), one of Fluent UI's colour icons by
 name (`"fluent:calendar"`), or `"assets/<file>"` for an image in its own
@@ -108,7 +106,9 @@ Metadata lives in `meta.json`, never in YAML front matter at the top of
 tool or an AI agent moves into `meta.json` when the page is opened
 (`Workspace::lift_front_matter`): `title` (or else `name`) becomes the
 page's name and every other
-field a property, replacing what was there, since the front matter is newer.
+field goes in `properties`, replacing what was there, since the front
+matter is newer. Those fields aren't shown or edited: only a row has
+properties.
 Two devices doing this at once make the same change, which merges cleanly.
 Importing Markdown files and folders does the same for each file
 (`docsync::import`).

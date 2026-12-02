@@ -1,14 +1,12 @@
-//! Pages and their properties, the same way for every page: a regular page
-//! keeps typed properties in its meta.json (`docsync::workspace::page_properties_from`),
-//! and a database row is a page whose properties are its cells. The commands
-//! here take a page id and work out which it is, so the window treats both
-//! alike; only deleting a row's property means deleting the column for
-//! every row, which the window says before it asks.
+//! A database row's properties: its database's columns but the title, and
+//! their values its cells. Other pages have none. The commands here take
+//! the row's page id; changing a property changes its database's column,
+//! for every row, which the window says before it deletes one.
 
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::database::{Column, ColumnChange, ColumnType};
+use docsync::database::{Column, ColumnChange};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tauri::State;
@@ -19,10 +17,10 @@ use crate::databases::{
 };
 use crate::devlog;
 
-/// A page's properties, sent with the page.
+/// A row's properties, sent with its page.
 #[derive(Debug, Serialize)]
 pub struct Properties {
-    /// In display order. For a row, its database's columns but the title's.
+    /// In display order: its database's columns but the title's.
     pub(crate) columns: Vec<ColumnInfo>,
     /// Keyed by column id; an empty property has no key.
     pub(crate) values: Map<String, Value>,
@@ -34,6 +32,7 @@ pub struct RowOf {
     database: String,
     /// The database's name, to say what deleting a property does.
     name: String,
+    pub(crate) properties: Properties,
 }
 
 /// What a page is, for reading, renaming and its properties.
@@ -54,10 +53,10 @@ pub fn kind(ws: &Workspace, id: &str) -> CmdResult<Kind> {
     }
 }
 
-/// A row as a page: its title, its meta.json (for display options), its
-/// properties (the database's columns but the title column) and its
-/// database.
-pub fn row_parts(ws: &Workspace, database: &str, row: &str) -> CmdResult<(String, Value, Properties, RowOf)> {
+/// A row as a page: its title, its meta.json (for display options), and
+/// its database with its properties (the database's columns but the title
+/// column).
+pub fn row_parts(ws: &Workspace, database: &str, row: &str) -> CmdResult<(String, Value, RowOf)> {
     let schema = ws.read_schema(database).map_err(text)?;
     let json = ws.read_page_meta(row).map_err(text)?;
     let cells = ws.read_row(database, row).map_err(text)?.cells;
@@ -76,24 +75,15 @@ pub fn row_parts(ws: &Workspace, database: &str, row: &str) -> CmdResult<(String
     Ok((
         title,
         json,
-        Properties {
-            columns: columns_info(&columns),
-            values,
-        },
         RowOf {
             database: database.to_string(),
             name: schema.name,
+            properties: Properties {
+                columns: columns_info(&columns),
+                values,
+            },
         },
     ))
-}
-
-/// A regular page's properties, from its meta.json.
-pub fn page_properties(meta: &Value) -> Properties {
-    let (columns, values) = docsync::workspace::page_properties_from(meta);
-    Properties {
-        columns: columns_info(&columns),
-        values,
-    }
 }
 
 /// Rename a page. A row's title is its page's too (its database's title
@@ -103,69 +93,36 @@ pub fn set_title(ws: &Workspace, id: &str, title: &str) -> CmdResult<()> {
     ws.set_title(id, title).map_err(text)
 }
 
-/// Set a regular page's property, checked against its type; `None` (or an
-/// empty string) empties it. A new select value becomes a choice.
-fn write_page_value(ws: &Workspace, id: &str, key: &str, value: Option<Value>) -> CmdResult<()> {
-    let (columns, _) = ws.page_properties(id).map_err(text)?;
-    let column = columns
-        .iter()
-        .find(|c| c.id == key)
-        .ok_or("This property no longer exists.")?;
-    let Some(value) = value.filter(|v| !v.is_null() && v.as_str() != Some("")) else {
-        return ws.clear_page_property(id, key).map_err(text);
-    };
-    if !column.kind.accepts(&value) {
-        return Err(format!("“{value}” isn't a valid {} value.", column.kind.as_str()));
+/// The database of the row `id`; other pages have no properties.
+fn database_of(ws: &Workspace, id: &str) -> CmdResult<String> {
+    match kind(ws, id)? {
+        Kind::Row { database } => Ok(database),
+        Kind::Page => Err("Only a database row has properties.".into()),
     }
-    if column.kind == ColumnType::Select {
-        let choice = value.as_str().unwrap_or_default();
-        if !column.options.iter().any(|o| o == choice) {
-            let mut options = column.options.clone();
-            options.push(choice.to_string());
-            let change = ColumnChange {
-                options: Some(options),
-                ..Default::default()
-            };
-            ws.update_page_property(id, key, &change).map_err(text)?;
-        }
-    }
-    ws.set_page_property(id, key, value).map_err(text)
 }
 
 pub(crate) fn add(ws: &Workspace, id: &str, name: &str, kind_name: &str) -> CmdResult<String> {
     let name = name_of(name, "property")?;
     let column_kind = column_type(kind_name)?;
-    match kind(ws, id)? {
-        Kind::Page => ws.add_page_property(id, &name, column_kind).map_err(text),
-        Kind::Row { database } => ws.add_column(&database, &name, column_kind).map_err(text),
-    }
+    let database = database_of(ws, id)?;
+    ws.add_column(&database, &name, column_kind).map_err(text)
 }
 
 pub(crate) fn update(ws: &Workspace, id: &str, key: &str, change: &ColumnChange) -> CmdResult<()> {
-    match kind(ws, id)? {
-        Kind::Page => ws.update_page_property(id, key, change).map_err(text),
-        Kind::Row { database } => {
-            check_title_change(ws, &database, key, Some(change))?;
-            ws.update_column(&database, key, change).map_err(text)
-        }
-    }
+    let database = database_of(ws, id)?;
+    check_title_change(ws, &database, key, Some(change))?;
+    ws.update_column(&database, key, change).map_err(text)
 }
 
 fn remove(ws: &Workspace, id: &str, key: &str) -> CmdResult<()> {
-    match kind(ws, id)? {
-        Kind::Page => ws.remove_page_property(id, key).map_err(text),
-        Kind::Row { database } => {
-            check_title_change(ws, &database, key, None)?;
-            ws.remove_column(&database, key).map_err(text)
-        }
-    }
+    let database = database_of(ws, id)?;
+    check_title_change(ws, &database, key, None)?;
+    ws.remove_column(&database, key).map_err(text)
 }
 
-pub(crate) fn set_value(ws: &Workspace, id: &str, key: &str, value: Option<Value>) -> CmdResult<()> {
-    match kind(ws, id)? {
-        Kind::Page => write_page_value(ws, id, key, value),
-        Kind::Row { database } => write_cell(ws, &database, id, key, value),
-    }
+fn set_value(ws: &Workspace, id: &str, key: &str, value: Option<Value>) -> CmdResult<()> {
+    let database = database_of(ws, id)?;
+    write_cell(ws, &database, id, key, value)
 }
 
 #[tauri::command]
@@ -265,23 +222,17 @@ mod tests {
     }
 
     #[test]
-    fn a_pages_properties_are_typed_and_checked() {
+    fn a_page_outside_a_database_has_no_properties() {
         let (_dir, ws) = workspace();
         let page = ws.create_page("Trip", None).unwrap();
-        let when = add(&ws, &page, " When ", "date").unwrap();
-        assert!(set_value(&ws, &page, &when, Some(json!("soon"))).is_err());
-        set_value(&ws, &page, &when, Some(json!("2026-12-01"))).unwrap();
-        let stage = add(&ws, &page, "Stage", "select").unwrap();
-        set_value(&ws, &page, &stage, Some(json!("Idea"))).unwrap();
-        let props = page_properties(&ws.read_page_meta(&page).unwrap());
-        assert_eq!(props.columns.len(), 2);
-        assert_eq!(props.columns[1].options, ["Idea"]);
-        set_value(&ws, &page, &when, None).unwrap();
-        remove(&ws, &page, &stage).unwrap();
-        let props = page_properties(&ws.read_page_meta(&page).unwrap());
-        assert_eq!(props.columns.len(), 1);
-        assert!(props.values.is_empty());
-        assert!(add(&ws, &page, "x", "hologram").is_err());
+        assert!(add(&ws, &page, "When", "date").is_err());
+        assert!(set_value(&ws, &page, "when", Some(json!("2026-12-01"))).is_err());
+        assert!(
+            ws.read_page_meta(&page).unwrap()["properties"]
+                .as_object()
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -293,7 +244,8 @@ mod tests {
         let due = add(&ws, &row, "Due", "date").unwrap();
         set_value(&ws, &row, &due, Some(json!("2026-12-01"))).unwrap();
 
-        let (title, _, props, row_of) = row_parts(&ws, &db, &row).unwrap();
+        let (title, _, row_of) = row_parts(&ws, &db, &row).unwrap();
+        let props = &row_of.properties;
         assert_eq!(title, "Write the plan");
         assert_eq!(ws.read_page_meta(&row).unwrap()["name"], "Write the plan");
         assert_eq!(row_of.name, "Tasks");
@@ -312,7 +264,9 @@ mod tests {
     fn a_rows_title_is_its_pages_wherever_the_title_column_is() {
         let (_dir, ws) = workspace();
         let db = crate::databases::create(&ws, "Tasks").unwrap();
-        let n = ws.add_column(&db, "N", ColumnType::Number).unwrap();
+        let n = ws
+            .add_column(&db, "N", docsync::database::ColumnType::Number)
+            .unwrap();
         let title = ws.read_schema(&db).unwrap().title_column().unwrap().id.clone();
         update(&ws, "x", &title, &ColumnChange::default()).unwrap_err();
         let row = ws.add_row(&db, Map::new()).unwrap();
@@ -323,7 +277,8 @@ mod tests {
         update(&ws, &row, &title, &after_n).unwrap();
         assert_eq!(ws.read_schema(&db).unwrap().columns[1].id, title);
         set_title(&ws, &row, "First").unwrap();
-        let (shown, _, props, _) = row_parts(&ws, &db, &row).unwrap();
+        let (shown, _, row_of) = row_parts(&ws, &db, &row).unwrap();
+        let props = row_of.properties;
         assert_eq!(shown, "First");
         assert_eq!(props.columns.len(), 1);
         assert_eq!(props.columns[0].id, n);
