@@ -446,6 +446,15 @@ user, installing picks the repositories.
   Starting at the install page instead would save a new user the Authorize
   click, but sends someone who has installed it before to their
   installation's settings with no way back, so it isn't used.
+- **Organizations.** A new space's repository goes on the user's own
+  account or in an organization the App is installed on (the window lists
+  both, from `GET /user/installations`, and creates it with
+  `POST /orgs/{org}/repos`). Installing on an organization goes through
+  GitHub's own install page (`installations/new`), which offers the
+  organizations the user owns; only an owner can install there. The app
+  doesn't list memberships itself: whether the App's user token may read
+  them isn't documented. An organization that doesn't let members create
+  repositories refuses with 403, which the app explains.
 - **The client secret.** Exchanging a code needs the App's client secret,
   even with PKCE. It is built in from the gitignored file
   `apps/desktop/src-tauri/github-client-secret` or the

@@ -672,7 +672,8 @@ function GitOptions(props: StepProps & { intent: Intent }) {
 
 /**
  * GitHub: sign in, install the app if needed, then create a private repo
- * (new, change) or pick a workspace that's there (join).
+ * on the user's account or in an organization (new, change), or pick a
+ * workspace that's there (join).
  */
 function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { intent: Intent }) {
   const [user, setUser] = useGitHubAccount();
@@ -680,6 +681,8 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
   const [remote, setRemote] = useState<RemoteWorkspace[] | null>(null);
   const [access, setAccess] = useState<GitHubAccess | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Where a new repository goes: an organization's login, or null for the user's own account. */
+  const [owner, setOwner] = useState<string | null>(null);
 
   useEffect(() => {
     setRemote(null);
@@ -708,7 +711,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
         <p className="muted">
           {intent === "join"
             ? "Sign in to see your workspaces on GitHub."
-            : `A private repository on your GitHub account. Sawmill only gets the repositories you choose.`}
+            : `A private repository on your GitHub account or in an organization you own. Sawmill only gets the repositories you choose.`}
         </p>
         <div className="row">
           <button className="button primary" disabled={busy} onClick={() => setSigningIn(true)}>
@@ -744,13 +747,13 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
     </div>
   );
 
-  if (access && !access.installed) {
+  if (access && !access.installed && access.organizations.length === 0) {
     return (
       <>
         {account}
         <p className="muted">
-          Next, install Sawmill on your GitHub account and choose which repositories it may use. Come back here when
-          you're done.
+          Next, install Sawmill on your GitHub account or on an organization you own, and choose which repositories it
+          may use. Come back here when you're done.
         </p>
         <div className="row">
           <button className="button primary" onClick={() => void openUrl(access.manageUrl)}>
@@ -797,15 +800,20 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
           </ul>
         )}
         {chooseRepos}
+        {access && <InstallInOrganization access={access} lead="Is it in an organization you own?" />}
         {problem && <p className="error small">{problem}</p>}
       </>
     );
   }
 
+  // Only places the app is installed on; the user's own account first.
+  const owners = [...(access?.installed ? [null] : []), ...(access?.organizations ?? []).map((o) => o.login)];
+  const chosen = owners.includes(owner) ? owner : (owners[0] ?? null);
+
   const create = () =>
     run(async () => {
       if (intent === "new") {
-        const created = await api.createGitHubWorkspace(name);
+        const created = await api.createGitHubWorkspace(name, chosen);
         if (created.problem) {
           await message(`“${created.workspace.name}” is only on this device for now: ${created.problem}`, {
             title: "Couldn't create the GitHub repository",
@@ -815,7 +823,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
         }
         return created.workspace;
       }
-      const created = await spaceApi(change!.path).githubCreateRepo();
+      const created = await spaceApi(change!.path).githubCreateRepo(chosen);
       if (!created.reachable) await oneMoreStep(created.fullName, created.manageUrl);
       return created.workspace;
     }, intent === "new" ? `Making “${name}” on GitHub…` : `Moving “${name}” to GitHub…`);
@@ -823,13 +831,76 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
   return (
     <>
       {account}
-      <p className="muted">A new private repository called “{name}” on your account.</p>
+      {access && <OwnerChoice user={user} access={access} owner={chosen} setOwner={setOwner} />}
+      <p className="muted">
+        A new private repository called “{name}” {chosen ? `in ${chosen}` : "on your account"}.
+      </p>
       <div className="row">
         <button className="button primary" disabled={busy} onClick={() => void create()}>
           {intent === "new" ? "Create on GitHub" : "Move to GitHub"}
         </button>
       </div>
     </>
+  );
+}
+
+/**
+ * Where a new repository goes: the user's own account or an organization
+ * the app is installed on, and installing it on another organization.
+ */
+function OwnerChoice({
+  user,
+  access,
+  owner,
+  setOwner,
+}: {
+  user: GitHubUser;
+  access: GitHubAccess;
+  owner: string | null;
+  setOwner: (owner: string | null) => void;
+}) {
+  const row = (login: string | null, label: string, kind: string, avatarUrl: string) => (
+    <button
+      key={login ?? ""}
+      type="button"
+      role="radio"
+      aria-checked={owner === login}
+      className={"owner-choice" + (owner === login ? " selected" : "")}
+      onClick={() => setOwner(login)}
+    >
+      <span className="radio" aria-hidden />
+      <img className="avatar" src={avatarUrl} alt="" width={20} height={20} />
+      <span className="github-name">
+        {label} <span className="muted">{kind}</span>
+      </span>
+    </button>
+  );
+  const orgs = access.organizations;
+  return (
+    <>
+      {orgs.length > 0 && (
+        <div className="owner-choices" role="radiogroup" aria-label="Where to create it">
+          {access.installed && row(null, user.login, "your account", user.avatarUrl)}
+          {orgs.map((o) => row(o.login, o.login, "organization", o.avatarUrl))}
+        </div>
+      )}
+      <InstallInOrganization
+        access={access}
+        lead={orgs.length > 0 ? "Another organization?" : "Or in an organization you own:"}
+      />
+    </>
+  );
+}
+
+/** Installing the app on another organization, through GitHub's install page. */
+function InstallInOrganization({ access, lead }: { access: GitHubAccess; lead: string }) {
+  return (
+    <p className="muted small">
+      {lead}{" "}
+      <button type="button" className="link" onClick={() => void openUrl(access.installUrl)}>
+        Install Sawmill there…
+      </button>
+    </p>
   );
 }
 

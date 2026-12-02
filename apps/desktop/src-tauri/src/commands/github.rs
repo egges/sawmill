@@ -155,14 +155,15 @@ pub async fn create_github_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
     name: String,
+    owner: Option<String>,
 ) -> CmdResult<NewGitHubWorkspace> {
     let session = new_local_workspace(&app, "create_github_workspace", name).await?;
     let info = install(&app, &state, session);
     let (workspace, workspace_name) = (PathBuf::from(&info.path), info.name.clone());
     let created = blocking("create_github_workspace", move || {
-        let repo = github::create_private_repo(&workspace_name)?;
+        let repo = github::create_private_repo(&workspace_name, owner.as_deref())?;
         let reachable = github::can_reach(&repo.full_name).unwrap_or(true);
-        let manage_url = github::access().ok().map(|a| a.manage_url);
+        let manage_url = github::access().ok().map(|a| a.manage_url_for(owner.as_deref()));
         Ok((repo, reachable, manage_url))
     })
     .await;
@@ -184,7 +185,7 @@ pub async fn create_github_workspace(
     })
 }
 
-/// Whether the GitHub App is installed on the user's account.
+/// Where the GitHub App is installed: the user's account and organizations.
 #[tauri::command]
 pub async fn github_access() -> CmdResult<Access> {
     blocking("github_access", github::access).await
@@ -202,16 +203,21 @@ pub struct CreatedRepo {
     manage_url: String,
 }
 
-/// Create a private GitHub repository for a space and sync with it,
-/// instead of wherever it synced before.
+/// Create a private GitHub repository for a space, on the user's account
+/// or in the organization `owner`, and sync with it instead of wherever it
+/// synced before.
 #[tauri::command]
-pub async fn github_create_repo(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<CreatedRepo> {
+pub async fn github_create_repo(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    owner: Option<String>,
+) -> CmdResult<CreatedRepo> {
     let name = state.with(&workspace, |s| s.info().name)?;
     let (repo, reachable, manage_url) = blocking("github_create_repo", move || {
-        let repo = github::create_private_repo(&name)?;
+        let repo = github::create_private_repo(&name, owner.as_deref())?;
         let reachable = github::can_reach(&repo.full_name).unwrap_or(true);
         let manage_url = github::access()
-            .map(|a| a.manage_url)
+            .map(|a| a.manage_url_for(owner.as_deref()))
             .unwrap_or_else(|_| github::install_url());
         Ok((repo, reachable, manage_url))
     })
