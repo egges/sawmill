@@ -3,7 +3,6 @@
 // in the page's meta.json, so everyone sees the same; which tab is open is
 // this device's own. A page without a database (yet, or any more) asks
 // which to show. The format is in docsync::database_page.
-import { ask } from "@tauri-apps/plugin-dialog";
 import { type ReactNode, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Columns3, Database as DatabaseIcon, Plus, Sheet, Trash2 } from "lucide-react";
 import {
@@ -19,6 +18,7 @@ import { BoardView } from "./BoardView.tsx";
 import { groupableColumns, newViewName, nextViewPosition } from "./boards.ts";
 import type { OpenMode } from "./databases.ts";
 import { log } from "./devlog.ts";
+import { ask } from "./Dialogs.tsx";
 import { insideText, pagesInside } from "./pageTree.ts";
 import type { PageViewHandle } from "./PageView.tsx";
 import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
@@ -158,7 +158,7 @@ export function DatabasePageView({
       takesDatabase
         ? `Delete “${name}”${inside} with its database of ${db.rows.length} ${db.rows.length === 1 ? "row" : "rows"}?`
         : `Delete “${name}”${inside}? Its database stays, shown on ${others.length === 1 ? "another page" : "other pages"}.`,
-      { title: "Delete page", kind: "warning", okLabel: "Delete" },
+      { title: "Delete page", okLabel: "Delete", danger: true },
     );
     if (!confirmed) return;
     try {

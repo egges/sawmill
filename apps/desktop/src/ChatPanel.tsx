@@ -25,8 +25,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { ask as confirm } from "@tauri-apps/plugin-dialog";
 import { type AgentSummary, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import { ask as confirm } from "./Dialogs.tsx";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -284,7 +284,7 @@ export function ChatPanel(props: ChatPanelProps) {
     try {
       const sure = await confirm(
         `Delete “${gone.title}”? It's removed from this device. What it changed in your pages stays.`,
-        { title: "Delete chat", kind: "warning", okLabel: "Delete", cancelLabel: "Cancel" },
+        { title: "Delete chat", okLabel: "Delete", danger: true },
       );
       if (!sure) return;
       await chatApi.delete(gone.id);

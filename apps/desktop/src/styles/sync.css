@@ -121,6 +121,15 @@
   margin: 0;
 }
 
+.dialog-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* A single line break in a question (a folder's path) stays one. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .warn-text {
   color: var(--warn);
 }
@@ -144,8 +153,12 @@
   color: var(--accent-text);
 }
 
+/* Its own hover colour, as primary has: `.button:hover` would otherwise
+   turn it pale under the light text. A step towards the text colour:
+   darker on light, lighter on dark. */
 .button.danger:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--danger), var(--text) 15%);
+  border-color: color-mix(in srgb, var(--danger), var(--text) 15%);
 }
 
 /* ---- GitHub ------------------------------------------------------------- */

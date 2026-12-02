@@ -4,15 +4,15 @@
 // for one that's already in a folder, the person says first that they
 // trust it. The backend refuses without that (`check_trust`).
 
-import { ask } from "@tauri-apps/plugin-dialog";
 import { type WorkspaceInfo, api } from "./api.ts";
+import { ask } from "./Dialogs.tsx";
 
 /** Whether `path` may open: at once when it's on this device's list or holds no workspace yet, else the person's answer. */
 async function trusts(path: string): Promise<boolean> {
   if (!(await api.workspaceAsksTrust(path))) return true;
   return ask(
     `Opening a workspace runs Git in its folder, with the Git settings the folder came with. Those settings can start programs on your device.\n\nOpen it only if you trust where it came from:\n${path}`,
-    { title: "Trust this folder?", kind: "warning", okLabel: "Trust and open" },
+    { title: "Trust this folder?", okLabel: "Trust and open" },
   );
 }
 

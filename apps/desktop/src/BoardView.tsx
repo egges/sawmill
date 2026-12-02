@@ -8,7 +8,6 @@
 // remove the sort.
 //
 // Like TableView, it edits nothing itself: every change goes to `actions`.
-import { ask } from "@tauri-apps/plugin-dialog";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Columns3, Maximize2, Plus } from "lucide-react";
 import type { Column, Database, Row, View } from "./api.ts";
@@ -24,6 +23,7 @@ import {
 } from "./boards.ts";
 import { TYPE_ICONS } from "./DatabaseCell.tsx";
 import { type OpenMode, cellText, optionTone, sortRows } from "./databases.ts";
+import { ask } from "./Dialogs.tsx";
 import { modHeld } from "./shortcuts.ts";
 import type { DatabaseActions } from "./useDatabase.ts";
 
@@ -249,9 +249,7 @@ export function BoardView({
     if (at === index) return;
     const removeSort = await ask(`This board is sorted by “${sortColumn.name}”. Remove the sort to arrange cards by hand?`, {
       title: "Sorted board",
-      kind: "info",
       okLabel: "Remove sort",
-      cancelLabel: "Cancel",
     });
     if (!removeSort) return;
     onSort(null);
