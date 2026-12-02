@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "description": "Only HTML pages run functions/_middleware.js (it fills in the latest release); everything else, including _redirects, is served as static files. Add new pages here.",
+  "include": ["/"],
+  "exclude": []
+}

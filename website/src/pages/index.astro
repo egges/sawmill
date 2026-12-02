@@ -1,0 +1,119 @@
+---
+import Base from "../layouts/Base.astro";
+
+const features = [
+  {
+    title: "Make an agent by talking",
+    text: "Describe the job and Sawmill sets up an agent for it, with its own name, instructions and skills. Ask it to change itself as you work together.",
+  },
+  {
+    title: "Skills you can read",
+    text: "Each skill is a page under its agent in the sidebar. Open it to see exactly what the agent will do, and edit it like any other page.",
+  },
+  {
+    title: "An Inbox for what needs you",
+    text: "Agents report what you should read or decide. Answer their questions right from the list, one decision per item.",
+  },
+  {
+    title: "Changes in its own name",
+    text: "An agent's edits go straight into your pages and databases, signed with its name like an edit from another device, and the chat lists every page it touched.",
+  },
+  {
+    title: "The AI you already use",
+    text: "Agents run on your own Claude Code and account. Claude Code, Codex and any other agent that speaks MCP can work in your workspace too.",
+  },
+  {
+    title: "Everything is a file you own",
+    text: "Pages, databases and the agents themselves are plain files in a git repository on your GitHub or any git server. Edits are merged for you, so you never see git.",
+  },
+];
+---
+
+<Base
+  title="Sawmill: AI agents that work alongside you"
+  description="A free, open-source workspace where you make AI agents by talking to them. They work in your pages and report to your Inbox, all in files you own."
+>
+  <section class="hero">
+    <p class="eyebrow">Free and open source</p>
+    <h1>AI agents that work alongside&nbsp;you</h1>
+    <p class="lede">
+      Tell Sawmill what you need done and it makes an agent for it. Agents
+      work in your pages and databases, ask you in the Inbox when they need
+      you, and everything they are and do is plain files in a git repository
+      you own.
+    </p>
+    <div class="actions">
+      <!-- GitHub's link to the newest release's .dmg (every release has one by
+           this name). sawmill.so/download redirects there too, for sharing. -->
+      <a class="button" href="https://github.com/egges/sawmill/releases/latest/download/Sawmill_aarch64.dmg">Download for Mac</a>
+      <!-- functions/_middleware.js puts the latest release in these when the
+           page is served; the text here shows if GitHub can't be reached. -->
+      <p class="release">
+        Version <span data-release="version">0.5.0</span> · <time
+          data-release="date" datetime="2026-12-02">2 December 2026</time> · Apple Silicon
+      </p>
+    </div>
+    <div class="install">
+      <p>Or install it from Terminal:</p>
+      <div class="command">
+        <pre><code>curl -fsSL https://sawmill.so/install | sh</code></pre>
+        <!-- Hidden until the script below runs. Icons: Lucide (ISC). -->
+        <button class="icon-button copy" type="button" aria-label="Copy the command" title="Copy" hidden>
+          <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="14" height="14" x="8" y="8" rx="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+          <svg class="copied-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </button>
+        <span class="visually-hidden" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- A screenshot or short video of the app goes here. -->
+
+  <section class="features" aria-label="What Sawmill does">
+    {features.map(({ title, text }) => (
+      <article>
+        <h2>{title}</h2>
+        <p>{text}</p>
+      </article>
+    ))}
+  </section>
+
+  <aside class="note">
+    <strong>Work in progress.</strong> Sawmill is early and changes quickly.
+    It's usable, with rough edges. For now it runs on Macs with Apple
+    Silicon. Sawmill isn't notarized by Apple yet, so after a download
+    macOS asks you to allow it once, in System Settings › Privacy &amp;
+    Security; the Terminal install skips that.
+  </aside>
+
+  <script is:inline>
+    // Copies the install command; the tick shows for a moment after.
+    (() => {
+      const command = document.querySelector(".command");
+      const button = command.querySelector(".copy");
+      const status = command.querySelector("[role=status]");
+      if (!navigator.clipboard) return;
+      let timer;
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(command.querySelector("code").textContent);
+        } catch {
+          return;
+        }
+        button.classList.add("copied");
+        status.textContent = "Copied";
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          button.classList.remove("copied");
+          status.textContent = "";
+        }, 1500);
+      });
+      button.hidden = false;
+    })();
+  </script>
+</Base>

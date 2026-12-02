@@ -15,6 +15,9 @@ skill instead of keeping their own.
   and the code right around it, not the whole repo.
 - **Full pass:** when asked for housekeeping or a cleanup. Same questions,
   over a folder, a module or the whole repo, and then "Upkeep" below.
+- **The website** (`website/`): a change there also gets the questions in
+  the `website` skill ("Before finishing a website change"), and a full
+  pass over the whole repo runs the `site-audit` skill too.
 
 Fix what you find as part of the work when it's small and clearly better.
 Something bigger or out of scope becomes an issue (see "Tracking work in
@@ -167,8 +170,8 @@ is about one folder: these checks need the network and aren't about one
 piece of code.
 
 1. **Updates.** What has a newer version?
-   - Frontend: `npm outdated </dev/null` in `apps/desktop` and
-     `packages/editor`.
+   - Frontend: `npm outdated </dev/null` in `apps/desktop`,
+     `packages/editor` and `website`.
    - Rust: `cargo update --dry-run --verbose` at the root and in
      `apps/desktop/src-tauri`. It lists what a plain `cargo update` would
      take and what is behind a newer major version.
@@ -190,7 +193,7 @@ piece of code.
    Updates are done by hand, here: take the patch and minor ones together
    in one PR, with every check under "Checks" run. A major version, or an
    update that breaks something, gets its own issue.
-2. **Known vulnerabilities.** `npm audit </dev/null` in both frontend
+2. **Known vulnerabilities.** `npm audit </dev/null` in the three frontend
    folders, and the open Dependabot alerts (they cover the Rust side):
 
    ```sh
@@ -221,6 +224,7 @@ Run the ones for the parts you touched. CI runs them too.
   three in that folder.
 - Frontend (`apps/desktop`, `packages/editor`): `npm run typecheck` and
   `npm test </dev/null`.
+- Website (`website`): `npm run build`.
 
 ## Report
 

@@ -7,7 +7,8 @@ run this again (from the repository root):
     python3 brand/build.py
 
 It writes the logo, mark and app-icon SVGs in brand/logo, the spinner and
-its demo page in brand/spinner, the app's icon sources in assets/, the favicon, and the shapes
+its demo page in brand/spinner, the app's icon sources in assets/, the
+favicon, the website's logos and favicon (website/public), and the shapes
 the app draws from (apps/desktop/src/logoShapes.ts). The PNGs are rendered
 from these afterwards (README, "In the app").
 """
@@ -201,12 +202,17 @@ def main():
     write("brand/logo/sawmill-mark-light.svg", light_mark)
     write("brand/logo/sawmill-mark-dark.svg", svg(SIZE, SIZE, "Sawmill", "The mark for dark backgrounds: the ring and sparkles are cut out of the blade.", on_dark("cut")))
     light_logo, word = logo(False)
+    dark_logo = logo(True)[0]
     write("brand/logo/sawmill-logo-light.svg", light_logo)
-    write("brand/logo/sawmill-logo-dark.svg", logo(True)[0])
+    write("brand/logo/sawmill-logo-dark.svg", dark_logo)
+    write("website/public/images/logo-light.svg", light_logo)
+    write("website/public/images/logo-dark.svg", dark_logo)
     write("brand/logo/sawmill-app-icon.svg", svg(512, 512, "Sawmill", "App icon: the mark on an Ink rounded square. Use only where the platform needs an icon shape.", icon(INK, False)))
     write("assets/icon.svg", svg(512, 512, "Sawmill", "The app icon (brand/logo/sawmill-app-icon.svg) in macOS's icon grid, an 824/1024 body, so it is as big as other apps' icons in the Dock.", icon(INK, True)))
     write("assets/icon-dev.svg", svg(512, 512, "Sawmill Dev", "Sawmill Dev: the app icon on Paper instead of Ink, so development builds (apps/desktop/src-tauri/icons-dev) are easy to tell apart.", icon(PAPER, True)))
-    write("apps/desktop/public/favicon.svg", light_mark.replace("The mark for light backgrounds", "The favicon: brand/logo/sawmill-mark-light.svg"))
+    favicon = light_mark.replace("The mark for light backgrounds", "The favicon: brand/logo/sawmill-mark-light.svg")
+    write("apps/desktop/public/favicon.svg", favicon)
+    write("website/public/favicon.svg", favicon)
     write("brand/spinner/saw-spinner.svg", svg(SIZE, SIZE, "Working", "The spinning saw: the mark in currentColor with a thicker ring and Ink ring and sparkles; on dark backgrounds spinner.css hides those, so they are cut out. Turn it clockwise.", spinner_body("cut")))
     write("brand/spinner/demo.html", demo())
     write("apps/desktop/src/logoShapes.ts", f"""// The Sawmill mark's shapes, in a {SIZE} × {SIZE} box. Written by brand/build.py:

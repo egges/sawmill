@@ -1,0 +1,222 @@
+/* Every page of sawmill.so. Colours from brand/tokens.css (brand/README.md),
+   each with its brand name in a comment. */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter.woff2") format("woff2");
+}
+
+/* Light and dark: data-theme="light" or "dark" on <html> is the visitor's
+   choice (the switch in Base.astro); without it the system's setting
+   decides. Each colour is light-dark(on light, on dark). */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f7f2, #0c1426);             /* Paper / Ink 900 */
+  --surface: light-dark(#ffffff, #14213d);        /* White / Ink */
+  --text: light-dark(#14213d, #f1f1ea);           /* Ink / dark text */
+  --text-secondary: light-dark(#3b4865, #c3c8d4); /* Ink 600 / Slate 300 */
+  --text-muted: light-dark(#5f6b85, #9aa3b8);     /* Slate 500 / dark muted */
+  --border: light-dark(#e4e4dd, #2e3b5a);         /* Mist 200 / dark border */
+  --hover: light-dark(#eeeee7, #1d2b4a);          /* Mist 100 / dark hover */
+  --primary: light-dark(#14213d, #fca311);        /* Ink / Amber */
+  --primary-text: light-dark(#ffffff, #14213d);
+  --accent-text: light-dark(#9a5600, #fca311);    /* Amber 700 / Amber */
+  --note-bg: light-dark(#fff2d9, #1d2b4a);        /* Amber 100 / raised */
+  --code-bg: light-dark(#eeeee7, #1d2b4a);        /* Mist 100 / raised */
+  --focus: light-dark(#ffdd9e, #9a5600);          /* Amber 200 / Amber 700 */
+  --font: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* Pictures with a version per theme (logo, the switch's icons). */
+.when-dark { display: none; }
+:root[data-theme="dark"] .when-dark { display: block; }
+:root[data-theme="dark"] .when-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .when-dark { display: block; }
+  :root:not([data-theme="light"]) .when-light { display: none; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.6 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent-text); }
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+.top,
+main,
+footer {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 24px;
+}
+.brand { display: flex; }
+.brand img { height: 30px; width: auto; }
+/* The icon buttons' padding would leave a gap at the right edge. */
+.top nav { display: flex; align-items: center; gap: 8px; margin-right: -10px; }
+.top nav a,
+.icon-button {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+}
+.top nav > a:first-child { margin-right: 8px; }
+.top nav a:hover,
+.icon-button:hover { color: var(--text); }
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+.icon-button:hover { background: var(--hover); }
+.icon-button[hidden] { display: none; }
+.icon-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+.icon-button svg { width: 20px; height: 20px; }
+
+.hero { padding: 72px 0 56px; max-width: 760px; }
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--accent-text);
+  font-weight: 600;
+  font-size: 15px;
+}
+h1 {
+  margin: 0;
+  font-size: clamp(38px, 6vw, 60px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.lede {
+  margin: 24px 0 0;
+  font-size: 20px;
+  color: var(--text-secondary);
+  max-width: 640px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 36px;
+}
+.button {
+  display: inline-block;
+  padding: 13px 24px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.button:hover { filter: brightness(1.12); }
+.release { margin: 0; color: var(--text-muted); font-size: 15px; }
+
+.install { margin-top: 28px; }
+.install p { margin: 0 0 8px; color: var(--text-muted); font-size: 15px; }
+/* A command with its copy button beside it, in one box. */
+.command {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--code-bg);
+}
+.command pre { flex: 1; min-width: 0; background: none; }
+.command .copy { flex: none; width: 36px; height: 36px; margin-right: 4px; }
+.command .copy:hover { background: var(--border); }
+.command .copy svg { width: 18px; height: 18px; }
+.copied-icon,
+.copy.copied .copy-icon { display: none; }
+.copy.copied .copied-icon { display: block; color: var(--accent-text); }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+pre {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--code-bg);
+  overflow-x: auto;
+  font: 15px/1.5 var(--mono);
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 24px 0 48px;
+}
+.features article {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.features h2 { margin: 0 0 8px; font-size: 18px; line-height: 1.3; }
+.features p { margin: 0; color: var(--text-secondary); font-size: 15.5px; }
+
+.note {
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--note-bg);
+  color: var(--text);
+  font-size: 15.5px;
+}
+
+/* Pages of running text: privacy. */
+.prose { max-width: 680px; padding: 56px 0 24px; }
+.prose h1 { font-size: clamp(34px, 5vw, 44px); }
+.prose h2 { margin: 40px 0 8px; font-size: 22px; line-height: 1.3; }
+.prose p,
+.prose li { color: var(--text-secondary); }
+.prose ul { padding-left: 20px; }
+.prose li + li { margin-top: 10px; }
+.prose strong { color: var(--text); }
+.prose .updated { margin-top: 8px; color: var(--text-muted); font-size: 15px; }
+
+@media (max-width: 960px) {
+  .features { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  .features { grid-template-columns: 1fr; }
+  pre { font-size: 13px; padding-inline: 12px; }
+}
+
+footer {
+  padding-block: 48px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+footer a { color: inherit; }

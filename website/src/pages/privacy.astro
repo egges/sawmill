@@ -1,0 +1,117 @@
+---
+import Base from "../layouts/Base.astro";
+
+// Change this date with every change to the text below.
+const updated = { iso: "2026-12-02", text: "2 December 2026" };
+const contact = "privacy@sawmill.so";
+---
+
+<Base
+  title="Privacy · Sawmill"
+  description="What sawmill.so and the Sawmill app do with your data: no tracking, no analytics, and your workspaces stay with you."
+>
+  <article class="prose">
+    <h1>Privacy</h1>
+    <p class="updated">Last updated <time datetime={updated.iso}>{updated.text}</time></p>
+
+    <p>
+      In short: this website doesn't track you, and the Sawmill app doesn't
+      send us anything. Your workspaces stay on your devices and in the git
+      repositories you choose.
+    </p>
+
+    <h2>Who we are</h2>
+    <p>
+      Sawmill is made by ArjanCodes Services B.V., a company in the
+      Netherlands. We're responsible for the personal data described here.
+      Questions or requests go to <a href={`mailto:${contact}`}>{contact}</a>.
+    </p>
+
+    <h2>This website</h2>
+    <ul>
+      <li>
+        <strong>No cookies, analytics or tracking.</strong> The site sets no
+        cookies, and loads no scripts, fonts or images from other companies.
+      </li>
+      <li>
+        <strong>Hosting.</strong> The site is hosted by
+        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>.
+        Like any web server, it receives your IP address and what your browser
+        sends with a request, to deliver the page and protect the site from
+        abuse. We use it for nothing else, and we rely on our legitimate
+        interest in running a secure website.
+      </li>
+      <li>
+        <strong>Downloads.</strong> The download button and the install
+        command fetch Sawmill from GitHub, where the app is published.
+        GitHub receives your IP address for that download, under
+        <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">its own privacy statement</a>.
+      </li>
+    </ul>
+
+    <h2>The Sawmill app</h2>
+    <ul>
+      <li>
+        <strong>No account with us, no telemetry.</strong> The app doesn't
+        send us usage data, crash reports or the contents of your workspaces.
+        We have no server that receives them.
+      </li>
+      <li>
+        <strong>Your workspaces</strong> are files on your computer. When you
+        sync one, it goes to the git remote you chose: a GitHub repository of
+        yours, or any other git server. That provider handles it under its
+        own terms.
+      </li>
+      <li>
+        <strong>GitHub.</strong> If you sign in with GitHub, the app keeps
+        your sign-in in your Mac's keychain and uses it only to reach GitHub
+        for you. To check for updates, it downloads a small file from
+        GitHub, which receives your IP address like any download.
+      </li>
+      <li>
+        <strong>AI.</strong> Sawmill ships no AI of its own. If you connect an
+        AI tool, such as Claude Code, it runs on your computer under your own
+        account, and what it reads from your workspace goes to that tool's
+        provider under their terms. Nothing is sent to an AI until you
+        connect one and use it.
+      </li>
+      <li>
+        <strong>The log file</strong> stays on your computer. It records what
+        the app did, never the text of your pages. We only see it if you
+        send it to us, for example in a bug report.
+      </li>
+    </ul>
+
+    <h2>When you contact us</h2>
+    <p>
+      If you email us or open an issue on GitHub, we use what you send to
+      answer you. Emails are deleted when they're no longer needed for that.
+      Issues on GitHub are public.
+    </p>
+
+    <h2>Transfers outside the EU</h2>
+    <p>
+      Cloudflare and GitHub may process data outside the European Union,
+      including in the United States. Both use the safeguards the GDPR
+      requires for that, such as the EU–US Data Privacy Framework and the
+      European Commission's standard contractual clauses.
+    </p>
+
+    <h2>Your rights</h2>
+    <p>
+      Under the GDPR you can ask us for the personal data we hold about you,
+      and to correct or delete it, or object to how we use it. Email
+      <a href={`mailto:${contact}`}>{contact}</a>. If you're not happy with how
+      we handle it, you can complain to the Dutch data protection authority,
+      the <a href="https://autoriteitpersoonsgegevens.nl/en">Autoriteit Persoonsgegevens</a>,
+      or to the authority where you live.
+    </p>
+
+    <h2>Changes</h2>
+    <p>
+      When this policy changes, the date at the top changes with it. Every
+      earlier version is in the
+      <a href="https://github.com/egges/sawmill/commits/main/website/src/pages/privacy.astro">site's history on GitHub</a>.
+    </p>
+  </article>
+</Base>

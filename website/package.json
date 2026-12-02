@@ -1,0 +1,13 @@
+{
+  "name": "@sawmill/website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "npm run build && npx wrangler pages dev dist"
+  },
+  "dependencies": {
+    "astro": "7.4.14"
+  }
+}
