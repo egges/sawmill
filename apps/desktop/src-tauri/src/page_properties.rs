@@ -132,7 +132,7 @@ fn write_page_value(ws: &Workspace, id: &str, key: &str, value: Option<Value>) -
     ws.set_page_property(id, key, value).map_err(text)
 }
 
-fn add(ws: &Workspace, id: &str, name: &str, kind_name: &str) -> CmdResult<String> {
+pub(crate) fn add(ws: &Workspace, id: &str, name: &str, kind_name: &str) -> CmdResult<String> {
     let name = name_of(name, "property")?;
     let column_kind = column_type(kind_name)?;
     match kind(ws, id)? {
@@ -141,7 +141,7 @@ fn add(ws: &Workspace, id: &str, name: &str, kind_name: &str) -> CmdResult<Strin
     }
 }
 
-fn update(ws: &Workspace, id: &str, key: &str, change: &ColumnChange) -> CmdResult<()> {
+pub(crate) fn update(ws: &Workspace, id: &str, key: &str, change: &ColumnChange) -> CmdResult<()> {
     match kind(ws, id)? {
         Kind::Page => ws.update_page_property(id, key, change).map_err(text),
         Kind::Row { database } => {
@@ -161,7 +161,7 @@ fn remove(ws: &Workspace, id: &str, key: &str) -> CmdResult<()> {
     }
 }
 
-fn set_value(ws: &Workspace, id: &str, key: &str, value: Option<Value>) -> CmdResult<()> {
+pub(crate) fn set_value(ws: &Workspace, id: &str, key: &str, value: Option<Value>) -> CmdResult<()> {
     match kind(ws, id)? {
         Kind::Page => write_page_value(ws, id, key, value),
         Kind::Row { database } => write_cell(ws, &database, id, key, value),

@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::{For, Server};
 
 mod arrange;
+mod databases;
 mod files;
 mod inbox;
 
@@ -167,6 +168,11 @@ fn speaks_the_protocol() {
             "move_page",
             "update_space",
             "add_file",
+            "add_column",
+            "update_column",
+            "rename_database",
+            "set_view",
+            "move_row",
         ]
     );
     for tool in tools {

@@ -1,18 +1,22 @@
 //! The tools an agent has: search, read pages, create and update pages,
 //! show a page in the app's window, create databases, add and change rows,
 //! query databases and list backlinks; moving pages and naming the space
-//! (`arrange.rs`); adding files to pages (`files.rs`). Nothing deletes: that waits for the Trash. A server
-//! started for an agent also has the tools to change that agent itself
-//! (`itself.rs`) and for its Inbox items (`inbox.rs`).
+//! (`arrange.rs`); adding files to pages (`files.rs`); changing columns
+//! and page properties (`columns.rs`) and views (`views.rs`). Nothing
+//! deletes: that waits for the Trash. A server started for an agent also
+//! has the tools to change that agent itself (`itself.rs`) and for its
+//! Inbox items (`inbox.rs`).
 //!
 //! Each change runs in one `SyncEngine::edit`, so it's committed whole, in
 //! the agent's name. Columns are named as the user sees them, never by id,
 //! and values are checked against their column's type, as the window's are.
 
 mod arrange;
+mod columns;
 mod files;
 mod inbox;
 mod itself;
+mod views;
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -46,6 +50,8 @@ pub fn definitions(who: &For) -> Value {
     if let Value::Array(tools) = &mut tools {
         tools.extend(arrange::definitions());
         tools.extend(files::definitions());
+        tools.extend(columns::definitions());
+        tools.extend(views::definitions());
         tools.extend(itself::definitions(who));
         tools.extend(inbox::definitions(who));
     }
@@ -102,7 +108,8 @@ fn workspace_definitions() -> Value {
         },
         {
             "name": "update_page",
-            "description": "Change a page: its title, its text, its icon or how it's shown. For the \
+            "description": "Change a page: its title, its text, its properties, its icon or how it's \
+                            shown. For the \
                             text give one of “edits” (best for a change to part of a page), \
                             “append” or “text” (the whole text again). The user may be typing in \
                             the same page: their changes are kept and merged with yours. Works on a \
@@ -123,6 +130,13 @@ fn workspace_definitions() -> Value {
                     },
                     "append": { "type": "string", "description": "Markdown to add at the end of the page." },
                     "text": { "type": "string", "description": "The page's whole new text, as Markdown." },
+                    "properties": {
+                        "type": "object",
+                        "description": format!("Its properties to set, by name: {cells} null empties one. A \
+                                                page gets one it doesn't have yet, of the type the value \
+                                                implies (add_column gives it another type first); a \
+                                                database row's are its database's columns."),
+                    },
                     "icon": {
                         "type": ["string", "null"],
                         "description": "The icon shown before its title: an emoji (“📚”), one of the app's \
@@ -154,9 +168,9 @@ fn workspace_definitions() -> Value {
         },
         {
             "name": "create_database",
-            "description": "Create a database, and a page that shows it as a table. It has a title \
-                            column called “Name”; give the other columns. Returns the ids of the \
-                            database and of its page.",
+            "description": "Create a database, and a page that shows it: as a table, or as a board \
+                            with “view”. It has a title column called “Name”; give the other \
+                            columns. Returns the ids of the database and of its page.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -178,6 +192,11 @@ fn workspace_definitions() -> Value {
                         },
                     },
                     "parent": { "type": "string", "description": "The id of the page to put the database's page under. Left out: the top level." },
+                    "view": {
+                        "type": "object",
+                        "description": "How its page shows it, as set_view takes it. Left out: a table.",
+                        "properties": views::view_properties(),
+                    },
                 },
                 "required": ["name"],
             },
@@ -268,6 +287,8 @@ impl Tools {
             _ => {
                 let own = self.call_arrange(name, args);
                 let own = own.or_else(|| self.call_files(name, args));
+                let own = own.or_else(|| self.call_columns(name, args));
+                let own = own.or_else(|| self.call_views(name, args));
                 let own = own.or_else(|| self.call_itself(name, args));
                 let own = own.or_else(|| self.call_inbox(name, args));
                 return own.map(|result| result.map(one));
@@ -346,6 +367,7 @@ impl Tools {
                 }
                 if let Some(shown) = DatabasePage::from_meta(&meta) {
                     page["kind"] = "database".into();
+                    page["views"] = views::views_json(&ws, &shown);
                     page["database"] = shown.database.into();
                 }
                 page["properties"] = named_properties(page_properties::page_properties(&meta));
@@ -407,13 +429,15 @@ impl Tools {
         if ways > 1 {
             return Err("Give one of “edits”, “append” and “text”.".into());
         }
-        if ways == 0 && title.is_none() && looks.is_empty() {
-            return Err(
-                "Nothing to change: give a title, edits, append, text, an icon, width or text_size.".into(),
-            );
-        }
         let ws = self.ws();
         page_kind(&ws, id)?;
+        let properties = columns::PropertyValues::from_args(&ws, id, args)?;
+        if ways == 0 && title.is_none() && looks.is_empty() && properties.is_none() {
+            return Err(
+                "Nothing to change: give a title, edits, append, text, properties, an icon, width or text_size."
+                    .into(),
+            );
+        }
         let meta = ws.read_page_meta(id).unwrap_or_default();
         if ways > 0 && ws.find_row(id).is_none() && DatabasePage::from_meta(&meta).is_some() {
             return Err(
@@ -436,6 +460,9 @@ impl Tools {
             };
             // First, as it can refuse an icon: then nothing is changed.
             looks.apply(ws, id)?;
+            if let Some(properties) = &properties {
+                properties.apply(ws, id)?;
+            }
             if let Some(title) = title {
                 ws.set_title(id, title).map_err(text)?;
             }
@@ -528,6 +555,10 @@ impl Tools {
         let name = databases::name_of(required(args, "name")?, "database")?;
         let parent = optional(args, "parent");
         let columns = new_columns(args.get("columns"))?;
+        let view_args = args.get("view").filter(|v| !v.is_null()).cloned();
+        if view_args.as_ref().is_some_and(|v| !v.is_object()) {
+            return Err("“view” is an object: {\"type\": \"board\", \"group_by\": …}.".into());
+        }
         self.edit(&format!("Create database “{name}”"), |edit| {
             let ws = edit.workspace();
             if let Some(parent) = parent {
@@ -551,6 +582,13 @@ impl Tools {
             }
             let page = ws.create_database_page(&name, parent, Some(&db)).map_err(text)?;
             let schema = ws.read_schema(&db).map_err(text)?;
+            if let Some(view_args) = &view_args {
+                let meta = ws.read_page_meta(&page).map_err(text)?;
+                let shown = DatabasePage::from_meta(&meta).ok_or("The page shows no database.")?;
+                let mut view = shown.views[0].clone();
+                views::set_up(&mut view, &schema, view_args)?;
+                ws.set_page_view(&page, &view.id, Some(&view)).map_err(text)?;
+            }
             Ok(json!({ "database": db, "page": page, "columns": columns_json(&schema) }))
         })
     }
@@ -931,20 +969,28 @@ fn columns_json(schema: &Schema) -> Value {
 
 /// The column the agent means: by name, ignoring case, or by id.
 fn column_named<'a>(schema: &'a Schema, name: &str) -> CmdResult<&'a Column> {
+    column_in(&schema.columns, name).ok_or_else(|| {
+        format!(
+            "“{}” has no column “{name}”. {}",
+            schema.name,
+            column_list(&schema.columns)
+        )
+    })
+}
+
+/// The column of `columns` named `name`, ignoring case, or with that id.
+fn column_in<'a>(columns: &'a [Column], name: &str) -> Option<&'a Column> {
     let wanted = name.trim().to_lowercase();
-    schema
-        .columns
+    columns
         .iter()
         .find(|c| c.name.to_lowercase() == wanted)
-        .or_else(|| schema.column(name))
-        .ok_or_else(|| {
-            let names: Vec<String> = schema.columns.iter().map(|c| format!("“{}”", c.name)).collect();
-            format!(
-                "“{}” has no column “{name}”. Its columns: {}.",
-                schema.name,
-                names.join(", ")
-            )
-        })
+        .or_else(|| columns.iter().find(|c| c.id == name))
+}
+
+/// "Its columns: “Name”, “Status”." to say which there are.
+fn column_list(columns: &[Column]) -> String {
+    let names: Vec<String> = columns.iter().map(|c| format!("“{}”", c.name)).collect();
+    format!("Its columns: {}.", names.join(", "))
 }
 
 /// A row's cells as given (column name → value) by column id, each checked

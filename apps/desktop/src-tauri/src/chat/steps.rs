@@ -106,6 +106,21 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
             about_database(did, &input["database"], true)
         }
         "update_row" => about_page("Changed the row", &input["row"], true),
+        "add_column" | "update_column" => {
+            let (did, of) = match (tool, input["page"].is_string()) {
+                ("add_column", false) => ("Added a column to", "database"),
+                ("add_column", true) => ("Added a property to", "page"),
+                (_, false) => ("Changed a column of", "database"),
+                (_, true) => ("Changed a property of", "page"),
+            };
+            match of {
+                "page" => about_page(did, &input["page"], true),
+                _ => about_database(did.to_string(), &input["database"], true),
+            }
+        }
+        "rename_database" => about_database("Renamed the database to".to_string(), &input["database"], true),
+        "set_view" => about_page("Set up a view of", &input["page"], true),
+        "move_row" => about_page("Moved the card", &input["row"], true),
         "query_database" => about_database("Read the database".to_string(), &input["database"], false),
         // The agent itself, which has no page to open (yet).
         "create_agent" => Step {
