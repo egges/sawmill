@@ -2,6 +2,8 @@ import { CircleArrowUp, Plus, Search, Settings, Sparkles, SquareTerminal } from 
 import type { AgentDoc } from "./AgentDocView.tsx";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
+import { Favorites } from "./Favorites.tsx";
+import type { Favorite } from "./favorites.ts";
 import type { PageMove } from "./pageMoves.ts";
 import { PageTree } from "./PageTree.tsx";
 import { Resizer } from "./Resizer.tsx";
@@ -25,6 +27,10 @@ interface SidebarProps {
   current: string;
   /** The open page. */
   selected: { space: string; page: string } | null;
+  /** This person's favorite pages, from every open space. */
+  favorites: Favorite[];
+  /** Take a page off the favorites. */
+  onRemoveFavorite: (space: string, page: string) => void;
   /** Each open space's agents, by its folder. */
   agents: Record<string, AgentSummary[]>;
   /** The agent whose page is open, or with `doc` one of its skills. */
@@ -66,7 +72,7 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
-/** Search, the agents, then every space one below the other with its page tree, and the sync line at the bottom. */
+/** Search, the favorites, the agents, then every space one below the other with its page tree, and the sync line at the bottom. */
 export function Sidebar(props: SidebarProps) {
   const { spaces, pages, statuses, selected } = props;
   const order = useSpaceDrag(
@@ -87,8 +93,15 @@ export function Sidebar(props: SidebarProps) {
             <span>Search</span>
             <kbd>{keysLabel(SHORTCUTS.search.keys)}</kbd>
           </button>
-          {/* In the list that scrolls, above the spaces; it's no space, so it can't be dragged. */}
-          <nav className="tree" aria-label="Agents and workspaces" {...order.handlers}>
+          {/* In the list that scrolls, above the spaces; they're no spaces, so they can't be dragged. */}
+          <nav className="tree" aria-label="Favorites, agents and workspaces" {...order.handlers}>
+            <Favorites
+              favorites={props.favorites}
+              selected={selected}
+              several={open.length > 1}
+              onSelect={props.onSelect}
+              onRemove={props.onRemoveFavorite}
+            />
             <AgentList
               spaces={open.map((s) => s.workspace)}
               agents={props.agents}

@@ -471,7 +471,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       an uploaded image per page, picked above the title and shown in the
       sidebar, the breadcrumb and search; workspaces have one too. Still to
       do: in links in the text.
-- [ ] **Favorites in the sidebar.** "Add to favorites" on a page, and a
+- [ ] **Favorites in the sidebar.** (#204) "Add to favorites" on a page, and a
       Favorites section at the top of the sidebar. Favorites are a
       person's, not the workspace's: kept in this device's settings until
       People arrive in step 7, then with the person.

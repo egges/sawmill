@@ -17,6 +17,9 @@ export const spellcheck = devicePref("spellcheck", onOff("on"), (value) => {
 /** Offer the developer log (⌘J) in any build, not only debug ones. */
 export const devLog = devicePref("devLog", onOff("off"), () => {});
 
+/** Whether the sidebar's list of favorites is open. */
+export const favoritesOpen = devicePref("favoritesOpen", onOff("on"), () => {});
+
 /** Whether the sidebar's list of agents is open. */
 export const agentsOpen = devicePref("agentsOpen", onOff("on"), () => {});
 

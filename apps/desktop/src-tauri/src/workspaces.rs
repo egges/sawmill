@@ -49,6 +49,10 @@ pub struct KnownWorkspace {
     pub name: String,
     /// Milliseconds since the Unix epoch.
     pub last_opened: u64,
+    /// The pages this person marked as favorites, by id, in the order they
+    /// were added. Theirs alone, so kept here, not in the workspace.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub favorites: Vec<String>,
 }
 
 /// A space in the sidebar.
@@ -63,6 +67,8 @@ pub struct WorkspaceEntry {
     /// or it failed to open).
     pub info: Option<WorkspaceInfo>,
     pub last_opened: u64,
+    /// See [`KnownWorkspace::favorites`].
+    pub favorites: Vec<String>,
 }
 
 /// Whether `root` has work that isn't on its remote: uncommitted changes,
@@ -132,6 +138,7 @@ impl AppSettings {
                 path: last,
                 name,
                 last_opened: 0,
+                favorites: Vec::new(),
             });
         }
         settings
@@ -154,6 +161,7 @@ impl AppSettings {
             path: normalize(path),
             name: name.to_string(),
             last_opened: now,
+            favorites: Vec::new(),
         });
     }
 
@@ -181,6 +189,18 @@ impl AppSettings {
     pub fn reorder(&mut self, order: &[PathBuf]) {
         let rank = |w: &KnownWorkspace| order.iter().position(|p| same(p, &w.path)).unwrap_or(order.len());
         self.workspaces.sort_by_key(rank);
+    }
+
+    /// Add `page` to the favorites of the workspace in `path`, last, or take
+    /// it off them.
+    pub fn set_favorite(&mut self, path: &Path, page: &str, favorite: bool) {
+        let Some(known) = self.workspaces.iter_mut().find(|w| same(&w.path, path)) else {
+            return;
+        };
+        known.favorites.retain(|p| p != page);
+        if favorite {
+            known.favorites.push(page.to_string());
+        }
     }
 
     /// Take `path` off the list. Its files stay where they are.
@@ -218,6 +238,7 @@ impl AppSettings {
                     missing: !present,
                     info: None,
                     last_opened: w.last_opened,
+                    favorites: w.favorites.clone(),
                 }
             })
             .collect()
@@ -401,6 +422,33 @@ mod tests {
         s.reorder(&[c.clone(), a.clone()]);
         let names: Vec<_> = s.entries().into_iter().map(|e| e.name).collect();
         assert_eq!(names, ["C", "A", "B"], "one it doesn't name goes after");
+    }
+
+    #[test]
+    fn favorites_are_kept_in_the_order_added_and_follow_a_move() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = workspace_in(dir.path(), "A");
+        let mut s = AppSettings::default();
+        s.opened(&a, "A", 1);
+        s.set_favorite(&a, "one", true);
+        s.set_favorite(&a, "two", true);
+        s.set_favorite(&a, "one", true);
+        assert_eq!(
+            s.entries()[0].favorites,
+            ["two", "one"],
+            "added again: once, last"
+        );
+        s.set_favorite(&a, "two", false);
+        s.set_favorite(&dir.path().join("unknown"), "three", true);
+        // Saved and read back, then the workspace moves.
+        let file = dir.path().join("settings.json");
+        s.save(&file).unwrap();
+        let mut s = AppSettings::load(&file);
+        let b = dir.path().join("B");
+        fs::rename(&a, &b).unwrap();
+        s.relocated(&a, &b);
+        assert_eq!(s.entries().len(), 1);
+        assert_eq!(s.entries()[0].favorites, ["one"]);
     }
 
     #[test]

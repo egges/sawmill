@@ -70,6 +70,8 @@ export interface WorkspaceEntry {
   info: WorkspaceInfo | null;
   /** Milliseconds since the Unix epoch. */
   lastOpened: number;
+  /** The pages this person marked as favorites here, by id, in the order they were added (favorites.ts). */
+  favorites: string[];
 }
 
 export interface PageSummary {
@@ -299,6 +301,9 @@ export const api = {
   listWorkspaces: () => invoke<WorkspaceEntry[]>("list_workspaces"),
   /** Put the sidebar's spaces in this order, by folder. */
   reorderWorkspaces: (order: string[]) => invoke<void>("reorder_workspaces", { order }),
+  /** Add a page to this person's favorites, or take it off them; `listWorkspaces` has them. */
+  setFavorite: (workspace: string, page: string, favorite: boolean) =>
+    invoke<void>("set_favorite", { workspace, page, favorite }),
   /** Take a workspace off the list; its files stay where they are. */
   forgetWorkspace: (path: string) => invoke<void>("forget_workspace", { path }),
   /** The workspace listed at `from` is now in `to`: open it there. Called through `locateFolder` (trust.ts). */

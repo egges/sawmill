@@ -356,8 +356,9 @@ plugged in) still shows by name. Clicking the workspace name in the sidebar
 opens the list to switch; the welcome screen shows it too. A missing folder
 offers "Locate…" (pick where it is now) and "Remove from list", which never
 deletes files. Paths are compared through their real location, so the same
-folder is never listed twice. The code is in
-`apps/desktop/src-tauri/src/workspaces.rs`.
+folder is never listed twice. Each entry also holds the person's favorite
+pages in that workspace, which are theirs alone and so never synced. The
+code is in `apps/desktop/src-tauri/src/workspaces.rs`.
 
 The list is also what the app trusts. A workspace's folder holds its own Git
 settings (`.git/config`), and Git lets those name programs to run: a folder
