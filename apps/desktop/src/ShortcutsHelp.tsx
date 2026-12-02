@@ -1,5 +1,5 @@
 import { Keyboard } from "lucide-react";
-import { BLOCK_KEYS, CODE_BLOCK_KEYS, SHORTCUTS, keysLabel } from "./shortcuts.ts";
+import { BLOCK_KEYS, CODE_BLOCK_KEYS, INBOX_KEYS, SHORTCUTS, keysLabel } from "./shortcuts.ts";
 
 /** ⌘/: every shortcut. */
 export function ShortcutsHelp({ devPanel, onClose }: { devPanel: boolean; onClose: () => void }) {
@@ -60,6 +60,17 @@ export function ShortcutsHelp({ devPanel, onClose }: { devPanel: boolean; onClos
                 {k.keys.map((keys) => (
                   <kbd key={keys}>{keysLabel(keys)}</kbd>
                 ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <h3>In the Inbox</h3>
+        <dl>
+          {INBOX_KEYS.map((k) => (
+            <div key={k.label} className="shortcut-row">
+              <dt>{k.label}</dt>
+              <dd>
+                {k.typed ? <kbd>{k.typed}</kbd> : k.keys!.map((keys) => <kbd key={keys}>{keysLabel(keys)}</kbd>)}
               </dd>
             </div>
           ))}

@@ -115,8 +115,8 @@ impl Tools {
         })
     }
 
-    /// The agent these tools change, once there is one.
-    fn agent(&self) -> CmdResult<String> {
+    /// The agent these tools are for, once there is one.
+    pub(super) fn agent(&self) -> CmdResult<String> {
         match &self.who {
             For::Agent(id) => Ok(id.clone()),
             _ => Err("Make the agent first, with create_agent.".into()),

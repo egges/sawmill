@@ -1,10 +1,11 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Plus, X } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   type AgentSummary,
+  type InboxItem,
   type PageDisplay,
   type PageDisplayKey,
   type PageSummary,
@@ -19,11 +20,13 @@ import {
 } from "./api.ts";
 import { type AgentDoc, AgentDocView } from "./AgentDocView.tsx";
 import { AgentPage } from "./AgentPage.tsx";
-import { ChatButton, ChatPanel } from "./ChatPanel.tsx";
-import { NEW_AGENT } from "./chat.ts";
+import { ChatButton, ChatPanel, answers } from "./ChatPanel.tsx";
+import { NEW_AGENT, newChatId } from "./chat.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { importNotice } from "./importing.ts";
+import { type ItemAnswer, type ItemRef, Held, allItems, byAgent, chatAbout, sameItem } from "./inbox.ts";
+import { InboxView } from "./InboxView.tsx";
 import { log } from "./devlog.ts";
 import { PagePeek } from "./PagePeek.tsx";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
@@ -39,6 +42,7 @@ import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { CHAT_WIDTH, useChatWidth, useSidebarLayout } from "./sidebarLayout.ts";
 import { notesSeen, unseenRelease } from "./releaseNotes.ts";
+import { SendingNote } from "./SendingNote.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
@@ -129,6 +133,9 @@ function WorkspaceView({
   const [agents, setAgents] = useState<Record<string, AgentSummary[]>>({});
   // With `doc`, one of its skills is open in the editor instead.
   const [openAgent, setOpenAgent] = useState<{ space: string; agent: string; doc?: AgentDoc } | null>(null);
+  // Each open space's Inbox items, and the Inbox when it's open in place of a page: its list, or one item.
+  const [inboxItems, setInboxItems] = useState<Record<string, InboxItem[]>>({});
+  const [inbox, setInbox] = useState<{ item: ItemRef | null } | null>(null);
   // The open page's space, or with none open the space last worked in.
   const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
   const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
@@ -170,7 +177,7 @@ function WorkspaceView({
     setChatOpened((n) => n + 1);
   };
   // A new chat with an agent (or one making an agent), until the chat has started it.
-  const [chatWith, setChatWith] = useState<string | null>(null);
+  const [chatWith, setChatWith] = useState<{ agent: string; draft?: string } | null>(null);
   const clearChatWith = useCallback(() => setChatWith(null), []);
   // Another AI may have been connected in Settings.
   const [aiVersion, setAiVersion] = useState(0);
@@ -209,6 +216,10 @@ function WorkspaceView({
       spaceApi(space)
         .agents.list()
         .then((list) => setAgents((now) => ({ ...now, [space]: list })), () => {});
+      // Or reported something, or an item was marked done on another device.
+      spaceApi(space)
+        .inbox.list()
+        .then((list) => setInboxItems((now) => ({ ...now, [space]: list })), () => {});
       try {
         const list = await spaceApi(space).listPages();
         setPages((now) => ({ ...now, [space]: list }));
@@ -348,14 +359,17 @@ function WorkspaceView({
 
   useEffect(() => {
     if (selected) keepLastPage(selected.space, selected.page);
-    // A page opened, however it was: in place of an agent's page.
+    // A page opened, however it was: in place of an agent's page or the Inbox.
     if (selected) {
       setOpenAgent(null);
+      setInbox(null);
       keepLastAgent(selected.space, null);
     }
   }, [selected]);
   useEffect(() => {
-    if (openAgent) keepLastAgent(openAgent.space, openAgent.agent);
+    if (!openAgent) return;
+    setInbox(null);
+    keepLastAgent(openAgent.space, openAgent.agent);
   }, [openAgent]);
 
   // If the open agent disappears (deleted, or its space closed), close its page.
@@ -394,13 +408,84 @@ function WorkspaceView({
     setOpenAgent({ space, agent: id, doc });
   };
 
+  // The Inbox, in place of a page: its list, or with `item` one item, in
+  // its space, so its links and the chat beside it are that space's.
+  const openInbox = async (item: ItemRef | null = null) => {
+    await page.current?.flush();
+    setPeek(null);
+    setSelected(null);
+    setOpenAgent(null);
+    if (item) setChosenSpace(item.space);
+    setInbox({ item });
+  };
+  const openItem = useCallback((item: ItemRef | null) => void openInbox(item), []);
+
+  // Done or answered: gone from the list right away, and from the file a moment later.
+  const dropItem = (item: ItemRef) =>
+    setInboxItems((now) => ({
+      ...now,
+      [item.space]: (now[item.space] ?? []).filter((i) => i.agent !== item.agent || i.id !== item.id),
+    }));
+  const doneItem = async (item: ItemRef) => {
+    dropItem(item);
+    try {
+      await spaceApi(item.space).inbox.done(item.agent, item.id);
+    } catch (e) {
+      setError(errorText(e));
+      void reload(item.space);
+    }
+  };
+
+  // Items' decisions answered, one or several at once: each agent carries
+  // on from its answers in a chat of its own, which nobody has to open. If
+  // they don't get through, the items are back and the window says why.
+  const relays = useRef(new Set<string>());
+  const sendAnswers = (given: ItemAnswer[]) => {
+    for (const group of byAgent(given)) {
+      const { space, agent } = group[0];
+      group.forEach(dropItem);
+      const chat = newChatId();
+      relays.current.add(`${space}\n${chat}`);
+      const said = group.map((one) => one.said).join("\n");
+      void answers.ask(
+        (chat, _agent, _question, _page, onProgress) =>
+          spaceApi(space).inbox.answer(
+            chat,
+            agent,
+            group.map((one) => ({ id: one.id, options: one.options })),
+            said,
+            onProgress,
+          ),
+        { workspace: space, chat, agent },
+        said,
+        null,
+      );
+    }
+  };
+  // An answer waits a moment before it goes, out of the list already, so it can be taken back.
+  const sending = useRef(sendAnswers);
+  sending.current = sendAnswers;
+  const held = useMemo(() => new Held((given) => sending.current(given)), []);
+  const heldAnswers = useSyncExternalStore(held.subscribe, held.all);
+  useEffect(
+    () =>
+      answers.onEnded((answered) => {
+        if (!relays.current.delete(`${answered.workspace}\n${answered.chat}`)) return;
+        const problem = "turn" in answered ? answered.turn.problem : answered.problem;
+        if (problem) setError(`Your answer didn't get through. ${problem}`);
+        // The item is back then; or the agent left something new.
+        void reload(answered.workspace);
+      }),
+    [reload, setError],
+  );
+
   // The chat that makes an agent is the space's own: chats belong to a space.
   const newAgent = async (space: string) => {
     if (space !== current.path) {
       await select(space, null);
       setOpenAgent(null);
     }
-    setChatWith(NEW_AGENT);
+    setChatWith({ agent: NEW_AGENT });
     showChat();
   };
 
@@ -520,6 +605,10 @@ function WorkspaceView({
   };
   const openDisplay = display && display.id === selectedPage ? display.display : null;
   const shownPages = currentPages ?? [];
+  // Every open space's Inbox items in one list, without those whose answer is on its way.
+  const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
+    (item) => !heldAnswers.some((answer) => sameItem(answer, item)),
+  );
   // The row on show as a page, if it is one, and the database page it belongs to.
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
@@ -610,6 +699,9 @@ function WorkspaceView({
           openAgent={openAgent}
           onSelectAgent={(space, id, doc) => void selectAgent(space, id, doc)}
           onNewAgent={(space) => void newAgent(space)}
+          inboxCount={shownInbox.length}
+          inboxOpen={!!inbox}
+          onOpenInbox={() => void openInbox()}
           collapsed={collapsed}
           onToggleSpace={toggleSpace}
           onReorder={reorderSpaces}
@@ -652,8 +744,29 @@ function WorkspaceView({
               </button>
             </div>
           )}
+          <SendingNote held={heldAnswers} onUndo={() => held.undo()} />
           <div className="main-scroll">
-            {openAgent && openAgent.space === current.path && openAgent.doc ? (
+            {inbox ? (
+              <InboxView
+                items={shownInbox}
+                spaces={open}
+                agents={agents}
+                pages={pages}
+                open={inbox.item}
+                onOpen={openItem}
+                onDone={(item) => void doneItem(item)}
+                onAnswer={(given) => held.hold(given)}
+                onUndo={heldAnswers.length ? () => held.undo() : undefined}
+                onChat={(item) => {
+                  // In its space, where the agent and its chats are.
+                  setChosenSpace(item.space);
+                  setChatWith({ agent: item.agent, draft: chatAbout(item) });
+                  showChat();
+                }}
+                onOpenPage={(id) => void select(current.path, id)}
+                onOpenLink={openLink}
+              />
+            ) : openAgent && openAgent.space === current.path && openAgent.doc ? (
               <AgentDocView
                 key={`${openAgent.space}\n${openAgent.agent}\n${JSON.stringify(openAgent.doc)}`}
                 agent={openAgent.agent}
@@ -672,7 +785,7 @@ function WorkspaceView({
                 space={current}
                 diskVersion={diskVersion}
                 onChat={() => {
-                  setChatWith(openAgent.agent);
+                  setChatWith({ agent: openAgent.agent });
                   showChat();
                 }}
                 onChanged={agentChanged}

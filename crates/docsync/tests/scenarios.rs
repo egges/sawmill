@@ -9,6 +9,7 @@ use common::{Crash, Net, Op, assert_converged, assert_valid, settle};
 use docsync::agent::{Run, RunStatus, Skill};
 use docsync::conflicts::find_conflicts;
 use docsync::database::{ColumnChange, ColumnType};
+use docsync::inbox::Report;
 use docsync::text_merge::{BLOCK_END, BLOCK_START};
 use docsync::{Person, Resolution, Workspace};
 use serde_json::json;
@@ -500,28 +501,71 @@ fn deleting_an_agent_whose_skill_was_edited_elsewhere_restores_it() {
 }
 
 #[test]
-fn a_run_finished_on_one_device_and_handled_on_another_merges() {
+fn a_run_record_reaches_the_other_device() {
     let net = Net::new();
     let a = net.device("a");
     let agent = a.ws.create_agent("Email", "").unwrap();
     let mut run = Run::start("a", 100);
-    run.status = RunStatus::NeedsYou;
-    a.ws.write_run(&agent, &run).unwrap();
-    a.sync();
-    let b = net.device("b");
-
     run.status = RunStatus::Done;
     run.ended = Some(200);
     a.ws.write_run(&agent, &run).unwrap();
-    b.ws.set_run_handled(&agent, &run.id, true).unwrap();
+    a.sync();
+    let b = net.device("b");
+    assert_eq!(b.ws.read_run(&agent, &run.id).unwrap(), run);
+}
+
+/// An item with `title`, under the name "replies".
+fn replies(title: &str) -> Report {
+    Report {
+        name: "replies".into(),
+        title: title.into(),
+        ..Report::default()
+    }
+}
+
+#[test]
+fn an_item_marked_done_on_one_device_leaves_the_inbox_on_the_other() {
+    let net = Net::new();
+    let a = net.device("a");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    let item = a.ws.report(&agent, &replies("6 replies"), 100).unwrap().id;
+    a.sync();
+    let b = net.device("b");
+    assert!(b.ws.read_item(&agent, &item).unwrap().is_open());
+
+    b.ws.close_item(&agent, &item, 150).unwrap();
+    b.sync();
+    a.sync();
+    settle(&[&a, &b]);
+    assert!(!a.ws.read_item(&agent, &item).unwrap().is_open());
+    // Done stays done: news under its name is another item.
+    assert!(a.ws.report(&agent, &replies("2 replies"), 200).unwrap().new);
+    a.sync();
+    settle(&[&a, &b]);
+    assert_converged(&[&a, &b]);
+}
+
+#[test]
+fn an_update_that_crosses_a_done_brings_the_item_back() {
+    let net = Net::new();
+    let a = net.device("a");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    let item = a.ws.report(&agent, &replies("6 replies"), 100).unwrap().id;
+    a.sync();
+    let b = net.device("b");
+
+    // The agent finds more on one device while a person, who hasn't seen
+    // that, marks the item done on the other.
+    a.ws.report(&agent, &replies("9 replies"), 200).unwrap();
+    b.ws.close_item(&agent, &item, 210).unwrap();
     a.sync();
     b.sync();
     settle(&[&a, &b]);
-    let merged = b.ws.read_run(&agent, &run.id).unwrap();
-    assert_eq!(
-        (merged.status, merged.ended, merged.handled),
-        (RunStatus::Done, Some(200), true)
-    );
+    for device in [&a, &b] {
+        let merged = device.ws.read_item(&agent, &item).unwrap();
+        assert_eq!(merged.title, "9 replies");
+        assert!(merged.is_open(), "the person never saw the update");
+    }
     assert_converged(&[&a, &b]);
 }
 

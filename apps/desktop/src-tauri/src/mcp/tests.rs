@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 
 use super::{For, Server};
 
+mod inbox;
+
 /// An agent connected to a new workspace.
 struct Agent {
     server: Server,
@@ -682,7 +684,15 @@ fn tool_names(agent: &mut Agent) -> Vec<String> {
 fn only_an_agent_can_change_itself() {
     let mut anyone = Agent::new();
     let names = tool_names(&mut anyone);
-    for tool in ["create_agent", "update_agent", "write_skill", "update_notes"] {
+    let own = [
+        "create_agent",
+        "update_agent",
+        "write_skill",
+        "update_notes",
+        "report",
+        "withdraw",
+    ];
+    for tool in own {
         assert!(!names.iter().any(|name| name == tool), "{tool}");
         let reply = anyone.request("tools/call", json!({ "name": tool, "arguments": {} }));
         assert_eq!(reply["error"]["code"], -32602, "{tool}");
@@ -701,19 +711,30 @@ fn only_an_agent_can_change_itself() {
 fn a_new_agent_is_made_then_changed() {
     let mut agent = Agent::working_for(|_| For::NewAgent);
     let names = tool_names(&mut agent);
-    assert!(
-        names.ends_with(&["create_agent", "update_agent", "write_skill", "update_notes"].map(String::from))
-    );
+    let own = [
+        "create_agent",
+        "update_agent",
+        "write_skill",
+        "update_notes",
+        "report",
+        "withdraw",
+    ];
+    assert!(names.ends_with(&own.map(String::from)));
     let skill = json!({
         "id": "check-hook",
         "title": "Check the hook",
         "description": "Checks a script's first lines.",
         "instructions": "Read the first lines.\n\n",
     });
-    assert_eq!(
-        agent.call("write_skill", skill.clone()).unwrap_err(),
-        "Make the agent first, with create_agent."
-    );
+    for (tool, arguments) in [
+        ("write_skill", skill.clone()),
+        ("report", json!({ "name": "a", "title": "A" })),
+    ] {
+        assert_eq!(
+            agent.call(tool, arguments).unwrap_err(),
+            "Make the agent first, with create_agent."
+        );
+    }
 
     let made = agent.ask(
         "create_agent",

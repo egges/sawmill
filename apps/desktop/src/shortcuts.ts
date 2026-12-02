@@ -53,6 +53,22 @@ export const BLOCK_KEYS: { label: string; keys: string[] }[] = [
   { label: "Open or close a toggle", keys: ["mod+enter"] },
 ];
 
+/**
+ * Keys in the Inbox, handled by its view (`keyAction` in inbox.ts);
+ * listed in the ⌘/ overview. They are plain keys, so they only count while
+ * nothing is being typed.
+ */
+export const INBOX_KEYS: { label: string; keys?: string[]; typed?: string }[] = [
+  { label: "Next / previous item", keys: ["j", "k"] },
+  { label: "Choose an option, by its number", typed: "1–5" },
+  { label: "Send the item's answer", keys: ["enter"] },
+  { label: "Send all answers", keys: ["mod+enter"] },
+  { label: "Take back what was just sent", keys: ["mod+z"] },
+  { label: "Open the item / back to the list", keys: ["o", "escape"] },
+  { label: "Chat with the item's agent", keys: ["c"] },
+  { label: "Mark an item that's only to read done", keys: ["d"] },
+];
+
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** Whether "mod" (⌘ on macOS, Ctrl elsewhere) is held during a click or key press. */

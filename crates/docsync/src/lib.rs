@@ -18,6 +18,7 @@ mod error;
 pub mod front_matter;
 pub mod git;
 pub mod import;
+pub mod inbox;
 pub mod json_merge;
 pub mod layout;
 mod merge;

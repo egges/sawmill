@@ -451,7 +451,8 @@ body.resizing {
   outline: none;
 }
 
-.sidebar-search {
+/* A row above the list of agents and spaces: Search, the Inbox. */
+.sidebar-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -465,12 +466,17 @@ body.resizing {
   text-align: left;
 }
 
-.sidebar-search:hover {
+.sidebar-row:hover {
   background: var(--hover);
   color: var(--text);
 }
 
-.sidebar-search span {
+.sidebar-row.selected {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.sidebar-row span {
   flex: 1;
 }
 

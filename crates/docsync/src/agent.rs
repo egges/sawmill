@@ -7,6 +7,7 @@
 //! agents/<agent>/skills/<skill>/...           files the skill points to, as it likes
 //! agents/<agent>/notes.md                     feedback, read at the start of every run
 //! agents/<agent>/runs/<run>.json              what one run did
+//! agents/<agent>/inbox/<item>.json            what it has for a person ([`crate::inbox`])
 //! agents/<agent>/assets/                     its uploaded icon, and the agent's own files
 //! agents/<agent>/scripts/, ui/                the agent's own, as it likes
 //! databases/<db>/schema.json                  with "agent": "<agent>": its own tables
@@ -245,11 +246,10 @@ impl RunStatus {
     }
 }
 
-/// The record of one run, which syncs, so every device shows what happened
-/// and the Inbox is the same on all of them. The device that runs it writes
-/// it when the run starts and when it ends or waits for a person; any
-/// device may mark it handled or cancelled. Each is its own field, so
-/// those writes merge.
+/// The record of one run, which syncs, so every device shows what
+/// happened. The device that runs it writes it when the run starts and when
+/// it ends or waits for a person. What it left for a person is an Inbox
+/// item ([`crate::inbox`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {
     pub id: String,
@@ -266,9 +266,6 @@ pub struct Run {
     pub status: RunStatus,
     /// One line for lists: "23 new: 14 archived, 6 drafts, 3 for you".
     pub summary: String,
-    /// Whether a person has dealt with it, on any device. It then leaves
-    /// the Inbox.
-    pub handled: bool,
 }
 
 impl Run {
@@ -284,7 +281,6 @@ impl Run {
             asked: None,
             status: RunStatus::Working,
             summary: String::new(),
-            handled: false,
         }
     }
 
@@ -302,7 +298,6 @@ impl Run {
             asked: text("asked"),
             status: RunStatus::parse(value["status"].as_str()?)?,
             summary: text("summary").unwrap_or_default(),
-            handled: value["handled"].as_bool().unwrap_or(false),
         })
     }
 
@@ -319,7 +314,6 @@ impl Run {
             "asked": self.asked,
             "status": self.status.as_str(),
             "summary": self.summary,
-            "handled": self.handled,
         });
         match json {
             Value::Object(map) => map,
@@ -522,14 +516,6 @@ impl Workspace {
         Ok(runs)
     }
 
-    /// Mark a run handled (or not), from any device: only that field
-    /// changes.
-    pub fn set_run_handled(&self, agent: &str, run: &str, handled: bool) -> Result<()> {
-        self.update_json(&self.run_path(agent, run), |record| {
-            record.insert("handled".into(), handled.into());
-        })
-    }
-
     fn run_path(&self, agent: &str, id: &str) -> PathBuf {
         self.agent_dir(agent).join(AGENT_RUNS).join(format!("{id}.json"))
     }
@@ -560,7 +546,7 @@ impl Workspace {
         Ok(databases)
     }
 
-    fn agent_dir(&self, id: &str) -> PathBuf {
+    pub(crate) fn agent_dir(&self, id: &str) -> PathBuf {
         self.root().join(AGENTS_DIR).join(id)
     }
 }
@@ -762,8 +748,6 @@ mod tests {
         first.ended = Some(160);
         first.summary = "23 new: 14 archived, 6 drafts, 3 for you".into();
         ws.write_run(&agent, &first).unwrap();
-        ws.set_run_handled(&agent, &first.id, true).unwrap();
-        first.handled = true;
 
         assert_eq!(ws.list_runs(&agent).unwrap(), vec![second, first]);
     }

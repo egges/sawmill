@@ -128,6 +128,7 @@ both. Universal macOS builds aren't supported yet. On Linux, install
 | ⌘S | Save and sync now |
 | ⌘L | Show or hide the AI chat |
 | ⌘J / ⌘⇧J | Developer panel / fill the window with it |
+| J K 1–5 ↩ ⌘↩ ⌘Z O C D | In the Inbox, while nothing is being typed: see [Inbox](#inbox) |
 
 The shortcuts live in `src/shortcuts.ts`, so tooltips and the overview stay
 in step with them.
@@ -370,7 +371,9 @@ agent. With an agent chosen, the picker also leads to its page
 (`src/AgentPage.tsx`), an overview where its name and icon are changed by
 hand, and "Edit" opens a skill or its notes in the page editor
 (`src/AgentDocView.tsx`). The lines on what it and each skill do are
-always the AI's: written again when a skill is left changed. Running it, with its run records and its own folder, comes next
+always the AI's: written again when a skill is left changed. What an agent
+has for you later goes in the Inbox (below). Running it, with its run
+records and its own folder, comes next
 ([roadmap](../../docs/roadmap.md)). The line above
 the message box says what the conversation is about: the open page, or the
 space when none is.
@@ -407,6 +410,63 @@ The Rust side is `src-tauri/src/chat.rs`, with the wording of the steps in
 `chat/steps.rs`; the window's logic is in `src/chat.ts`. Answers are drawn
 with micromark, which the editor's tests use too: HTML in an answer shows as
 text.
+
+## Inbox
+
+"Inbox" in the sidebar, above the agents, holds what the agents of every
+open workspace have for you: something to decide on, or work that's done
+and worth reading. The number beside it is how many items it holds. It
+opens in the middle as a list of cards, what needs you first; a card's top
+row opens its item, with its context (whose it is, the pages it is about,
+why it needs you, what changed last and when) and what the agent wrote in
+it. An item can ask one thing, answered in its card or in the item opened:
+several options are radio buttons, or checkboxes where the agent says
+several can be chosen, sent with "Send"; one option alone is a button, and
+a click answers. An option its agent would choose has a green
+"Recommended" label and is chosen already, to change or send as it is.
+Below the cards that need you, "Send all" sends what's chosen in every
+card with a choice, once something is chosen in each, and each agent gets
+its answers as one message; it stays at the bottom of the window while
+those cards run off it. A card that asks something shows the start of the
+item's text, so what's decided on can be read without opening it, and one
+that's only to read has "Done". When no option will do, "Chat" on the
+card, or "Chat with …" in the item opened, starts a chat with its agent
+that begins with the item's title. The list works from the keyboard while
+nothing is being typed: J and K move between cards, a number chooses that
+option, Enter sends the card's answer and ⌘Enter all of them, O opens the
+item (Esc goes back), C chats and D marks done; ⌘/ lists the keys. An
+answer leaves the list at once and goes to its agent a few seconds later:
+until then a small box at the bottom of the window
+says so, and its "Undo" (⌘Z) takes it back.
+An answer takes the
+item out of the Inbox and goes to its agent, which carries on from it in a
+chat of its own that nobody has to open; if it doesn't get through (no AI
+connected, the provider failed), the item is back and the window says why.
+"Done" takes an item out without answering. Both reach your other devices.
+
+An item belongs to its agent and is a report, never code
+([agents-design.md](../../docs/agents-design.md#inbox-items)): a file,
+`agents/<id>/inbox/<item>.json` (`docsync::inbox`), with a title, its
+context, blocks the window draws, for now text (Markdown) and facts (a
+few numbers at a glance), and at most one decision; a block this version
+doesn't know shows as a line saying so. The agent writes it with two tools of its own
+(`src-tauri/src/mcp/tools/inbox.rs`, in a server started with `--agent`):
+`report`, which makes an item under a name the agent chooses or updates the
+open item by that name, and `withdraw`, which takes one out again. With
+each question an agent is told its open items, so it keeps them right
+(`src-tauri/src/inbox.rs`). An item marked done is never opened again:
+news under its name makes a new one. "Done" covers what you saw: an update
+made on another device at the same moment brings the item back.
+
+An answer is handled in one command (`inbox_answer` in
+`src-tauri/src/inbox.rs`): it checks the answer against what the item
+asks, writes it on the item, which closes it, and asks the agent as the
+chat does (`chat::ask`), with a prompt that holds the item and the answer.
+A turn that ends with a problem takes the answer off the item again.
+
+The window's part is `src/InboxView.tsx`, with its logic in `src/inbox.ts`.
+An agent reports from a chat, when a skill says to or it's asked; an item
+for every run comes with running agents.
 
 ## Writing commands
 

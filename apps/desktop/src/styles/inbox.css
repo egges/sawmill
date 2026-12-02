@@ -1,0 +1,406 @@
+/* ---- the Inbox: its row in the sidebar, the list and an item (InboxView.tsx) -- */
+
+/* How many items are in it, at the end of its row. */
+.sidebar-row span.sidebar-count {
+  flex: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-page .page-title {
+  margin: 0;
+}
+
+.inbox-group {
+  margin: 24px 0 6px;
+}
+
+.inbox-group .muted {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An item in the list: the row that opens it, then the start of what it
+   says and what it asks, to answer here. */
+.inbox-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* The one the keyboard moves to shows clear of "Send all" at the bottom. */
+  scroll-margin: 12px 0 72px;
+}
+
+/* The keyboard is on it. */
+.inbox-card.focused {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The row, and "Done" beside it on one that's only to read. */
+.inbox-card-top {
+  display: flex;
+  align-items: center;
+}
+
+.inbox-card-top > .button {
+  flex: none;
+  margin: 0 12px;
+}
+
+.inbox-row {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inbox-card-top:not(:last-child) .inbox-row {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.inbox-row:hover {
+  background: var(--hover);
+}
+
+/* Without an icon of its own, the robot, as in the sidebar. */
+.inbox-row-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 21px;
+  color: var(--muted);
+}
+
+.inbox-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.inbox-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.inbox-row-top .small {
+  flex: none;
+}
+
+.inbox-row-title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.inbox-row-title,
+.inbox-row-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-row-line {
+  font-size: 13px;
+}
+
+/* Below a group's cards: send all that's chosen in them. While the cards
+   run off the window it stays at the window's bottom, over them. */
+.inbox-all {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* Clear of the last card's outline when the keyboard is on it. */
+  margin-top: 4px;
+  padding: 8px 0 12px;
+  background: var(--bg);
+}
+
+/* The start of what the item says, set apart from what it asks; more than
+   fits fades out. */
+.inbox-preview {
+  max-height: 84px;
+  margin: 2px 12px 10px 42px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.inbox-preview.cut {
+  mask-image: linear-gradient(#000 50%, transparent);
+}
+
+/* The whole of it opens the item. */
+.inbox-preview a {
+  pointer-events: none;
+}
+
+/* That the row opens the item. */
+.inbox-row-open {
+  flex: none;
+  align-self: center;
+  color: var(--muted);
+}
+
+.inbox-row:hover .inbox-row-open {
+  color: var(--text);
+}
+
+/* An item: back to the list on the left, what to do with it on the right. */
+.inbox-item-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.inbox-item-bar .agent-doc-back {
+  margin: 0 auto 0 0;
+}
+
+.inbox-item-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.inbox-item-from > svg {
+  color: var(--muted);
+}
+
+.inbox-item .page-header {
+  margin-bottom: 0;
+}
+
+/* Its context: a label, then what it says. */
+.inbox-context {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin: 18px 0 24px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.inbox-context dt {
+  color: var(--muted);
+}
+
+.inbox-context dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.inbox-about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inbox-block {
+  margin: 0 0 18px;
+}
+
+/* The one thing it asks: the question, then what to answer with, then "Send". */
+.inbox-decision {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--sidebar-bg);
+}
+
+.inbox-decision > * {
+  margin: 0;
+}
+
+/* In a card it's the card's: in line with the row's text, and the question
+   in plain letters below the title. */
+.inbox-card .inbox-decision {
+  gap: 10px;
+  margin: 0;
+  padding: 2px 12px 12px 42px;
+  border: 0;
+  background: none;
+}
+
+.inbox-card .inbox-question {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+/* One to choose, or several to tick: each on a line, with what's said of it beside it. */
+.inbox-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* In the middle of a line of the window's text. */
+.inbox-options input {
+  margin-top: 4px;
+}
+
+/* The one its agent would choose: in green, as what's fine to go with. */
+.inbox-recommended {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.inbox-options .inbox-recommended,
+.inbox-option-detail {
+  margin-left: 8px;
+}
+
+/* What sends it (or the one thing to agree to, with what's said of it),
+   and beside it, quietly, a chat for when none of it will do. */
+.inbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.inbox-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+
+/* A few numbers to see at a glance. */
+.inbox-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.inbox-fact {
+  min-width: 96px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.inbox-fact dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.inbox-fact dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Answers about to go, with a way to take them back (SendingNote.tsx): a
+   box floating over the bottom of the window, which rises in and sinks
+   away again. A line along its bottom runs down the time left. */
+.sending-note {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  translate: -50% 0;
+  /* Over the page and the side peek, under the AI chat. */
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100% - 40px);
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow-lifted);
+  overflow: hidden;
+  animation: note-rise var(--slide);
+}
+
+/* Above "Send all" when it's at the bottom of the window. */
+.main:has(.inbox-all) .sending-note {
+  bottom: 72px;
+}
+
+.sending-note.closing {
+  animation: note-sink var(--slide) forwards;
+}
+
+.sending-time {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--brand);
+  transform-origin: left;
+  animation: note-time linear forwards;
+}
+
+@keyframes note-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@keyframes note-sink {
+  to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@keyframes note-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sending-note,
+  /* Above "Send all" when it's at the bottom of the window. */
+.main:has(.inbox-all) .sending-note {
+    bottom: 72px;
+  }
+
+  .sending-note.closing {
+    animation: none;
+  }
+}

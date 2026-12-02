@@ -100,8 +100,12 @@ interface ChatPanelProps {
   /** Opens Settings › AI. */
   onConnect: () => void;
   onClose: () => void;
-  /** A new chat to start with this agent (from its page), or making one (`NEW_AGENT`); null: none asked for. */
-  startWith: string | null;
+  /**
+   * A new chat to start with this agent (from its page or the Inbox), or
+   * making one (`NEW_AGENT`), with what the question starts with if it's
+   * about something; null: none asked for.
+   */
+  startWith: { agent: string; draft?: string } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
 }
@@ -187,7 +191,9 @@ export function ChatPanel(props: ChatPanelProps) {
   useEffect(() => {
     if (!startWith) return;
     started.current = true;
-    startNew(startWith);
+    startNew(startWith.agent);
+    // What it's about, unless a question is being written already.
+    if (startWith.draft) setDraft((now) => now || startWith.draft!);
     // It may be new since the agents were listed.
     void listAgents();
     onStarted();

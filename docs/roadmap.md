@@ -136,12 +136,38 @@ Right after step 4 and in this order, so both can be used daily.
       with "All activity". A record can be deleted by hand; pause,
       duplicate and delete in the `...` menu
       ([agents-design.md](agents-design.md#the-agent-page)).
-- [ ] **Inbox, for agents.** "Inbox" above the page tree: runs that need
-      you and runs that finished, with what they did. The approval queue is
-      its first view: each item with its answers, and one button for all.
-      It syncs: an item handled on one device leaves the Inbox on the
-      others. A run finishes on the device it started on, and any device
-      can cancel one that hasn't. Mentions and replies join in step 7.
+- [ ] **Inbox: items an agent reports.** (#201) "Inbox" above the agents,
+      with a count for every space. An item belongs to its agent, which
+      writes it as a report: a title, its context and blocks the app
+      draws, text and facts first. The agent names its items, updates or
+      withdraws them in later work, and sees the open ones. "Done" closes
+      one, and it syncs: done on one device, gone from the Inbox on the
+      others ([agents-design.md](agents-design.md#inbox-items)). This part
+      comes before "Running an agent": an agent in a chat can report
+      already.
+- [ ] **Inbox: one decision per item.** (#205) An item carries at most
+      one decision: options to choose from and send, or one thing to
+      agree to with a click. When no option will do, the item opened starts a chat
+      with its agent. Answering it, on its card in the
+      Inbox's list or in the item opened, closes it and hands the
+      answer to the agent, which carries on in a conversation of its own,
+      on the device where it was answered. An answer that doesn't arrive
+      puts the item back. What the agent recommends is chosen already,
+      and one button sends what's chosen in all of them.
+- [ ] **Inbox: answer from the list.** (#206) Each item is a card with
+      its question and options, the start of its text, and "Send"; "Send
+      all" sends what's chosen in every card. The list works from the
+      keyboard, and an answer can be taken back for a few seconds.
+- [ ] **Inbox: runs.** With "Running an agent": every run leaves an item,
+      made by the app when the agent reports nothing or the run failed.
+      The item says what started it and shows the run's steps, and the
+      conversation beside an open item is about that item. Any device can
+      cancel a run that hasn't finished.
+- [ ] **Inbox: for the email agent.** With "Asks first": an item for each
+      reply to approve, with sending it as its decision, and a page block,
+      for a page the agent wrote. Whether many items of one kind are
+      grouped, with one button for all, is decided then. Mentions and
+      replies join in step 7.
 - [ ] **Notes.** "Tell it why" on an item or a run adds a line to the
       agent's notes, the body of its page, which it reads at the start of
       every run. Later "Tidy up", which moves notes about one job into that
@@ -210,9 +236,14 @@ an agent in one space uses what another makes
 - [ ] **Undo an applied draft.** Put back every page a draft changed in
       one step, from the git history. The per-page timeline ("Page history"
       under "Alongside") will show the agent's changes too.
-- [ ] **Standard views.** Table, chart and metric tiles for an agent's own
-      tables, next to the approval queue from the Inbox above. They need
-      the database table view from step 3.
+- [ ] **Standard views.** Table, board and chart for an agent's own
+      tables, as blocks in an Inbox item and as views on the agent's page,
+      next to the queue from the Inbox above. They need the database table
+      view from step 3.
+- [ ] **Custom views.** For what the blocks can't show: HTML in the
+      agent's `ui/` folder, built once and given data by a report, closed
+      off from the network and the app
+      ([agents-design.md](agents-design.md#custom-views)).
 - [ ] **Workflows.** A database whose Status options are the steps, each
       with a skill attached or a person's to do: the board shows where
       every row is, and a row's page gets a step bar with the current

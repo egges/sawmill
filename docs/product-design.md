@@ -325,23 +325,48 @@ from now on changes itself wherever it is (decided on 2026-12-01).
 
 ### The Inbox
 
-One Inbox for every space, with each item labelled with its space. A run
-that needs a person, or that finished, becomes one item:
+One Inbox for every space, with each item labelled with its space. An item
+is what an agent has for a person:
 
-- an action waiting for approval, such as emails to send;
-- an agent waiting for an answer, which is given on the device the run is
-  on;
-- a run that finished, with what it did in plain words, including what it
+- a decision, such as an email to send or a choice between two openings,
+  answered right in the Inbox's list, or in the item opened for its full
+  context, on any device;
+- work that finished, with what it did in plain words, including what it
   did without asking;
 - a run that failed.
 
-Opening an item puts what it is about in the middle and the run's
-conversation beside it: the queue of emails to approve
-([agents-design.md](agents-design.md#runs-and-the-inbox)), or the page with
-its changes marked. Handled items leave the Inbox and stay in the agent's
-activity. Both are made from the record every run leaves, which syncs, so
-they show the same on each device, whichever one the run was on, and an
-item handled on one device leaves the Inbox on the others.
+An item belongs to its agent (decided on 2026-12-01,
+[agents-design.md](agents-design.md#inbox-items)):
+
+- **The agent writes it as a report,** made of blocks the app draws:
+  text, a few numbers, a page with its changes marked. Which blocks
+  depends on the work it did. A report is data and never code.
+- **One decision per item,** answered in a click or two: options to
+  choose from, or something to agree to. The answer goes straight to the agent,
+  which carries on from it, so nobody opens a conversation to approve
+  something. Two decisions are two items. What the agent recommends is
+  chosen already, and one button in the Inbox sends what's chosen in all
+  of them.
+  When no option will do, the item starts a conversation with its agent.
+  A round of decisions is answered from the list, by mouse or keyboard,
+  and an answer can be taken back for a few seconds.
+- **Every item gives its context:** what started it, what it is about,
+  why it needs you and why the agent did what it did. Nobody has to open
+  the conversation to understand an item.
+- **The agent keeps it up to date.** A later run updates an item, or
+  withdraws it when nothing in it needs a person any more. If nobody looks
+  between two runs of the email agent, the Inbox shows the replies that
+  still wait, and not the one that was answered from a phone meanwhile. An
+  updated item says what changed and when.
+- **An update never undoes what a person did:** an item that was answered
+  or marked done stays so.
+
+Opening an item puts it in the middle, with the conversation about it
+beside it. Items that are done leave the Inbox and stay in the agent's
+activity; one that's done is never opened again, and news about it makes a
+new item. Items sync, so they show the same on each device, whichever one
+the run was on, and an item marked done on one device leaves the Inbox on
+the others.
 
 In a shared space everyone sees every item. Later an agent can give an item
 to one person, and then only that person has it in their Inbox.
