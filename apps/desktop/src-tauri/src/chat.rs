@@ -109,7 +109,7 @@ impl Chat {
 
 /// Ids come from the window, which names a new chat by when it started,
 /// and name files: digits only.
-fn check_id(id: &str) -> CmdResult<()> {
+pub(crate) fn check_id(id: &str) -> CmdResult<()> {
     if !id.is_empty() && id.len() <= 20 && id.bytes().all(|b| b.is_ascii_digit()) {
         Ok(())
     } else {
@@ -178,6 +178,15 @@ pub enum Progress {
     },
 }
 
+/// What a question is asked with, besides its words.
+pub(crate) enum With<'a> {
+    /// The page the person has open, by id.
+    Page(Option<&'a str>),
+    /// The whole prompt, made elsewhere (an answer given in the Inbox): the
+    /// question is then only what the chat shows.
+    Prompt(String),
+}
+
 /// The question as the AI gets it: with the page the person has open, so
 /// "this page" means something.
 fn prompt(question: &str, open: Option<&tree::PageSummary>) -> String {
@@ -220,16 +229,16 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 /// Ask `provider` the next question of `chat`, or the first of a new one
 /// with `agent` (`None`: Sawyer), and keep what came of it. A chat
 /// stays with the agent it started with; one that's gone from the space
-/// isn't asked. `page` is the one that's open.
+/// isn't asked.
 // Each is something else the question needs.
 #[allow(clippy::too_many_arguments)]
-fn ask(
+pub(crate) fn ask(
     provider: &dyn Provider,
     root: &Path,
     chat_id: &str,
     agent: Option<&str>,
     question: String,
-    page: Option<&str>,
+    with: With,
     stop: &Stop,
     on_progress: &mut dyn FnMut(Progress),
 ) -> CmdResult<Turn> {
@@ -254,14 +263,20 @@ fn ask(
         asked,
         ..Turn::default()
     };
-    let open = page.and_then(|id| {
-        tree::list_pages(&ws)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|page| page.id == id)
-    });
+    let prompt = match with {
+        With::Page(page) => {
+            let open = page.and_then(|id| {
+                tree::list_pages(&ws)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .find(|page| page.id == id)
+            });
+            prompt(&turn.question, open.as_ref())
+        }
+        With::Prompt(prompt) => prompt,
+    };
     let request = Request {
-        prompt: prompt(&turn.question, open.as_ref()),
+        prompt,
         instructions,
         tools: true,
         agent: agent.clone(),
@@ -328,7 +343,7 @@ fn made_agent(result: &str) -> Option<String> {
 }
 
 /// The place in [`AiState`] for an answer in `chat` of the space at `root`.
-fn answering(root: &Path, chat: &str) -> String {
+pub(crate) fn answering(root: &Path, chat: &str) -> String {
     format!("chat {chat} in {}", root.display())
 }
 
@@ -400,7 +415,7 @@ pub async fn chat_ask(
             &chat,
             agent.as_deref(),
             question,
-            page.as_deref(),
+            With::Page(page.as_deref()),
             &answering.stop,
             // The window may have gone; the answer still finishes.
             &mut |progress| drop(on_progress.send(progress)),
@@ -524,7 +539,7 @@ mod tests {
             chat,
             None,
             question.to_string(),
-            page,
+            With::Page(page),
             &Stop::default(),
             &mut |p| progress.push(p),
         )
@@ -693,7 +708,7 @@ mod tests {
                 chat,
                 agent,
                 "Hi".into(),
-                None,
+                With::Page(None),
                 &Stop::default(),
                 &mut |_| {},
             )
@@ -752,7 +767,7 @@ mod tests {
                 chat,
                 agent,
                 "Hi".into(),
-                None,
+                With::Page(None),
                 &Stop::default(),
                 &mut |_| {},
             )
@@ -834,7 +849,7 @@ mod tests {
             "100",
             None,
             "Go on".into(),
-            None,
+            With::Page(None),
             &stop,
             &mut |_| {},
         )

@@ -136,12 +136,19 @@ Right after step 4 and in this order, so both can be used daily.
       with "All activity". A record can be deleted by hand; pause,
       duplicate and delete in the `...` menu
       ([agents-design.md](agents-design.md#the-agent-page)).
-- [ ] **Inbox, for agents.** "Inbox" above the page tree: runs that need
-      you and runs that finished, with what they did. The approval queue is
-      its first view: each item with its answers, and one button for all.
-      It syncs: an item handled on one device leaves the Inbox on the
-      others. A run finishes on the device it started on, and any device
-      can cancel one that hasn't. Mentions and replies join in step 7.
+- [x] **Inbox: items an agent reports.** (#201, PR #208)
+- [x] **Inbox: one decision per item.** (#205, PR #208)
+- [x] **Inbox: answer from the list.** (#206, PR #208)
+- [ ] **Inbox: runs.** With "Running an agent": every run leaves an item,
+      made by the app when the agent reports nothing or the run failed.
+      The item says what started it and shows the run's steps, and the
+      conversation beside an open item is about that item. Any device can
+      cancel a run that hasn't finished.
+- [ ] **Inbox: for the email agent.** With "Asks first": an item for each
+      reply to approve, with sending it as its decision, and a page block,
+      for a page the agent wrote. Whether many items of one kind are
+      grouped, with one button for all, is decided then. Mentions and
+      replies join in step 7.
 - [ ] **Notes.** "Tell it why" on an item or a run adds a line to the
       agent's notes, the body of its page, which it reads at the start of
       every run. Later "Tidy up", which moves notes about one job into that
@@ -210,9 +217,14 @@ an agent in one space uses what another makes
 - [ ] **Undo an applied draft.** Put back every page a draft changed in
       one step, from the git history. The per-page timeline ("Page history"
       under "Alongside") will show the agent's changes too.
-- [ ] **Standard views.** Table, chart and metric tiles for an agent's own
-      tables, next to the approval queue from the Inbox above. They need
-      the database table view from step 3.
+- [ ] **Standard views.** Table, board and chart for an agent's own
+      tables, as blocks in an Inbox item and as views on the agent's page,
+      next to the queue from the Inbox above. They need the database table
+      view from step 3.
+- [ ] **Custom views.** For what the blocks can't show: HTML in the
+      agent's `ui/` folder, built once and given data by a report, closed
+      off from the network and the app
+      ([agents-design.md](agents-design.md#custom-views)).
 - [ ] **Workflows.** A database whose Status options are the steps, each
       with a skill attached or a person's to do: the board shows where
       every row is, and a row's page gets a step bar with the current

@@ -9,6 +9,42 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-01: An Inbox item belongs to its agent
+
+The Inbox was planned as a list of runs, each shown with one fixed
+approval queue. But what a person needs to see depends on the work: a
+queue of replies, a question with two options, a few numbers. And a run
+is over when it ends, while what it left for a person isn't: if nobody
+looks before the email agent runs again, the item has to show both runs'
+replies. Now ([agents-design.md](agents-design.md#inbox-items)):
+
+- **An item is a file of its own, owned by the agent.** A later run
+  updates it or withdraws it. A run's record stays the log of one run.
+- **The agent writes it as a report made of blocks** the app draws, with
+  the same context on every item: what started it, what it is about, why
+  it needs a person, why the agent did what it did. Blocks before a
+  custom HTML view, which comes later and never as new code with each run:
+  blocks look at home, work on every device and can't act by themselves.
+- **The agent decides whether to update an item or make a new one,**
+  steered by its skill. A closed item is never opened again.
+- **One decision per item, answered in the item.** Options to choose
+  from, or something to agree to; the answer goes straight to the agent,
+  which carries on from it. When no option will do, the item opened
+  starts a conversation with its agent. Approving is most of what people
+  do in the Inbox, so agreeing is one click, and an item with
+  several things to answer can't be answered, or left, a part at a time.
+  This replaced the approval queue as a block: the Inbox's own list is
+  the queue.
+- **A decision is answered on any device,** and that device asks the
+  agent, with the item as its context. A run doesn't wait for an answer,
+  so no answer waits for the device a run was on.
+
+In the roadmap "Inbox, for agents" became four items (reports, one
+decision per item, runs, the email agent's part), and "Custom views" was
+added. The first, reports,
+moved before "Running an agent": an agent in a chat can report already,
+so the Inbox can be used and judged before runs and schedules exist.
+
 ## 2026-12-01: An agent is a page, rules are what it asks first
 
 An agent had skills, notes, linked instructions and rules, each with a

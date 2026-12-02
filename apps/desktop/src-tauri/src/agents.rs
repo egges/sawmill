@@ -11,7 +11,7 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::commands::{self, AppState, CmdResult, Conflict, text};
-use crate::{ai, devlog};
+use crate::{ai, devlog, inbox};
 
 pub mod summary;
 
@@ -154,7 +154,7 @@ fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
 
 /// The agent `id`, if the space has it. The id comes from the window, so it
 /// must be one of the space's before it names a folder.
-fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
+pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
     if !ws.list_agents().ok()?.iter().any(|agent| agent == id) {
         return None;
     }
@@ -221,8 +221,9 @@ const IMPROVING: &str = "You can also change how you work, when the person asks:
      request for a piece of work is just work. Say what you changed.";
 
 /// Who the agent `id` is, as the AI gets it: its name and what it does,
-/// its skills and its notes, with the rules every agent answers by and how
-/// it changes itself. `None` when the space has no such agent.
+/// its skills, its notes and its items in the Inbox, with the rules every
+/// agent answers by, how it changes itself and how it reports. `None` when
+/// the space has no such agent.
 pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     let agent = read(ws, id)?;
     let mut text = format!(
@@ -232,7 +233,11 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     if !agent.description.is_empty() {
         text.push_str(&format!(" What you do: {}", agent.description));
     }
-    text.push_str(&format!("\n\n{}\n\n{IMPROVING}", ai::RULES));
+    text.push_str(&format!(
+        "\n\n{}\n\n{IMPROVING}\n\n{}",
+        ai::RULES,
+        inbox::REPORTING
+    ));
     let skills = ws.list_skills(id).unwrap_or_default();
     if !skills.is_empty() {
         text.push_str(
@@ -256,6 +261,9 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
             "\n\nWhat people told you about your work before. Keep to it:\n\n<notes>\n{}\n</notes>",
             notes.trim()
         ));
+    }
+    if let Some(items) = inbox::open_items(ws, id) {
+        text.push_str(&format!("\n\n{items}"));
     }
     Some(text)
 }
@@ -495,8 +503,8 @@ mod tests {
         let plain = instructions(&ws, &id).unwrap();
         assert!(plain.starts_with("You are “Script coach”, an agent in Sawmill"));
         assert!(plain.contains("What you do: Helps write video scripts."));
-        assert!(plain.contains(ai::RULES) && plain.contains(IMPROVING));
-        assert!(!plain.contains("<skill") && !plain.contains("<notes>"));
+        assert!(plain.contains(ai::RULES) && plain.contains(IMPROVING) && plain.contains(inbox::REPORTING));
+        assert!(!plain.contains("<skill") && !plain.contains("<notes>") && !plain.contains("<item"));
 
         ws.write_skill(
             &id,
@@ -514,6 +522,14 @@ mod tests {
             "<skill id=\"check-hook\" title=\"Check the hook\">\nChecks a script's first lines.\n\nRead the first lines.\n</skill>"
         ));
         assert!(full.contains("<notes>\n- Keep it short.\n</notes>"));
+
+        let report = docsync::inbox::Report {
+            name: "hook".into(),
+            title: "Which hook?".into(),
+            ..Default::default()
+        };
+        ws.report(&id, &report, 100).unwrap();
+        assert!(instructions(&ws, &id).unwrap().contains("<item name=\"hook\">"));
     }
 
     #[test]

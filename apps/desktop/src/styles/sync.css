@@ -125,6 +125,7 @@
 
 .check input {
   margin-top: 3px;
+  accent-color: var(--accent);
 }
 
 .button.danger {

@@ -2,12 +2,13 @@
 //! show a page in the app's window, create databases, add and change rows,
 //! query databases and list backlinks. Nothing deletes: that waits for the
 //! Trash. A server started for an agent also has the tools to change that
-//! agent itself (`itself.rs`).
+//! agent itself (`itself.rs`) and for its Inbox items (`inbox.rs`).
 //!
 //! Each change runs in one `SyncEngine::edit`, so it's committed whole, in
 //! the agent's name. Columns are named as the user sees them, never by id,
 //! and values are checked against their column's type, as the window's are.
 
+mod inbox;
 mod itself;
 
 use std::cmp::Ordering;
@@ -41,6 +42,7 @@ pub fn definitions(who: &For) -> Value {
     let mut tools = workspace_definitions();
     if let Value::Array(tools) = &mut tools {
         tools.extend(itself::definitions(who));
+        tools.extend(inbox::definitions(who));
     }
     tools
 }
@@ -245,7 +247,11 @@ impl Tools {
             "update_row" => self.update_row(args).map(one),
             "query_database" => self.query_database(args).map(one),
             "list_backlinks" => self.list_backlinks(args).map(one),
-            _ => return self.call_itself(name, args).map(|result| result.map(one)),
+            _ => {
+                let own = self.call_itself(name, args);
+                let own = own.or_else(|| self.call_inbox(name, args));
+                return own.map(|result| result.map(one));
+            }
         })
     }
 

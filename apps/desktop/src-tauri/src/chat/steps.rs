@@ -126,6 +126,20 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
                 "Changed its notes"
             })
         },
+        // What it has for the person, which the Inbox shows.
+        "report" => Step {
+            what: input["title"].as_str().map(str::to_string),
+            changed: true,
+            ..only(if result["did"] == "made" {
+                "Put in the Inbox"
+            } else {
+                "Updated in the Inbox"
+            })
+        },
+        "withdraw" => Step {
+            changed: true,
+            ..only("Took an item out of the Inbox")
+        },
         other => only(other),
     };
     if failed {
@@ -394,6 +408,24 @@ mod tests {
         assert_eq!(
             space.call("update_notes", json!({"text": ""})).0,
             changed("Changed its notes", None)
+        );
+
+        // What it leaves in the Inbox.
+        let report = json!({"name": "hook", "title": "Which hook?"});
+        assert_eq!(
+            space.call("report", report.clone()).0,
+            changed("Put in the Inbox", Some("Which hook?"))
+        );
+        let later = json!({"name": "hook", "title": "Which hook, of three?"});
+        assert_eq!(
+            space.call("report", later).0,
+            changed("Updated in the Inbox", Some("Which hook, of three?"))
+        );
+        assert_eq!(
+            space
+                .call("withdraw", json!({"name": "hook", "why": "Settled."}))
+                .0,
+            changed("Took an item out of the Inbox", None)
         );
     }
 }

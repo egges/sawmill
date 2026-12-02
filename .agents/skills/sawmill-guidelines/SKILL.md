@@ -239,7 +239,14 @@ git worktree; nobody edits the main checkout directly.
 - By hand: pipe JSON-RPC lines into `src-tauri/target/debug/sawmill mcp
   <folder>` (`initialize`, then `tools/call`); `2>/dev/null` hides the
   developer log. Use a scratch workspace: without a folder it serves the
-  first one in Sawmill Dev's list.
+  first one in Sawmill Dev's list. To make one (with an agent in it)
+  without the app, run a throwaway test in `crates/docsync/tests/` that
+  calls `SyncEngine::init` on a scratchpad folder with
+  `CliGit::new("git")`, then `create_agent` and `commit_local`, and prints
+  the agent's id (`-- --nocapture`); delete the test after.
+- An agent only gets its instructions (`agents::instructions`) from the
+  app. With the real client by hand, pass what you're trying with
+  `--append-system-prompt`.
 - With the real client: `claude -p "<what to do>" --mcp-config <file>
   --strict-mcp-config --allowedTools mcp__sawmill </dev/null`, the file being
   `{"mcpServers":{"sawmill":{"command":"<binary>","args":["mcp","<folder>"]}}}`.
@@ -248,7 +255,8 @@ git worktree; nobody edits the main checkout directly.
 - `mcp/tests.rs` drives the server with the messages a client sends
   (`Agent::ask`); add a tool's cases there.
 - `--agent <id>` after the folder adds the tools an agent changes itself
-  with (`mcp/tools/itself.rs`), `--agent new` the one that makes it first.
+  with (`mcp/tools/itself.rs`) and reports to the Inbox with
+  (`mcp/tools/inbox.rs`), `--agent new` the one that makes it first.
   Claude Code lists the tools once, at the start, so a server for a new
   agent lists them all and the agent's own refuse until it's made.
 
@@ -334,7 +342,10 @@ git worktree; nobody edits the main checkout directly.
   `npx vite <dir> --config <dir>/vite.config.mjs` run from `apps/desktop`;
   that config imports `@vitejs/plugin-react` from `apps/desktop/node_modules`
   by path, aliases `react`, `react-dom` and `lucide-react` there, and sets
-  `server.fs.strict: false`. The first load reloads once while Vite
+  `server.fs.strict: false`. A component that shows an agent's or a
+  workspace's icon builds a file address through Tauri: give the page
+  `window.__TAURI_INTERNALS__ = { convertFileSrc: (p) => p }` in a script
+  before the module. The first load reloads once while Vite
   optimizes dependencies: load again if `evaluate` says the context was
   destroyed.
 - The window's columns (`.layout`) slide for 220 ms when a panel's width

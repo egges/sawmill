@@ -1,4 +1,4 @@
-import { CircleArrowUp, Plus, Search, Settings, Sparkles, SquareTerminal } from "lucide-react";
+import { CircleArrowUp, Inbox, Plus, Search, Settings, Sparkles, SquareTerminal } from "lucide-react";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
@@ -38,6 +38,11 @@ interface SidebarProps {
   onSelectAgent: (space: string, id: string, doc?: AgentDoc) => void;
   /** Make a new agent that lives in `space`. */
   onNewAgent: (space: string) => void;
+  /** How many items the Inbox holds, over every open space. */
+  inboxCount: number;
+  /** The Inbox is what's open. */
+  inboxOpen: boolean;
+  onOpenInbox: () => void;
   /** The spaces whose page tree is hidden. */
   collapsed: Set<string>;
   onToggleSpace: (space: string) => void;
@@ -72,7 +77,7 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
-/** Search, the favorites, the agents, then every space one below the other with its page tree, and the sync line at the bottom. */
+/** Search, the Inbox, the favorites, the agents, then every space one below the other with its page tree, and the sync line at the bottom. */
 export function Sidebar(props: SidebarProps) {
   const { spaces, pages, statuses, selected } = props;
   const order = useSpaceDrag(
@@ -88,10 +93,24 @@ export function Sidebar(props: SidebarProps) {
       <div className="sidebar-clip">
         <div className="sidebar-content" style={{ width: props.width }}>
           <SidebarTitleBar />
-          <button className="sidebar-search" title={tip("Search", "search")} onClick={props.onSearch}>
+          <button className="sidebar-row" title={tip("Search", "search")} onClick={props.onSearch}>
             <Search size={14} aria-hidden />
             <span>Search</span>
             <kbd>{keysLabel(SHORTCUTS.search.keys)}</kbd>
+          </button>
+          <button
+            className={"sidebar-row" + (props.inboxOpen ? " selected" : "")}
+            title="What your agents have for you"
+            aria-current={props.inboxOpen ? "page" : undefined}
+            onClick={props.onOpenInbox}
+          >
+            <Inbox size={14} aria-hidden />
+            <span>Inbox</span>
+            {props.inboxCount > 0 && (
+              <span className="sidebar-count" aria-label={`${props.inboxCount} to look at`}>
+                {props.inboxCount}
+              </span>
+            )}
           </button>
           {/* In the list that scrolls, above the spaces; they're no spaces, so they can't be dragged. */}
           <nav className="tree" aria-label="Favorites, agents and workspaces" {...order.handlers}>

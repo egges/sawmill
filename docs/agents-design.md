@@ -75,6 +75,12 @@ developer mode ([In the window](#in-the-window)).
   can be deleted by hand. A run finishes on the device it started on, and
   any device can cancel it
   ([Runs and the Inbox](#runs-and-the-inbox)).
+- **An Inbox item belongs to its agent** (2026-12-01). It is a file of its
+  own, which the agent writes as a report made of blocks the app draws: no
+  code. A later run updates or withdraws it, so it shows the latest state.
+  It carries at most one decision, answered in the item by choosing or in
+  a few words, which go straight to the agent
+  ([Inbox items](#inbox-items)).
 - **Feedback goes into the agent's notes** (2026-11-30), which it reads at
   the start of every run, so it works from the next run. Folding the notes
   into the skills happens later, with the person ([Notes](#notes)).
@@ -122,8 +128,8 @@ reuse that.
 ## The format
 
 Built on 2026-11-30 in the `docsync` crate (`crates/docsync/src/agent.rs`):
-reading and writing agents, skills, notes and run records. The window and
-the harness don't use it yet.
+reading and writing agents, skills, notes and run records. Nothing writes
+run records yet.
 
 ```text
 agents/<agent-id>/
@@ -132,6 +138,8 @@ agents/<agent-id>/
                                  the files they point to beside them
   notes.md                       feedback, read at the start of every run
   runs/<run-id>.json             what each run did, one file per run
+  inbox/<item-id>.json           what it has for a person, one file per
+                                 item, updated by later runs
   scripts/  assets/  ui/         the agent's own; ui/ is an optional custom
                                  UI, HTML/JS in a sandboxed iframe; an
                                  uploaded icon goes in assets/
@@ -156,13 +164,12 @@ databases/<db-id>/schema.json    its own tables: "agent": "<agent-id>"
   syncs its files as it does any other; it just doesn't restore a deleted
   agent whole.
 
-A run's record, written by the device it runs on; any device may set
-`handled` (and later cancel it), each its own field, so those writes merge:
+A run's record, written by the device it runs on; any device may later
+cancel it, a field of its own, so those writes merge:
 
 ```json
 {
   "device": "<device-id>",
-  "handled": false,
   "id": "<run-id>",
   "person": "<person-id>",
   "skill": "triage",
@@ -177,7 +184,9 @@ A run's record, written by the device it runs on; any device may set
 when no skill was named; no `person` means a schedule started it. Times are
 seconds since 1970, as commits have. Fields this version doesn't know stay
 when a record is written again, so the steps, closing answer and changed
-pages can join when running agents need them.
+pages can join when running agents need them. Whether a person has dealt
+with it isn't in the record: that is on the Inbox item
+([Inbox items](#inbox-items)).
 
 The manifest for the email agent, as a sketch. Of its fields, the app reads
 `name`, `description` and `harness` so far; the rest stay as written until
@@ -220,6 +229,7 @@ What the parts are for:
 | skills | `SKILL.md` files in the open Agent Skills format, so they also work in Claude Code and Codex outside the app. Each is one job, with an id and a title, and shows as a button ([Skills](#skills)) |
 | notes | `notes.md`, in plain Markdown: what holds for all its work, the feedback people gave, and links to the ordinary pages it must follow. A handbook page on refunds is then documentation for people and an instruction for the agent at once ([Notes](#notes)) |
 | runs | A record of each run, written by the device it ran on ([Runs and the Inbox](#runs-and-the-inbox)) |
+| inbox | Its Inbox items: what it has for a person, as a report it keeps up to date ([Inbox items](#inbox-items)) |
 | `connections` | External services and the scopes the agent may use. MCP servers are the likely mechanism. Credentials live in the keychain, never here |
 | tables | Its data: databases whose `schema.json` has `"agent"` set to its id, not listed in the manifest |
 | `actions` | Anything with side effects, with whether it asks first (`asks_first`, true until a person allows it, [Asks first](#asks-first)) |
@@ -228,7 +238,7 @@ What the parts are for:
 | `keep_finished` | How long finished items are kept: run records and the finished rows of its queue tables. `7d`, `30d`, `90d`, `1y` or `always` ([Keeping the data small](#keeping-the-data-small)) |
 | `schedule` | When it starts by itself: a skill by its id, days and times, and the device that runs it. Shown on the skill's page ([Schedules](#schedules)) |
 | `works_on` | The pages and databases where its skills show as buttons, in its own space or one it reads. Not used by this one |
-| `views` | Standard components bound to the agent's databases; `ui/` for anything custom |
+| `views` | Standard components bound to the agent's databases; `ui/` for anything custom ([Custom views](#custom-views)) |
 
 `harness`, `changes` and `reads` were added on 2026-11-25 with the
 profile, the rules and the reading list, and `schedule` and `works_on` on
@@ -244,7 +254,7 @@ This split decides whether sync stays invisible:
 | | What | Synced? | How it merges |
 |---|---|---|---|
 | **Definition** | manifest, skills, notes, UI, scripts, settings, template assets | Yes | Line merge for text; agent edits reviewable |
-| **Data** | what the agent produces and works on: drafts, recommendations, KPIs, and a record of each run | Yes, as rows of its tables; a run's record is one small file | Field by field, one file per row or run |
+| **Data** | what the agent produces and works on: drafts, recommendations, KPIs, a record of each run and its Inbox items | Yes, as rows of its tables; a run's record and an Inbox item are one small file each | Field by field, one file per row, run or item |
 | **Runtime** | caches, a run's raw output, temp files, downloaded inputs | No, in `.docsync/` | Never merged |
 
 Without it, runs write logs and output into the agent's folder, which means
@@ -255,8 +265,9 @@ and nothing to merge.
 
 An email draft, for instance, is a row in the agent's own Drafts table
 (To, Subject, Reply, Message id, Status: draft, sent or skipped). The
-approval queue is a view of it, editing a draft is editing the row, and
-the run's record links to the rows it made. The email it answers is never
+approval queue is the Inbox itself: an item for each draft, with sending
+it as its decision ([Inbox items](#inbox-items)). Editing a draft is
+editing the row, and the run's record links to the rows it made. The email it answers is never
 copied in: the queue fetches sender, text and thread from the mailbox when
 it shows the row.
 
@@ -483,32 +494,30 @@ A run is one piece of work by an agent: a conversation, and what it changed.
 | What started it | A person, or a schedule; and the skill, or what was asked |
 | Where it stands | Working, needs you, done, failed, stopped or cancelled |
 | What it did | A line to show in lists ("23 new: 14 archived, 6 drafts, 3 for you"), the steps in plain words, and the agent's closing answer |
-| What it changed | The pages and rows, as links |
-| Whether it's handled | Set when a person has dealt with it, on any device |
+| What it changed | The pages and rows, as links, and the Inbox items it made or updated |
 
 - **A run finishes on the device it started on.** The conversation as it
   went, the provider's raw output and the harness's own session stay
   there: they hold far more text than the record, and the session can't be
-  carried on elsewhere. An agent's question is answered on that device;
-  another device shows the record and says where to answer.
+  carried on elsewhere.
+- **A question is answered on any device** (changed on 2026-12-01; before,
+  only on the run's device). A run doesn't wait for an answer: it ends by
+  leaving an Inbox item with its decision, and the answer starts the agent
+  again, on the device where it is given, with the item as its context
+  ([Inbox items](#inbox-items)). So that device needs the AI and the
+  agent's connections.
 - **Any device can cancel a run that hasn't finished,** for when its
   device is gone for good or the run is stuck. Cancel is written on the
-  record and the item leaves the Inbox everywhere. If the device does come
-  back, it stops the run when it sees the record. What the run already
-  changed stays.
-- **The Inbox and an agent's activity are made from the records** and the
-  agent's synced tables, so they are the same on every device. The emails
-  waiting in the queue are rows, so they can be approved on any device
-  where mail is connected.
-- **The Inbox syncs.** An item leaves it when nothing in it waits any more
-  or the person marks it done. That is written on the record, so it leaves
-  the Inbox on the other devices with the next sync. Sync merges a record
-  field by field, so the device that ran it and the device that handled it
-  never conflict ([sync-design.md](sync-design.md#conflict-rules)).
+  record. If the device does come back, it stops the run when it sees the
+  record. What the run already changed stays.
+- **An agent's activity is made from the records, the Inbox from its
+  items** ([Inbox items](#inbox-items)). Both sync, so they are the same
+  on every device.
 - **How long records are kept is a setting on the agent,** its "Keep"
   property: finished items for the last 7 days, 30 days, 90 days, a year,
-  or never clear. It covers run records and the finished rows of its queue
-  tables ([Keeping the data small](#keeping-the-data-small)). It syncs, so
+  or never clear. It covers run records, closed Inbox items and the
+  finished rows of its queue tables
+  ([Keeping the data small](#keeping-the-data-small)). It syncs, so
   every device clears the same records. Without a choice it is 90 days. A
   record of a run that hasn't finished is never cleared; cancelling it
   ends that.
@@ -522,33 +531,273 @@ A run is one piece of work by an agent: a conversation, and what it changed.
 - **In a shared space everyone can read the records,** and sees every
   Inbox item. Limits come later: an agent could give an item to one
   person, and then only that person has it in their Inbox.
-- **Sawyer leaves no record.** It has no folder; its chats stay on
-  the device, as today.
-- **A run that needs a person, or that finished, becomes an Inbox item**
-  ([product-design.md](product-design.md#the-inbox)). Opening it puts what
-  it is about in the middle, with the conversation beside it.
-- **Actions that wait for approval show as a queue,** the first standard
-  view to build. For the email agent:
+- **Sawyer leaves no record** and no Inbox item. It has no folder; its
+  chats stay on the device, as today.
+- **Until drafts exist,** a run's changes to pages go straight in, as the
+  chat's do, and only actions with an effect outside the space wait for a
+  person ([Drafts](#drafts)).
+
+### Inbox items
+
+Decided on 2026-12-01. Before, an Inbox item was a run's record, shown
+with one fixed approval queue.
+
+Built the same day (#201, #205): the item's file
+(`crates/docsync/src/inbox.rs`), the tools an agent reports with, `report`
+and `withdraw` (`src-tauri/src/mcp/tools/inbox.rs`), with text and facts as
+blocks and one decision, and the Inbox in the window, with its list of
+cards, an item, its decision to answer in either and "Done"
+(`src/InboxView.tsx`). An agent
+reports from a chat, when a skill says to or it is asked. What needs runs
+comes with them: an item for every run, what started it, the steps, and
+the conversation about the open item
+([roadmap](roadmap.md#first-the-email-agent-and-the-video-pipeline)).
+
+An Inbox item is what an agent has for a person: something to decide, or
+work that's done and worth reading. It belongs to the agent. The agent
+writes it as a short report, and keeps it up to date in later runs.
+
+- **A file of its own,** `agents/<agent-id>/inbox/<item-id>.json`, beside
+  the runs' records. A run's record is the log of one run and lists the
+  items it touched; an item lives on across runs.
+- **Data, not code.** A report is a title, the context, a list of blocks
+  and at most one decision. The agent picks what fits the work it did, and
+  the app draws it, so every item looks at home, works on every device and
+  can't do anything by itself.
+- **Every run gets one.** A run that reports nothing still gets an item,
+  made by the app from its closing answer and the pages it changed. A run
+  that failed gets one from the app too, since the agent couldn't.
 
 ```text
-| Inbox / Email, today 8:00        23 new: 14 archived, 6 drafts     |
+| < Inbox                              [Chat with Email]  [Done]     |
+| Email in Private                                                   |
+| Reply to Anna de Vries                                             |
+| Sponsorship Q1: she asks whether the March slot is still open      |
 |                                                                    |
-| Anna de Vries · Sponsorship Q1                                     |
-| Asks whether the March slot is still open.                         |
-| Reply: "Hi Anna, yes, 12 March is still free. ..."                 |
-| [Send]  [Edit]  [Skip]                    Not right? Tell it why   |
-| ------------------------------------------------------------------ |
-| [Send all 6]                           Archived by itself: 14  v   |
+| About      [Sponsorship rules]                                     |
+| Needs you  Sending an email asks first                             |
+| Reported   8:00                                                    |
+|                                                                    |
+| 12 March is free, and the rules allow one sponsor a month. I'd     |
+| write: "Hi Anna, yes, 12 March is still free. ..."                 |
+|                                                                    |
+| Send this reply?                                                   |
+| [Send it]   As drafted                                             |
+| [Skip]      Leave her email for you                                |
+| [ Or say what should change                          ]  [Send]     |
+| Your answer goes to Email, which carries on from it.               |
 ```
 
-- **Each item has its answers on it** (send, edit, skip), there is one
-  button for all of them, and the keyboard goes through the queue. What the
-  agent did without asking is folded away below, to check when wanted.
-- **"Always allow"** on an approval lets the agent take that action alone
-  from then on ([Asks first](#asks-first)).
-- **Until drafts exist,** a run's changes to pages go straight in, as the
-  chat's do, and only actions with an effect outside the space wait in the
-  queue ([Drafts](#drafts)).
+**The context** is the same on every item, so nobody has to open the
+conversation to understand it:
+
+| | |
+|---|---|
+| What started it | The skill, and the schedule or the person and page it was started from. From the run's record |
+| What it is about | Links to the pages and rows, which open from the item |
+| Why it needs you | One line: "Sending an email asks first" |
+| Why it did what it did | In its text, where it isn't obvious, and the run's steps folded away below |
+
+**The decision.** Decided on 2026-12-01: an item carries at most one
+decision, and it is answered in the item itself, without opening a
+conversation.
+
+- **Options, and nothing to type.** A question with up to five options,
+  each with a line on what it means when that helps; one alone is
+  something to agree to ("Send it"). Several can be chosen when the agent
+  says so.
+- **Chosen, then sent.** Several options are radio buttons, or checkboxes
+  where several can be chosen, with a small "Send" below them. Choosing
+  sends nothing, so a choice can be changed first. One option alone is a
+  button, and a click on it is the answer.
+- **When no option will do, a chat.** A quiet "Chat" beside "Send" on the
+  card, and "Chat with …" in the item opened, start a conversation with
+  the item's agent that begins with the item's title, so the agent knows
+  what it's about. The agent knows its open items in every conversation,
+  and updates or withdraws the item once it's settled there. An item
+  never asks for an answer to type: that is what the conversation is
+  for.
+- **The agent says what it would choose.** Where there is a choice, the
+  agent marks the option it recommends (each of them, where several can
+  be chosen). It shows with a green "Recommended" label and is chosen
+  when the item comes in, for the person to change or send as it is.
+  Where the agent recommends nothing, nothing is chosen.
+- **All of them, at once.** Below the cards that need you, "Send all"
+  sends what's chosen in every card that has a choice. While those cards
+  run off the window it stays at the window's bottom. It waits until
+  something is chosen in each of them, so nothing is sent that nobody
+  chose or was advised. An agent gets its answers as one message, in one
+  conversation, all of them or none: if they don't arrive, every one of
+  its items is back. A lone button to agree with isn't pressed by it.
+- **One thing per item.** Two questions are two items, so each can be
+  answered, or left, by itself. And an item that asks something is about
+  that one thing in all it says: its title names it ("Reply to Anna de
+  Vries", never "6 replies to approve") and its text shows it. The
+  Inbox's list is the queue: the email agent makes an item for each reply
+  to approve, not one item with a list in it, and puts the morning's
+  numbers in an item of their own that's only to read. The agent is told
+  so with the tool; the app can't check it.
+- **Answered from the list, too.** In the Inbox's list an item is a card
+  with its question and its options, so a round of decisions needs no
+  item opened (#206). The card shows the start of the item's first text,
+  so what is decided on (the reply to send, the two openings) can be
+  read there; the card's top row, or that text, opens the item for all
+  of its context. So a question is written to be understood with the
+  title, the summary and the start of the text. A card that asks nothing
+  has "Done" on it.
+- **From the keyboard.** While nothing is being typed: J and K (or the
+  arrows) move between cards, a number chooses that option, Enter sends
+  the card's answer and ⌘Enter all of them, O opens the item and Esc
+  goes back, C chats with its agent, and D marks an item that's only to
+  read done. The keys show in the keyboard shortcuts overview.
+- **A moment to take it back.** An answer leaves the list at once and
+  goes to its agent a few seconds later; until then a small box at the
+  bottom of the window says so, with "Undo" (⌘Z), which puts the item back with what was
+  chosen. An answer taken back never reaches the agent. This is what
+  makes one key, or one "Send all", safe to press. If the window closes
+  in those seconds the answer was never given, and the item is still in
+  the Inbox.
+- **The answer goes to the agent.** Answering closes the item, with the
+  answer on it, and hands the answer to the agent, which carries on from
+  it in a conversation of its own. Nobody has to open that conversation:
+  what the agent has to show for it goes in the Inbox again.
+- **On the device where it's answered.** That device asks the agent, with
+  the item as its context, so an answer never waits for another device to
+  be on. The item is written to hold all the agent needs to carry on.
+- **An answer that doesn't arrive isn't one.** If no AI is connected, or
+  the provider fails, the item is back in the Inbox, unanswered, and the
+  window says why.
+- **A button never runs the agent's code.** It gives the agent an answer;
+  what the agent then does is under [Asks first](#asks-first) like
+  anything else it does.
+- **"Done" without answering** takes the item away and tells the agent
+  nothing.
+
+**The blocks:**
+
+| Block | For | When |
+|---|---|---|
+| Text | Markdown, with links to pages | Built |
+| Facts | A few numbers, or labels with a value | Built |
+| Page | A page the agent wrote, read in place | With the email agent |
+| Table or board | Rows with a status, such as recommendations | With the standard views |
+| Changes | Pages with their changes marked | With drafts |
+| Chart | Numbers over time | With the standard views |
+
+- **The agent reports with one tool,** `report`: a name for the item, its
+  title, the context, the blocks and the decision. The tool refuses what
+  doesn't fit (a block it doesn't know, a page that isn't there, a
+  decision with nothing to answer it with, a report that's too long) and
+  says why, so the agent corrects itself.
+- **A skill says how to report,** in plain words: "ask before sending,
+  one item for each reply". There is no setting for it.
+- **An item stays small.** It refers to pages and rows and never copies
+  them, and its blocks hold at most 8,000 characters.
+- **An older version of the app** shows a block it doesn't know as one
+  line saying so, and leaves it in the file.
+
+**Keeping it up to date.** The agent is responsible for its items:
+
+- **It sees its open items when a run starts,** as it does its notes:
+  what each one shows and asks.
+- **It names its items,** with a name of its own choosing, such as
+  `weekly-numbers` or `reply-anna-sponsorship`. Reporting under the name
+  of an item that is still open updates that item; otherwise it makes a
+  new one.
+- **Updating or a new item is the agent's choice,** steered by the skill.
+  One standing item suits the weekly numbers; each reply to approve is an
+  item of its own.
+- **It can withdraw one,** when nothing in it needs a person any more. The
+  item leaves the Inbox with the reason, and stays in the agent's
+  activity.
+- **Only that agent changes it.** No other agent can, and a person only
+  answers it or marks it done.
+
+The email agent at 8:00 makes six items, one for each reply it drafted. At
+16:00 it finds four new emails, and sees that the person answered one of
+the earlier ones from their phone. It makes four more items and withdraws
+the one that no longer holds, so the Inbox shows the nine that still wait.
+Where one of the earlier emails got a follow-up, it reports under that
+item's name again with a new draft:
+
+```text
+[✉] Reply to Anna de Vries                           Updated 16:00
+    Email · Private · She wrote again: now asks for two slots
+```
+
+What an update can't do:
+
+- **Undo what a person did.** An item that was answered or marked done is
+  closed, and never written again.
+- **Go unnoticed.** An updated item moves to the top and says what
+  changed and when.
+- **Break it by failing.** A run that fails halfway leaves the item as it
+  was.
+
+**Done.** An item leaves the Inbox when its decision is answered, the
+person marks it done, or the agent withdraws it.
+
+- **Done stays done.** A closed item is never opened again; news under
+  its name makes a new item, and the activity shows both. The one
+  exception is an answer that didn't reach the agent.
+- **Done covers what the person saw.** The item records which update was
+  closed. An update made on another device at the same moment, which the
+  person hadn't seen, brings the item back, without the answer that was
+  given to what it said before.
+- **It syncs.** Closing is written on the item, each kind of change a
+  field of its own, so the device that reported and the device that
+  closed never conflict ([sync-design.md](sync-design.md#conflict-rules)).
+
+An item's file:
+
+```json
+{
+  "about": [{"page": "<page-id>"}],
+  "answer": {"options": ["Send it"]},
+  "blocks": [
+    {"facts": [{"label": "Waiting since", "value": "Monday"}], "type": "facts"},
+    {"text": "12 March is free, and the rules allow one sponsor a month.", "type": "text"}
+  ],
+  "changed": "She wrote again: now asks for two slots",
+  "closed": {"at": 1764520000, "by": "person", "updated": 1764518400},
+  "decision": {
+    "options": [{"detail": "As drafted", "label": "Send it", "recommended": true}, {"label": "Skip"}],
+    "question": "Send this reply?"
+  },
+  "id": "<item-id>",
+  "made": 1764489600,
+  "name": "reply-anna-sponsorship",
+  "needs": "Sending an email asks first",
+  "summary": "Sponsorship Q1: she asks whether the March slot is still open",
+  "title": "Reply to Anna de Vries",
+  "updated": 1764518400
+}
+```
+
+`needs` says why the item waits for a person; one without it and without a
+`decision` is only to read. `decision` has a `question`, and `options`
+(several can be chosen when `multiple` is true; one the agent would
+choose is `recommended`). `answer` is what a person answered: the
+`options` they chose, by their labels. `changed` is
+what the last update changed, in the agent's words. `closed` is there once
+the item is: by a `person` or the `agent` (then with `why`), with the
+`updated` it covers, so the item is open again when its `updated` is
+newer.
+
+### Custom views
+
+For what the blocks can't show, such as choosing between thumbnails, an
+agent has a view of its own: HTML in its `ui/` folder, built once, when a
+person asks for it. A run's report passes it data, as it does a block.
+
+- **It runs closed off:** no network and no access to the app. It gets the
+  data and the app's colours, and can only send back an answer, or ask for
+  an action the agent declared, which the app confirms itself.
+- **Never new HTML with every run.** That would be code going to every
+  device with each run, looking different each time, and growing the
+  history.
+- **After the blocks.** It needs the rule for
+  [running synced code](#open-issues) first.
 
 ### Asks first
 
@@ -771,7 +1020,20 @@ work as they are. What assumes notes:
   Later an agent can give an Inbox item to one person. That decides whose
   Inbox shows it, not who can read it: the record is still a file in a
   space everyone there syncs, and what only some may read belongs in
-  another space. Whether "handled" then becomes per person isn't settled.
+  another space. Whether "done" then becomes per person isn't settled.
+- **Many items of one kind.** With one decision per item, twenty replies
+  to approve are twenty items. "Send all" sends what's chosen in each;
+  whether the Inbox also groups them, and whether that button should
+  cover the lone buttons to agree with ("Send it"), waits for the email
+  agent to show what's needed.
+- **An answer when the app closes.** The item is closed as soon as it's
+  answered, and reopened if the agent can't be reached. If the app quits
+  while the agent is working on the answer, the item stays closed and the
+  work may be half done; nothing says so yet.
+- **What changed since you last saw an item.** An updated item says what
+  its last update changed, in the agent's words, for everyone alike. What
+  one person has seen isn't recorded, so two updates in a row show only
+  the second.
 - **Notes in a shared space.** Everyone's notes steer the same agent, and
   two people can give it opposite ones.
 - **Values from one agent in another.** The team KPI dashboard wants
@@ -829,8 +1091,10 @@ work as they are. What assumes notes:
 - **Where the agent's output goes.** Rows in the agent's databases, pages,
   or both. Recommendations as rows with a status make them something to work
   through; a report as a page makes it something to read and share.
-- **Standard components.** Which ones, how they bind to databases, and how a
-  custom `ui/` reaches data (a narrow API from the sandboxed iframe).
+- **Standard components.** The blocks of an Inbox item are the first
+  ([Inbox items](#inbox-items)). Still open: how the table, board and
+  chart bind to databases, on an agent's page as well as in an item, and
+  what a custom view may ask of the app ([Custom views](#custom-views)).
 - **Large and binary files** stay out of Git: a pointer in the repo and the
   bytes in a file store
   ([product-design.md](product-design.md#what-stays-out-of-git)). Not

@@ -11,6 +11,7 @@ mod databases;
 mod devlog;
 mod git;
 mod github;
+mod inbox;
 mod links;
 mod locations;
 mod mcp;
@@ -226,6 +227,9 @@ pub fn run() {
             agents::agent_write_skill,
             agents::agent_write_notes,
             agents::summary::agent_summarize,
+            inbox::inbox_list,
+            inbox::inbox_done,
+            inbox::inbox_answer,
             commands::dev_info,
             commands::dev_log_entries,
             commands::dev_log_clear,

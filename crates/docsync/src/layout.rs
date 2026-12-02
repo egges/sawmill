@@ -11,6 +11,7 @@
 //! agents/<agent-id>/skills/<skill-id>/SKILL.md
 //! agents/<agent-id>/notes.md          feedback, read at the start of every run
 //! agents/<agent-id>/runs/<run-id>.json
+//! agents/<agent-id>/inbox/<item-id>.json    what it has for a person (see [`crate::inbox`])
 //! people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
 //! .docsync/                           this device's own state, never synced
 //! ```

@@ -525,6 +525,32 @@ function makeSpaceApi(workspace: string) {
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
   };
+  /** The space's part of the Inbox: what its agents have for a person (src-tauri/src/inbox.rs). */
+  const inboxApi = {
+    /** The open items, the last updated first. */
+    list: () => call<InboxItem[]>("inbox_list"),
+    /** Mark an agent's item done: it leaves the Inbox, on every device. */
+    done: (agent: string, id: string) => call<void>("inbox_done", { agent, id }),
+    /**
+     * Answer the decisions of an agent's items, one or several at once:
+     * they leave the Inbox, and the agent carries on from the answers in
+     * the new chat `chat`, which shows `said` as what was asked. As a
+     * chat's question, `onProgress` gets what happens and the turn comes
+     * back at the end. Answers that don't reach the agent put the items
+     * back.
+     */
+    answer: (
+      chat: string,
+      agent: string,
+      answers: { id: string; options: string[] }[],
+      said: string,
+      onProgress: (progress: ChatProgress) => void,
+    ) => {
+      const channel = new Channel<ChatProgress>();
+      channel.onmessage = onProgress;
+      return call<ChatTurn>("inbox_answer", { chat, agent, answers, said, onProgress: channel });
+    },
+  };
   /** The connected AI, asked about this space. */
   const askApi = {
     /**
@@ -549,7 +575,7 @@ function makeSpaceApi(workspace: string) {
       return call<string>("ai_write", { instruction, text, onText: channel });
     },
   };
-  return { ...api, db: dbApi, chat: chatApi, agents: agentApi, ai: askApi };
+  return { ...api, db: dbApi, chat: chatApi, agents: agentApi, inbox: inboxApi, ai: askApi };
 }
 
 /** What a database column holds; see docsync::database. */
@@ -730,6 +756,31 @@ export interface AgentSummary {
   /** Its skills by title, as the sidebar lists them under it. */
   skills: { id: string; title: string }[];
 }
+
+/** An item in the Inbox: what an agent has for a person, as it reported it. */
+export interface InboxItem {
+  id: string;
+  /** The agent it belongs to, by id. */
+  agent: string;
+  title: string;
+  /** One line for the list. */
+  summary: string;
+  /** Why it waits for a person; null when it's only to read. */
+  needs: string | null;
+  /** The pages it is about, by id. */
+  about: string[];
+  /** What it shows, as the agent wrote it (`blockOf` in inbox.ts reads one). */
+  blocks: unknown[];
+  /** The one thing it asks, as the agent wrote it (`decisionOf` in inbox.ts); null when it asks nothing. */
+  decision: unknown;
+  /** What the last update changed; null when it hasn't been updated. */
+  changed: string | null;
+  /** Seconds since the Unix epoch. */
+  made: number;
+  updated: number;
+}
+
+
 
 /** An agent as its page shows it. */
 export interface AgentDetails extends AgentSummary {
