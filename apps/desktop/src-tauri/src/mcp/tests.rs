@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::{For, Server};
 
+mod arrange;
 mod inbox;
 
 /// An agent connected to a new workspace.
@@ -134,6 +135,8 @@ fn speaks_the_protocol() {
     for rule in [
         "../<page id>/page.md",
         "> [!NOTE]",
+        "> [!💡]",
+        "![Caption|320](assets/<file>)",
         "<summary>The line</summary>",
         "<!-- sync-conflict:start -->",
     ] {
@@ -160,6 +163,8 @@ fn speaks_the_protocol() {
             "update_row",
             "query_database",
             "list_backlinks",
+            "move_page",
+            "update_space",
         ]
     );
     for tool in tools {

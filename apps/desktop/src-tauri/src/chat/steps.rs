@@ -79,6 +79,16 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
         },
         "update_page" => about_page("Changed", &input["id"], true),
         "show_page" => about_page("Opened", &input["id"], false),
+        "move_page" => about_page("Moved", &input["id"], true),
+        "update_space" => Step {
+            what: input["name"].as_str().map(str::to_string),
+            changed: true,
+            ..only(if input["name"].is_string() {
+                "Renamed the space to"
+            } else {
+                "Changed the space's icon"
+            })
+        },
         "list_backlinks" => about_page("Looked for links to", &input["id"], false),
         "list_databases" => only("Looked through the databases"),
         "create_database" => Step {

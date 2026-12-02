@@ -1,13 +1,15 @@
 //! The tools an agent has: search, read pages, create and update pages,
 //! show a page in the app's window, create databases, add and change rows,
-//! query databases and list backlinks. Nothing deletes: that waits for the
-//! Trash. A server started for an agent also has the tools to change that
-//! agent itself (`itself.rs`) and for its Inbox items (`inbox.rs`).
+//! query databases and list backlinks; moving pages and naming the space
+//! (`arrange.rs`). Nothing deletes: that waits for the Trash. A server
+//! started for an agent also has the tools to change that agent itself
+//! (`itself.rs`) and for its Inbox items (`inbox.rs`).
 //!
 //! Each change runs in one `SyncEngine::edit`, so it's committed whole, in
 //! the agent's name. Columns are named as the user sees them, never by id,
 //! and values are checked against their column's type, as the window's are.
 
+mod arrange;
 mod inbox;
 mod itself;
 
@@ -41,6 +43,7 @@ pub struct Tools {
 pub fn definitions(who: &For) -> Value {
     let mut tools = workspace_definitions();
     if let Value::Array(tools) = &mut tools {
+        tools.extend(arrange::definitions());
         tools.extend(itself::definitions(who));
         tools.extend(inbox::definitions(who));
     }
@@ -57,8 +60,8 @@ fn workspace_definitions() -> Value {
         {
             "name": "list_pages",
             "description": "Every page in the workspace as a flat list, in sidebar order: its id, \
-                            title, parent page and kind (\"page\", or \"database\" for a page that \
-                            shows a database). Rows of databases aren't listed: get them with \
+                            title, icon, parent page and kind (\"page\", or \"database\" for a page \
+                            that shows a database). Rows of databases aren't listed: get them with \
                             query_database.",
             "inputSchema": { "type": "object", "properties": {} },
         },
@@ -77,8 +80,9 @@ fn workspace_definitions() -> Value {
         },
         {
             "name": "read_page",
-            "description": "A page's title, kind, parent and properties, then its text as Markdown. \
-                            A database row is a page too: its properties are its cells.",
+            "description": "A page's title, kind, icon, parent, properties and how it's shown, then \
+                            its text as Markdown. A database row is a page too: its properties are \
+                            its cells. A page that shows a database lists its views.",
             "inputSchema": { "type": "object", "properties": { "id": page_id }, "required": ["id"] },
         },
         {
@@ -96,11 +100,11 @@ fn workspace_definitions() -> Value {
         },
         {
             "name": "update_page",
-            "description": "Change a page's title, its text, or both. For the text give one of \
-                            “edits” (best for a change to part of a page), “append” or “text” \
-                            (the whole text again). The user may be typing in the same page: \
-                            their changes are kept and merged with yours. Works on a database \
-                            row's own text too.",
+            "description": "Change a page: its title, its text, its icon or how it's shown. For the \
+                            text give one of “edits” (best for a change to part of a page), \
+                            “append” or “text” (the whole text again). The user may be typing in \
+                            the same page: their changes are kept and merged with yours. Works on a \
+                            database row's own text too.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -117,6 +121,18 @@ fn workspace_definitions() -> Value {
                     },
                     "append": { "type": "string", "description": "Markdown to add at the end of the page." },
                     "text": { "type": "string", "description": "The page's whole new text, as Markdown." },
+                    "icon": {
+                        "type": ["string", "null"],
+                        "description": "The icon shown before its title: an emoji (“📚”), one of the app's \
+                                        Fluent icons by name (“fluent:calendar”), or an image in the \
+                                        page's assets (“assets/<file>”). \"\" or null removes it.",
+                    },
+                    "width": {
+                        "type": "string",
+                        "enum": ["normal", "full"],
+                        "description": "“full”: the text as wide as the window.",
+                    },
+                    "text_size": { "type": "string", "enum": ["small", "normal", "large"] },
                 },
                 "required": ["id"],
             },
@@ -248,7 +264,8 @@ impl Tools {
             "query_database" => self.query_database(args).map(one),
             "list_backlinks" => self.list_backlinks(args).map(one),
             _ => {
-                let own = self.call_itself(name, args);
+                let own = self.call_arrange(name, args);
+                let own = own.or_else(|| self.call_itself(name, args));
                 let own = own.or_else(|| self.call_inbox(name, args));
                 return own.map(|result| result.map(one));
             }
@@ -316,7 +333,7 @@ impl Tools {
         let id = required(args, "id")?;
         let ws = self.ws();
         let mut page = json!({ "id": id });
-        match page_kind(&ws, id)? {
+        let meta = match page_kind(&ws, id)? {
             Kind::Page => {
                 let meta = ws.read_page_meta(id).unwrap_or_default();
                 page["title"] = page_name(&meta).into();
@@ -329,13 +346,24 @@ impl Tools {
                     page["database"] = shown.database.into();
                 }
                 page["properties"] = named_properties(page_properties::page_properties(&meta));
+                meta
             }
             Kind::Row { database } => {
-                let (title, _, properties, _) = page_properties::row_parts(&ws, &database, id)?;
+                let (title, meta, properties, _) = page_properties::row_parts(&ws, &database, id)?;
                 page["title"] = title.into();
                 page["kind"] = "row".into();
                 page["database"] = database.into();
                 page["properties"] = named_properties(properties);
+                meta
+            }
+        };
+        if let Some(icon) = docsync::workspace::page_icon(&meta) {
+            page["icon"] = icon.into();
+        }
+        // Only what isn't the default, by the names update_page takes.
+        for (key, arg) in [("width", "width"), ("textSize", "text_size")] {
+            if let Some(value) = crate::commands::display_option(&meta, key) {
+                page[arg] = value.into();
             }
         }
         self.saw(id);
@@ -370,13 +398,16 @@ impl Tools {
         let whole = optional(args, "text").map(with_newline);
         let append = optional(args, "append");
         let edits = edits_from(args.get("edits"))?;
+        let looks = Looks::from_args(args)?;
         let ways =
             usize::from(whole.is_some()) + usize::from(append.is_some()) + usize::from(!edits.is_empty());
         if ways > 1 {
             return Err("Give one of “edits”, “append” and “text”.".into());
         }
-        if ways == 0 && title.is_none() {
-            return Err("Nothing to change: give a title, edits, append or text.".into());
+        if ways == 0 && title.is_none() && looks.is_empty() {
+            return Err(
+                "Nothing to change: give a title, edits, append, text, an icon, width or text_size.".into(),
+            );
         }
         let ws = self.ws();
         page_kind(&ws, id)?;
@@ -400,6 +431,8 @@ impl Tools {
                 Some(more) => Some(appended(&current, more)),
                 None => None,
             };
+            // First, as it can refuse an icon: then nothing is changed.
+            looks.apply(ws, id)?;
             if let Some(title) = title {
                 ws.set_title(id, title).map_err(text)?;
             }
@@ -728,6 +761,9 @@ fn check_parent(ws: &Workspace, parent: &str) -> CmdResult<()> {
 
 fn page_json(page: &PageSummary) -> Value {
     let mut entry = json!({ "id": page.id, "title": page.title, "kind": page.kind });
+    if let Some(icon) = &page.icon {
+        entry["icon"] = icon.as_str().into();
+    }
     if let Some(parent) = &page.parent {
         entry["parent"] = parent.as_str().into();
     }
@@ -794,6 +830,64 @@ fn appended(body: &str, more: &str) -> String {
         with_newline(more)
     } else {
         format!("{body}\n\n{}", with_newline(more))
+    }
+}
+
+/// What update_page changes in how a page looks. Each `Some` is a change;
+/// `Some(None)` puts it back to the default.
+#[derive(Default)]
+struct Looks {
+    icon: Option<Option<String>>,
+    /// Display options by their key in meta.json.
+    display: Vec<(&'static str, Option<String>)>,
+}
+
+impl Looks {
+    fn from_args(args: &Value) -> CmdResult<Self> {
+        let mut looks = Looks::default();
+        if let Some(icon) = args.get("icon") {
+            let icon = match icon {
+                Value::Null => None,
+                Value::String(icon) => Some(icon.trim().to_string()).filter(|i| !i.is_empty()),
+                _ => return Err("“icon” is text: an emoji, “fluent:<name>” or “assets/<file>”.".into()),
+            };
+            if let Some(icon) = &icon {
+                crate::commands::check_icon(icon)?;
+            }
+            looks.icon = Some(icon);
+        }
+        // The argument, its key in meta.json, and the default's name.
+        for (arg, key, normal) in [("width", "width", "normal"), ("text_size", "textSize", "normal")] {
+            if let Some(value) = optional(args, arg) {
+                let value = Some(value.to_string()).filter(|v| v != normal);
+                if let Some(value) = &value {
+                    crate::commands::check_display(key, value)
+                        .map_err(|_| format!("“{value}” isn't a choice for “{arg}”."))?;
+                }
+                looks.display.push((key, value));
+            }
+        }
+        Ok(looks)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.icon.is_none() && self.display.is_empty()
+    }
+
+    fn apply(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
+        if let Some(icon) = &self.icon {
+            if let Some(file) = icon.as_deref().and_then(|i| i.strip_prefix("assets/"))
+                && !ws.page_assets_dir(id).join(file).is_file()
+            {
+                return Err(format!("The page has no file “{file}” in its assets."));
+            }
+            ws.set_page_icon(id, icon.as_deref()).map_err(text)?;
+        }
+        for (key, value) in &self.display {
+            ws.set_page_display(id, key, value.clone().map(Value::from))
+                .map_err(text)?;
+        }
+        Ok(())
     }
 }
 

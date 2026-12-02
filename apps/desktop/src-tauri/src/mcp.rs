@@ -223,7 +223,7 @@ fn instructions(workspace: &str) -> String {
         "This is the Sawmill workspace “{workspace}”: pages of Markdown in a tree, and databases \
          whose rows are pages too. Find pages with search or list_pages, and read a page before \
          changing it. Changes show in the app right away, with yours recorded as yours. Nothing \
-         can be deleted through these tools, and they can't add images or files to a page.\n\
+         can be deleted through these tools.\n\
          \n\
          A page's text is GitHub Flavored Markdown, with these rules:\n\
          - The page's name goes in its title, not in a heading or front matter at the top of its \
@@ -231,7 +231,10 @@ fn instructions(workspace: &str) -> String {
          - Link to another page as [Title](../<page id>/page.md). [[Wiki links]], ==highlights== \
          and math ($x$) aren't drawn: they show as typed.\n\
          - A callout is a quote whose first line holds only its marker: `> [!NOTE]`, `> [!TIP]`, \
-         `> [!IMPORTANT]`, `> [!WARNING]` or `> [!CAUTION]`.\n\
+         `> [!IMPORTANT]`, `> [!WARNING]` or `> [!CAUTION]`; or, for a grey one with its own \
+         icon, an emoji (`> [!💡]`) or one of the app's icons (`> [!fluent:<name>]`).\n\
+         - An image is `![Caption|320](assets/<file>)`: the alt text is the caption shown under \
+         it, and `|320` its width in pixels (left out: its own size, up to the page's width).\n\
          - Coloured text is `<span color=\"red\">text</span>`, with gray, brown, orange, yellow, \
          green, blue, purple, pink or red; add `_bg` (`red_bg`) for a coloured background instead; \
          for both, nest the background's span inside the colour's.\n\
