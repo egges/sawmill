@@ -80,6 +80,7 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
         "update_page" => about_page("Changed", &input["id"], true),
         "show_page" => about_page("Opened", &input["id"], false),
         "move_page" => about_page("Moved", &input["id"], true),
+        "add_file" => about_page("Added a file to", &input["page"], true),
         "update_space" => Step {
             what: input["name"].as_str().map(str::to_string),
             changed: true,

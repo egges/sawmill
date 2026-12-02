@@ -1,7 +1,7 @@
 //! The tools an agent has: search, read pages, create and update pages,
 //! show a page in the app's window, create databases, add and change rows,
 //! query databases and list backlinks; moving pages and naming the space
-//! (`arrange.rs`). Nothing deletes: that waits for the Trash. A server
+//! (`arrange.rs`); adding files to pages (`files.rs`). Nothing deletes: that waits for the Trash. A server
 //! started for an agent also has the tools to change that agent itself
 //! (`itself.rs`) and for its Inbox items (`inbox.rs`).
 //!
@@ -10,6 +10,7 @@
 //! and values are checked against their column's type, as the window's are.
 
 mod arrange;
+mod files;
 mod inbox;
 mod itself;
 
@@ -44,6 +45,7 @@ pub fn definitions(who: &For) -> Value {
     let mut tools = workspace_definitions();
     if let Value::Array(tools) = &mut tools {
         tools.extend(arrange::definitions());
+        tools.extend(files::definitions());
         tools.extend(itself::definitions(who));
         tools.extend(inbox::definitions(who));
     }
@@ -125,7 +127,7 @@ fn workspace_definitions() -> Value {
                         "type": ["string", "null"],
                         "description": "The icon shown before its title: an emoji (“📚”), one of the app's \
                                         Fluent icons by name (“fluent:calendar”), or an image in the \
-                                        page's assets (“assets/<file>”). \"\" or null removes it.",
+                                        page's assets (“assets/<file>”, from add_file). \"\" or null removes it.",
                     },
                     "width": {
                         "type": "string",
@@ -265,6 +267,7 @@ impl Tools {
             "list_backlinks" => self.list_backlinks(args).map(one),
             _ => {
                 let own = self.call_arrange(name, args);
+                let own = own.or_else(|| self.call_files(name, args));
                 let own = own.or_else(|| self.call_itself(name, args));
                 let own = own.or_else(|| self.call_inbox(name, args));
                 return own.map(|result| result.map(one));
@@ -876,10 +879,20 @@ impl Looks {
 
     fn apply(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
         if let Some(icon) = &self.icon {
+            // As add_file gives it: URI-encoded, as a link is.
             if let Some(file) = icon.as_deref().and_then(|i| i.strip_prefix("assets/"))
-                && !ws.page_assets_dir(id).join(file).is_file()
+                && !ws
+                    .page_assets_dir(id)
+                    .join(
+                        percent_encoding::percent_decode_str(file)
+                            .decode_utf8_lossy()
+                            .as_ref(),
+                    )
+                    .is_file()
             {
-                return Err(format!("The page has no file “{file}” in its assets."));
+                return Err(format!(
+                    "The page has no file “{file}” in its assets: add it with add_file first."
+                ));
             }
             ws.set_page_icon(id, icon.as_deref()).map_err(text)?;
         }

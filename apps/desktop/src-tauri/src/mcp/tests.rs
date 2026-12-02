@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::{For, Server};
 
 mod arrange;
+mod files;
 mod inbox;
 
 /// An agent connected to a new workspace.
@@ -165,6 +166,7 @@ fn speaks_the_protocol() {
             "list_backlinks",
             "move_page",
             "update_space",
+            "add_file",
         ]
     );
     for tool in tools {
