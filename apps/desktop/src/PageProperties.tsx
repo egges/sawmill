@@ -3,13 +3,13 @@
 // property, change its type or choices, or delete it; "Add a property" adds
 // one. They're its database's columns, so changing one changes it for
 // every row (deleting one asks first). Other pages have no properties.
-import { ask } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { CellValue, Column, ColumnChange, PageProperties as Properties } from "./api.ts";
 import { ColumnMenu } from "./ColumnMenu.tsx";
 import { Cell, TYPE_ICONS } from "./DatabaseCell.tsx";
 import { typeLabel } from "./databases.ts";
+import { ask } from "./Dialogs.tsx";
 import { Popover } from "./Popover.tsx";
 
 export interface PropertyActions {
@@ -48,7 +48,7 @@ export function PageProperties({
   const remove = async (column: Column) => {
     const sure = await ask(
       `Delete “${column.name}” from “${database || "Untitled"}”? It's a column of the database, so every row loses it.`,
-      { title: "Delete property", kind: "warning", okLabel: "Delete", cancelLabel: "Cancel" },
+      { title: "Delete property", okLabel: "Delete", danger: true },
     );
     if (sure) actions.remove(column.id);
   };

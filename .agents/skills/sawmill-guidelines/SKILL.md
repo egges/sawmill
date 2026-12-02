@@ -236,6 +236,12 @@ git worktree; nobody edits the main checkout directly.
 - A page's files in `assets/` are only deleted once no view shows the page
   (`openPageView` in pageAssets.ts): an editor's undo could bring a link
   back while it's open, in the main view or the side peek.
+- Questions and notices use `ask` / `message` from Dialogs.tsx (shown in
+  the app's own look by `<Dialogs />`), never the dialog plugin's or
+  `window.confirm`, nor `app.dialog()` in Rust: the backend emits an event
+  and the window asks (`update-checked`, updater.rs). The look has to carry
+  over to a web or phone version. Only choosing files and folders stays
+  native (`open`, `save`), as every platform has its own picker.
 - `textarea` doesn't take the app's font by itself (styles/base.css sets
   it for `button` and `input` only): give it `font: inherit`.
 
@@ -299,13 +305,13 @@ git worktree; nobody edits the main checkout directly.
   (ChatPanel.tsx), not in the panel's state, so they outlast a remount
   (the panel is keyed by space).
 - Mounting ChatPanel alone needs `SpaceContext` set and aliases for
-  `@tauri-apps/api`, `@tauri-apps/plugin-dialog` and `micromark*` too.
+  `@tauri-apps/api` and `micromark*` too, and `<Dialogs />` beside it to
+  see its questions.
   Don't render `ChatButton` beside it: it covers the send button.
 - To look at a part of the window that calls the Rust side (Settings › AI),
   mount it alone as under "Testing the editor" with `mockIPC` from
   `@tauri-apps/api/mocks`. A `Channel` argument arrives as the object: call
-  its `onmessage`. The dialog plugin's `ask` arrives as
-  `plugin:dialog|message` and is a yes when the answer is its `okLabel`. `setUpTheme` needs a real window: set
+  its `onmessage`. `setUpTheme` needs a real window: set
   `document.documentElement.dataset.theme` instead.
 - A provider asked without the workspace's tools (`Request::tools` false,
   as the writing commands do) starts no MCP server, so the real `claude`

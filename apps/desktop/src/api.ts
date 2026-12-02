@@ -798,6 +798,14 @@ export interface SkillDetails {
 }
 
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */
+/** How "Check for Updates…" went (updater.rs `CheckReport`). */
+export interface UpdateCheck {
+  title: string;
+  text: string;
+  /** An update is installed: offer to restart into it. */
+  restart: boolean;
+}
+
 export const updates = {
   /** The version installed and waiting for a restart, if any. */
   ready: () => invoke<string | null>("update_ready"),
@@ -830,8 +838,9 @@ export const events = {
   onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listen("open-settings", () => handler()),
   /** "What's New…" in the app menu (macOS). */
   onOpenWhatsNew: (handler: () => void): Promise<UnlistenFn> => listen("open-whats-new", () => handler()),
-  /** "Restart now" in the dialog after "Check for Updates…" installed one. */
-  onRestartToUpdate: (handler: () => void): Promise<UnlistenFn> => listen("restart-to-update", () => handler()),
+  /** How "Check for Updates…" in the app menu went, for the window to say. */
+  onUpdateChecked: (handler: (report: UpdateCheck) => void): Promise<UnlistenFn> =>
+    listen<UpdateCheck>("update-checked", (e) => handler(e.payload)),
   onDevLog: (handler: (entry: LogEntry) => void): Promise<UnlistenFn> =>
     listen<LogEntry>("dev-log", (e) => handler(e.payload)),
 };

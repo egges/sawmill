@@ -11,6 +11,7 @@ import "@fontsource-variable/jetbrains-mono/wght-italic.css";
 import "@sawmill/editor/style.css";
 import "./app.css";
 import { App } from "./App.tsx";
+import { Dialogs } from "./Dialogs.tsx";
 import { pageFont } from "./pageFont.ts";
 import { setUpPreferences } from "./preferences.ts";
 import { setUpTheme } from "./theme.ts";
@@ -26,5 +27,6 @@ setUpZoom();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    <Dialogs />
   </StrictMode>,
 );

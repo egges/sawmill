@@ -1,6 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, FolderSearch, FolderSync, GitBranch, LogIn, Plus, X } from "lucide-react";
-import { ask, message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   type CloudFolder,
@@ -16,6 +15,7 @@ import {
   spaceApi,
   errorText,
 } from "./api.ts";
+import { ask, message } from "./Dialogs.tsx";
 import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 import { SawSpinner, Wordmark } from "./Graphics.tsx";
 import { pickFolder } from "./menu.ts";
@@ -557,7 +557,7 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
       if (folder) return space.syncThroughFolder(folder);
       const sure = await ask(
         `Changes on this device won't reach your other devices anymore. What's in ${workspace.keptIn ?? "the old place"} stays there.`,
-        { title: `Keep “${name}” only on this device?`, kind: "warning", okLabel: "Keep it here only" },
+        { title: `Keep “${name}” only on this device?`, okLabel: "Keep it here only" },
       );
       return sure ? space.setRemote(null) : null;
     }, `Moving “${name}”…`);
@@ -809,7 +809,6 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
         if (created.problem) {
           await message(`“${created.workspace.name}” is only on this device for now: ${created.problem}`, {
             title: "Couldn't create the GitHub repository",
-            kind: "warning",
           });
         } else if (!created.reachable && created.manageUrl) {
           await oneMoreStep(created.fullName ?? name, created.manageUrl);
@@ -837,7 +836,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
 async function oneMoreStep(fullName: string, manageUrl: string) {
   await message(
     `Created ${fullName}. Sawmill can only reach the repositories you chose: add this one on GitHub and it starts syncing.`,
-    { title: "One more step on GitHub", kind: "info" },
+    { title: "One more step on GitHub" },
   );
   await openUrl(manageUrl);
 }
@@ -856,7 +855,6 @@ function UrlForm({ name, busy, run, intent, change }: StepProps & { intent: Inte
       } catch (e) {
         await message(`“${workspace.name}” is only on this device for now: ${errorText(e)}`, {
           title: "Couldn't use that repository",
-          kind: "warning",
         });
         return workspace;
       }

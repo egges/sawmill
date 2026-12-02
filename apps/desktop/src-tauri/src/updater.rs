@@ -8,13 +8,12 @@
 //! a small "Restart to update". Failures only go to the log.
 //!
 //! "Check for Updates…" in the app menu does the same at once, and says
-//! how it went in a dialog.
+//! how it went in the window.
 
 use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::devlog;
@@ -53,49 +52,46 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
-/// Check now, from the menu, and say how it went.
+/// What the window says after "Check for Updates…", in its own dialog.
+#[derive(Clone, serde::Serialize)]
+struct CheckReport {
+    title: &'static str,
+    text: String,
+    /// An update is installed: offer to restart into it.
+    restart: bool,
+}
+
+/// Check now, from the menu, and have the window say how it went.
 pub fn check_now<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
-    // The dialogs block, so not on the main thread.
+    // Checking blocks, so not on the main thread.
     std::thread::spawn(move || {
         let name = &app.package_info().name;
-        let message = |title: &str, text: String| {
-            app.dialog().message(text).title(title).blocking_show();
+        let report = |title, text, restart| {
+            let _ = app.emit("update-checked", CheckReport { title, text, restart });
         };
         if !configured(app.config()) {
-            return message(
+            return report(
                 "Check for Updates",
                 format!("This build of {name} doesn't update itself. Release builds do."),
+                false,
             );
         }
         devlog::info("update", "Checking for updates from the menu");
         match check_and_install(&app) {
-            Ok(Checked::UpToDate) => message(
+            Ok(Checked::UpToDate) => report(
                 "You're up to date",
                 format!("{name} {} is the newest version.", app.package_info().version),
+                false,
             ),
-            Ok(Checked::Installed(version)) => {
-                let restart = app
-                    .dialog()
-                    .message(format!("{name} {version} is installed. Restart to use it."))
-                    .title("Update ready")
-                    .buttons(MessageDialogButtons::OkCancelCustom(
-                        "Restart now".into(),
-                        "Later".into(),
-                    ))
-                    .blocking_show();
-                if restart {
-                    // The window saves the open page first, then restarts.
-                    let _ = app.emit("restart-to-update", ());
-                }
-            }
+            Ok(Checked::Installed(version)) => report(
+                "Update ready",
+                format!("{name} {version} is installed. Restart to use it."),
+                true,
+            ),
             Err(e) => {
                 devlog::warn("update", &e);
-                app.dialog()
-                    .message(e)
-                    .title("Couldn't check for updates")
-                    .kind(MessageDialogKind::Warning)
-                    .blocking_show();
+                report("Couldn't check for updates", e, false);
             }
         }
     });

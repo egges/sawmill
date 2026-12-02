@@ -4,9 +4,9 @@
 // useDatabase.ts, shared with database pages.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Database as DatabaseIcon, Plus, Trash2, X } from "lucide-react";
-import { ask } from "@tauri-apps/plugin-dialog";
 import { type Database, type DatabaseSummary, failed } from "./api.ts";
 import { log } from "./devlog.ts";
+import { ask } from "./Dialogs.tsx";
 import { useSpace } from "./space.ts";
 import { TableView } from "./TableView.tsx";
 import { useDatabase } from "./useDatabase.ts";
@@ -60,7 +60,7 @@ export function DatabasesPanel() {
   const remove = async (target: Database) => {
     const sure = await ask(
       `Delete “${target.name || "Untitled"}” with its ${target.rows.length} rows? It's deleted on every device that syncs this workspace.`,
-      { title: "Delete database", kind: "warning", okLabel: "Delete", cancelLabel: "Cancel" },
+      { title: "Delete database", okLabel: "Delete", danger: true },
     );
     if (!sure) return;
     await edit(null, () => dbApi.remove(target.id));

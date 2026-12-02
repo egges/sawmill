@@ -1,4 +1,4 @@
-import { ask, save } from "@tauri-apps/plugin-dialog";
+import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
@@ -12,6 +12,7 @@ import {
   errorText,
   failed,
 } from "./api.ts";
+import { ask } from "./Dialogs.tsx";
 import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
@@ -311,8 +312,8 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       : `Delete “${title || "Untitled"}”${insideText(pagesInside(await api.listPages(), id).length)}?`;
     const confirmed = await ask(question, {
       title: "Delete page",
-      kind: "warning",
       okLabel: "Delete",
+      danger: true,
     });
     if (!confirmed) return;
     try {

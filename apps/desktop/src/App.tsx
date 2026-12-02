@@ -1,7 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Plus, X } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
-import { message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   type AgentSummary,
@@ -24,6 +23,7 @@ import { AgentPage } from "./AgentPage.tsx";
 import { ChatButton, ChatPanel, answers } from "./ChatPanel.tsx";
 import { NEW_AGENT, newChatId } from "./chat.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
+import { ask, message } from "./Dialogs.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { favoritePages } from "./favorites.ts";
 import { importNotice } from "./importing.ts";
@@ -76,6 +76,23 @@ export function App() {
   // A space just added on the welcome screen, to show (a new object each time).
   const [added, setAdded] = useState<{ path: string } | null>(null);
 
+  // Saves the open page before a restart into an update; set while one is open.
+  const beforeRestart = useRef(async () => {});
+  // "Check for Updates…" in the app menu, also over the welcome screen.
+  useEffect(() => {
+    const unlisten = events.onUpdateChecked(async (report) => {
+      if (!report.restart) return message(report.text, { title: report.title });
+      if (!(await ask(report.text, { title: report.title, okLabel: "Restart now", cancelLabel: "Later" }))) return;
+      try {
+        await beforeRestart.current();
+        await updates.restart();
+      } catch (e) {
+        log("error", "ui", `Couldn't restart to update: ${errorText(e)}`);
+      }
+    });
+    return () => void unlisten.then((f) => f());
+  }, []);
+
   useEffect(() => {
     api.openWorkspaces().then(setSpaces, (e) => {
       log("error", "ui", `Couldn't open the workspaces: ${errorText(e)}`);
@@ -106,6 +123,7 @@ export function App() {
       refresh={refresh}
       added={added}
       onAdded={opened}
+      beforeRestart={beforeRestart}
     />
   );
 }
@@ -116,6 +134,7 @@ function WorkspaceView({
   refresh,
   added,
   onAdded,
+  beforeRestart,
 }: {
   /** Every space on this device, in the sidebar's order; at least one is open. */
   spaces: WorkspaceEntry[];
@@ -126,6 +145,8 @@ function WorkspaceView({
   added: { path: string } | null;
   /** A space was added (on the welcome screen over this one). */
   onAdded: (w: WorkspaceInfo) => void;
+  /** Set to what a restart into an update waits for. */
+  beforeRestart: { current: () => Promise<void> };
 }) {
   const open = spaces.flatMap((s) => (s.info ? [s.info] : []));
   const [pages, setPages] = useState<Record<string, PageSummary[]>>({});
@@ -308,13 +329,17 @@ function WorkspaceView({
     if (running) notesSeen.set(running);
     setDialog("whatsNew");
   };
-  const restartToUpdate = async () => {
+  const flush = async () => {
     await page.current?.flush();
+  };
+  beforeRestart.current = flush;
+  useEffect(() => () => void (beforeRestart.current = async () => {}), [beforeRestart]);
+  const restartToUpdate = async () => {
+    await flush();
     await updates.restart();
   };
 
-  // The app menu's "Settings…", "What's New…" and the restart offered after
-  // "Check for Updates…".
+  // The app menu's "Settings…" and "What's New…".
   const coveredNow = useRef(adding);
   coveredNow.current = adding;
   useEffect(() => {
@@ -325,10 +350,9 @@ function WorkspaceView({
       events.onOpenWhatsNew(() => {
         if (!coveredNow.current) showWhatsNew();
       }),
-      events.onRestartToUpdate(() => void restartToUpdate()),
     ];
     return () => unlisten.forEach((u) => void u.then((f) => f()));
-    // openSettings and restartToUpdate only set state and use refs.
+    // openSettings and showWhatsNew only set state and use refs.
   }, []);
 
   // An AI agent shows a page: it may have just made it, so the list first.
@@ -526,7 +550,7 @@ function WorkspaceView({
         setSelected({ space, page: result.pages[0] });
       }
       const notice = importNotice(result);
-      if (notice) await message(notice, { title: "Import", kind: result.pageCount ? "info" : "warning" });
+      if (notice) await message(notice, { title: "Import" });
     } catch (e) {
       setError(failed("import the files", e));
     }
