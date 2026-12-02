@@ -493,6 +493,25 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [x] **Callout icons.** (#198, PR #199)
 - [x] **Coloured text and backgrounds.** (#183, PR #186)
 
+### Look and feel
+
+- [ ] **A small family of custom illustrations.** Drawings in the style of
+      the empty workspace's (`PagesArt` in Graphics.tsx): paper shapes,
+      Ink outlines and one Amber detail, in both themes. For the places
+      that are empty or new: search with no results, an empty database or
+      board, an empty Inbox, no AI connected yet, and the first-run
+      screens. Each one small, next to an action that fills the place,
+      and still for people who asked for less motion.
+- [ ] **The first five minutes.** The first-run screens lead with what a
+      person can do, not with where the files go: a few good starting
+      points (a project hub, meeting notes, a personal space) made as
+      real pages to keep or delete, and syncing set up when they want it.
+      The first page they see sets the standard for the rest.
+- [ ] **Back where you were.** Each page keeps its scroll place for the
+      session already (pageScroll.ts); the cursor and selection come back
+      too. And the page you leave stays on screen until the next one is
+      read, rather than a blank page in between.
+
 ### History
 
 Git already has every version. Trash and page history are under "Editor

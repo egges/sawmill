@@ -32,6 +32,20 @@
   }
 }
 
+/* Where a page is still being read, once that takes a while (Waiting.tsx): it fades in, never pops. */
+.waiting {
+  display: flex;
+  justify-content: center;
+  padding-top: 20vh;
+  animation: waiting-in var(--rise);
+}
+
+@keyframes waiting-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---- drawings (Graphics.tsx) ---------------------------------------------- */
 
 .art-blob {

@@ -131,6 +131,11 @@ git worktree; nobody edits the main checkout directly.
   save. `editor.load()` makes a new editor state, so such state is gone
   after it: whatever waits on it (a rewrite in the making) must check it's
   still there.
+- To animate a change to a node (a to-do ticked), don't put the animation
+  on the rule for its new state: a new attribute makes a new element, so
+  it would also play for every such node when a page opens. Give the node
+  a class for one transaction with a decoration (`tickedKey` in lists.ts)
+  and animate that.
 - WebKit paints the gaps between blocks in the selection colour of the
   editor element itself, so hiding a selected block's native selection needs
   `.ProseMirror-hideselection::selection` as well as `*::selection`.

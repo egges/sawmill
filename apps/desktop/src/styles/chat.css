@@ -85,6 +85,39 @@
   background: var(--brand);
 }
 
+/* An answer came while the chat was closed: a check where the dot was, popping in. */
+.chat-button-done {
+  position: absolute;
+  /* Centred where the dot was: it's a little bigger. */
+  top: 0;
+  right: 0;
+  box-sizing: content-box;
+  width: 10px;
+  height: 10px;
+  padding: 2px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--bg);
+  animation: done-pop 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes done-pop {
+  0% {
+    scale: 0.4;
+    opacity: 0;
+  }
+  60% {
+    scale: 1.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-button-done {
+    animation: none;
+  }
+}
+
 .chat {
   min-width: 0;
   min-height: 0;
@@ -108,12 +141,15 @@
  */
 .chat-sidebar {
   position: relative;
+  /* Over the side peek, which slides out under it (peek.css). */
+  z-index: 6;
 }
 
 .chat-sidebar .chat-clip {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  background: var(--bg);
   border-left: 1px solid var(--border);
   transition: border-color var(--slide);
 }
@@ -144,18 +180,41 @@
   background: var(--bg);
   box-shadow: var(--shadow-lifted);
   overflow: hidden;
-  animation: chat-rise 0.16s ease-out;
+  /* It rises out of its button, and sinks back into it when put away. */
+  transform-origin: bottom right;
+  transition: opacity var(--rise), scale var(--rise), translate var(--rise), visibility var(--rise);
+  animation: chat-rise var(--rise);
 }
 
+/* Put away: still in the page (it keeps its place in a conversation), but out of sight. */
+.chat-overlay[inert] {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.96;
+  translate: 0 8px;
+}
+
+/* The first time it shows: after that the transition does it. */
 @keyframes chat-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    scale: 0.96;
+    translate: 0 8px;
   }
+}
+
+/* Where the chat went: its button comes back as it sinks. */
+.chat-button {
+  animation: lift var(--rise);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chat-overlay {
+    transition: none;
+    animation: none;
+  }
+
+  .chat-button {
     animation: none;
   }
 }
@@ -564,10 +623,15 @@
   background: var(--accent);
   color: var(--accent-text);
   cursor: pointer;
+  transition: background-color 0.12s, opacity 0.12s, transform 0.12s;
 }
 
 .chat-send:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+
+.chat-send:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .chat-send:disabled {

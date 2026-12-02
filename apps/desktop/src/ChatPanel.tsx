@@ -10,6 +10,7 @@
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowUp,
+  Check,
   ChevronDown,
   FileText,
   Plus,
@@ -62,17 +63,37 @@ export function useAnswers() {
 /** The round button in the window's bottom right corner that opens the chat, with a mark while an answer is written. */
 export function ChatButton({ onOpen }: { onOpen: () => void }) {
   const working = useAnswers().length > 0;
+  // An answer that came while the chat was closed: a check for a moment, where the dot was.
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = answers.onEnded((answered) => {
+      if (!("turn" in answered) || answered.turn.problem || answered.turn.stopped) return;
+      setDone(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setDone(false), DONE_SHOWS);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, []);
+  const state = working ? " working" : done ? " done" : "";
   return (
     <button
-      className={"chat-button" + (working ? " working" : "")}
-      title={tip(working ? "Ask AI (answering)" : "Ask AI", "toggleChat")}
-      aria-label={working ? "Ask AI, answering" : "Ask AI"}
+      className={"chat-button" + state}
+      title={tip(working ? "Ask AI (answering)" : done ? "Ask AI (answered)" : "Ask AI", "toggleChat")}
+      aria-label={working ? "Ask AI, answering" : done ? "Ask AI, answered" : "Ask AI"}
       onClick={onOpen}
     >
       <Sparkles size={20} />
+      {done && !working && <Check className="chat-button-done" size={10} strokeWidth={3.5} aria-hidden />}
     </button>
   );
 }
+
+/** How long the chat button shows that an answer came. */
+const DONE_SHOWS = 4000;
 
 interface ChatPanelProps {
   /** Closed: kept as it is, out of sight, so an answer in the making isn't lost. */
@@ -288,9 +309,8 @@ export function ChatPanel(props: ChatPanelProps) {
     <aside
       className={`chat chat-${layout}`}
       aria-label="AI chat"
-      // Beside the page it stays in the page when hidden (so it can slide
-      // closed and open), but can't be clicked or tabbed into.
-      hidden={floating && hidden}
+      // It stays in the page when hidden, so it can slide (beside the page)
+      // or sink into its button (floating), but can't be clicked or tabbed into.
       inert={hidden}
       aria-hidden={hidden || undefined}
       onKeyDown={(e) => {

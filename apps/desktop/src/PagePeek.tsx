@@ -8,6 +8,7 @@ import { ChevronsRight, Maximize2 } from "lucide-react";
 import type { PageDisplay } from "./api.ts";
 import { PageView } from "./PageView.tsx";
 import { tip } from "./shortcuts.ts";
+import type { Slide } from "./slide.ts";
 
 /** The least width of the page area that holds both the database and the peek. */
 const PEEK_ROOM = 800;
@@ -17,6 +18,7 @@ const typing = () => !!document.activeElement?.closest("input, textarea, select,
 
 export function PagePeek({
   id,
+  slide,
   diskVersion,
   reader,
   onOpenLink,
@@ -26,6 +28,8 @@ export function PagePeek({
   onClose,
 }: {
   id: string;
+  /** It slides in from the right edge, and back out. */
+  slide: Slide<HTMLElement>;
   diskVersion: number;
   reader: Reader;
   onOpenLink: (href: string) => void;
@@ -38,7 +42,7 @@ export function PagePeek({
 }) {
   // Its own width and text size don't apply here: the peek has its own width.
   const [display, setDisplay] = useState<PageDisplay | null>(null);
-  const panel = useRef<HTMLElement>(null);
+  const panel = slide.ref;
   // The latest, without observing again on every render of the window.
   const openPage = useRef(onOpenPage);
   openPage.current = onOpenPage;
@@ -65,7 +69,12 @@ export function PagePeek({
   }, [onClose]);
 
   return (
-    <aside ref={panel} className="page-peek" aria-label="Page beside the database">
+    <aside
+      ref={panel}
+      className={"page-peek" + (slide.closing ? " closing" : "")}
+      aria-label="Page beside the database"
+      inert={slide.closing}
+    >
       <div className="page-peek-bar">
         <button className="icon-button" title="Close (Esc)" aria-label="Close" onClick={onClose}>
           <ChevronsRight size={16} />

@@ -14,10 +14,11 @@ import { SerializerReady, remarkCtx, schemaCtx, serializerCtx } from "@milkdown/
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import type { Attrs, Node, NodeType } from "@milkdown/kit/prose/model";
-import { type Command, type EditorState, NodeSelection, type Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
+import { type Command, type EditorState, NodeSelection, Plugin, PluginKey, type Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { findWrapping } from "@milkdown/kit/prose/transform";
+import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { SerializerState } from "@milkdown/kit/transformer";
-import { $inputRule, $nodeSchema, $remark, $useKeymap } from "@milkdown/kit/utils";
+import { $inputRule, $nodeSchema, $prose, $remark, $useKeymap } from "@milkdown/kit/utils";
 import { type Block, blockStartingAt, isContainer, lineOwnerAtCursor } from "./blocks.ts";
 
 type ListType = "bullet" | "ordered";
@@ -379,4 +380,37 @@ const listInputRules = [
   $inputRule(() => markerRule(/^\[( |x|X)?\]\s$/, (m) => ({ checked: m[1] === "x" || m[1] === "X" }))),
 ];
 
-export const lists: MilkdownPlugin[] = [listItemSchema, remarkListItems, joinListsOnSave, listKeymap, ...listInputRules].flat();
+// --- Ticking a to-do ------------------------------------------------------------
+
+/**
+ * The to-do item just ticked or unticked by a click, until the next change:
+ * its box plays a short tick (style.css). A class from a decoration, so a
+ * page that opens with ticked items doesn't play it for all of them.
+ */
+const tickedKey = new PluginKey<number | null>("page-ticked");
+
+/** Ticks or unticks the to-do item `item` at `pos`, showing it. */
+export function toggleTask(state: EditorState, pos: number, item: Node): Transaction {
+  return state.tr.setNodeMarkup(pos, undefined, { ...item.attrs, checked: !item.attrs.checked }).setMeta(tickedKey, pos);
+}
+
+const tickedPlugin = $prose(
+  () =>
+    new Plugin({
+      key: tickedKey,
+      state: {
+        init: () => null,
+        apply: (tr) => tr.getMeta(tickedKey) ?? null,
+      },
+      props: {
+        decorations(state) {
+          const pos = tickedKey.getState(state);
+          const item = pos == null ? null : state.doc.nodeAt(pos);
+          if (pos == null || !item) return null;
+          return DecorationSet.create(state.doc, [Decoration.node(pos, pos + item.nodeSize, { class: "page-task-ticked" })]);
+        },
+      },
+    }),
+);
+
+export const lists: MilkdownPlugin[] = [listItemSchema, remarkListItems, joinListsOnSave, listKeymap, ...listInputRules, tickedPlugin].flat();

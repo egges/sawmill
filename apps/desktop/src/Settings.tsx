@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { AiSettings } from "./AiSettings.tsx";
-import { type DevInfo, type WorkspaceInfo, api, devApi, errorText, spaceApi } from "./api.ts";
+import { type DevInfo, type WorkspaceInfo, api, devApi, errorText, failed, spaceApi } from "./api.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { showInFolderLabel } from "./fileManager.ts";
 import { FontChoices } from "./PageStyleMenu.tsx";
@@ -131,7 +131,7 @@ function WorkspaceIconButton({
     try {
       onWorkspaceChange(await space.setWorkspaceIcon(icon));
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("change the workspace's icon", e));
     }
   };
   return (

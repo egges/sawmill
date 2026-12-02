@@ -1,8 +1,9 @@
 // Panels slide in and out, all in the same time (`--slide` in
 // styles/base.css). One beside the page keeps its column in the window's
 // grid and the column's width slides (the sidebar, the AI chat). One over
-// the window is only in the page while it shows, so it needs this to still
-// be there while it slides out (the developer panel).
+// the window or the page is only in the page while it shows, so it needs
+// this to still be there while it slides out (the developer panel, the side
+// peek).
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 
 export interface Slide<E extends HTMLElement> {

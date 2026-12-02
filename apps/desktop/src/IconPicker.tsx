@@ -18,11 +18,12 @@ import {
 } from "react";
 import { Bot, ImageUp, SmilePlus } from "lucide-react";
 import type { IconPickerProps, RenderIconPicker } from "@sawmill/editor/react";
-import { errorText } from "./api.ts";
+import { errorText, failed } from "./api.ts";
 import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
 import { useDismiss } from "./menu.ts";
 import { fileUrl, imageUrl } from "./pageAssets.ts";
 import { SpaceContext, useSpace } from "./space.ts";
+import { useLongWait } from "./Waiting.tsx";
 
 /** Bigger files would weigh on every device's copy of the space. */
 const MAX_UPLOAD = 5 * 1024 * 1024;
@@ -93,7 +94,7 @@ export function usePageIcon(
       onSaved();
     } catch (e) {
       setIcon(before);
-      onError(errorText(e));
+      onError(failed("change the icon", e));
     }
   };
   return { icon, reread: setIcon, change };
@@ -251,6 +252,8 @@ export function IconPicker({
 /** One field searches both sets; what it finds is listed as "Icons", then "Emoji". */
 function PickTab({ onPick }: { onPick: (icon: string) => void }) {
   const list = useIconList();
+  // The pictures are usually ready in a moment: "Loading…" only when they aren't.
+  const loading = useLongWait(!list);
   const [query, setQuery] = useState("");
   const sections = useMemo(() => {
     const searching = !!query.trim();
@@ -284,7 +287,7 @@ function PickTab({ onPick }: { onPick: (icon: string) => void }) {
         }}
       />
       <div className="icon-picker-scroll">
-        {!list && <p className="icon-picker-note">Loading…</p>}
+        {loading && <p className="icon-picker-note">Loading…</p>}
         {list && !first && <p className="icon-picker-note">Nothing called “{query.trim()}”.</p>}
         {sections.map(([section, choices]) => (
           <section key={section}>
@@ -314,6 +317,7 @@ function iconFile(file: File): File {
 function UploadTab({ onUpload }: { onUpload: (file: File) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const uploading = useLongWait(busy);
   const [problem, setProblem] = useState<string | null>(null);
   const take = async (file: File | undefined) => {
     if (!file) return;
@@ -329,7 +333,7 @@ function UploadTab({ onUpload }: { onUpload: (file: File) => Promise<void> }) {
   return (
     <div className="icon-picker-upload">
       <button className="button" disabled={busy} onClick={() => input.current?.click()}>
-        <ImageUp size={14} aria-hidden /> {busy ? "Uploading…" : "Choose an image"}
+        <ImageUp size={14} aria-hidden /> {uploading ? "Uploading…" : "Choose an image"}
       </button>
       <p className="icon-picker-note">A square image looks best.</p>
       {problem && <p className="icon-picker-note icon-picker-problem">{problem}</p>}

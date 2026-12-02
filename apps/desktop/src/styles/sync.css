@@ -58,10 +58,19 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow-menu);
+  /* It opens above its button (window.css has the animation). */
+  animation: menu-in var(--pop);
+  --menu-from: translateY(4px);
   display: flex;
   flex-direction: column;
   gap: 12px;
   z-index: 10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-panel {
+    animation: none;
+  }
 }
 
 .sync-panel p {

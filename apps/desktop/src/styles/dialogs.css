@@ -11,6 +11,13 @@
   align-items: flex-start;
   padding-top: 14vh;
   z-index: 30;
+  animation: scrim-in var(--rise);
+}
+
+@keyframes scrim-in {
+  from {
+    background: transparent;
+  }
 }
 
 .dialog {
@@ -22,6 +29,23 @@
   border-radius: 12px;
   box-shadow: var(--shadow-dialog);
   overflow: hidden;
+  /* It rises into place as the window dims behind it, in the floating chat's time. */
+  animation: dialog-rise var(--rise);
+}
+
+@keyframes dialog-rise {
+  from {
+    opacity: 0;
+    scale: 0.98;
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .dialog {
+    animation: none;
+  }
 }
 
 .dialog:focus {
@@ -305,7 +329,8 @@
 
 .font-sample {
   font-size: 24px;
-  line-height: 1.2;
+  /* In pixels, not relative: Mono's sample is smaller, and its labels must still line up. */
+  line-height: 29px;
   color: var(--text);
 }
 

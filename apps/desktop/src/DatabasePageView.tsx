@@ -13,7 +13,7 @@ import {
   type PageDisplay,
   type View,
   type ViewType,
-  errorText,
+  failed,
 } from "./api.ts";
 import { BoardView } from "./BoardView.tsx";
 import { groupableColumns, newViewName, nextViewPosition } from "./boards.ts";
@@ -142,7 +142,7 @@ export function DatabasePageView({
         await api.db.rename(db.id, next.trim());
       }
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("rename the page", e));
     }
   };
 
@@ -165,7 +165,7 @@ export function DatabasePageView({
       await api.deletePage(id);
       onDeleted();
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("delete the page", e));
     }
   };
 
@@ -187,7 +187,7 @@ export function DatabasePageView({
         : i.views.filter((v) => v.id !== viewId),
     }));
     api.setPageView(id, viewId, next).catch((e) => {
-      onError(errorText(e));
+      onError(failed("save the view", e));
       void reread();
     });
   };
@@ -212,7 +212,7 @@ export function DatabasePageView({
       await api.setPageDatabase(id, target);
       await reread();
     } catch (e) {
-      onError(errorText(e));
+      onError(failed(database ? "show that database" : "make the database", e));
     }
   };
 
@@ -309,7 +309,7 @@ function DatabasePicker({
     api.db
       .list()
       .then(setList)
-      .catch((e) => onError(errorText(e)));
+      .catch((e) => onError(failed("list the databases", e)));
   }, [onError]);
   return (
     <div className="db-picker">
