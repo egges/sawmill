@@ -19,7 +19,7 @@ already use can read and change them alongside you.
 macOS on Apple Silicon only, for now. Paste this in Terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sawmillhq/sawmill/main/scripts/install.sh | sh
+curl -fsSL https://sawmill.so/install | sh
 ```
 
 It downloads the latest release, puts Sawmill in Applications and opens

@@ -10,6 +10,8 @@ Cloudflare Pages serves.
 | `src/styles/global.css` | The styles, in the brand's colours (brand/tokens.css) |
 | `public/` | Copied into the site as they are: logos, font, favicon and Cloudflare's settings files |
 | `public/_redirects` | Short links: `/download` (the latest .dmg), `/install` (the install script), `/github` |
+| `public/_headers` | Security headers for every response, including the Content-Security-Policy: only this site's own files load |
+| `public/robots.txt` | Lets search engines index everything |
 | `public/_routes.json` | Which paths run the function below; only `/`, so other files stay static |
 | `functions/_middleware.js` | Fills in the latest release's version and date on the page |
 | `functions/_lib/release.js` | Reads them from the latest release's `latest.json` on GitHub |
@@ -95,10 +97,3 @@ data. Change it, and its date, whenever that changes: a new service the
 site loads (analytics, fonts, embeds), or something the app starts sending
 (telemetry, crash reports, a server of ours). It isn't legal advice: have
 someone qualified look at it before relying on it.
-
-## Once sawmill.so is live
-
-Replace the long install command
-(`curl -fsSL https://raw.githubusercontent.com/sawmillhq/sawmill/main/scripts/install.sh | sh`)
-with `curl -fsSL https://sawmill.so/install | sh` in the README and in the
-comment at the top of `scripts/install.sh`.
