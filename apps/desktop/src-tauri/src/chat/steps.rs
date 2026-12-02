@@ -106,18 +106,8 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
             about_database(did, &input["database"], true)
         }
         "update_row" => about_page("Changed the row", &input["row"], true),
-        "add_column" | "update_column" => {
-            let (did, of) = match (tool, input["page"].is_string()) {
-                ("add_column", false) => ("Added a column to", "database"),
-                ("add_column", true) => ("Added a property to", "page"),
-                (_, false) => ("Changed a column of", "database"),
-                (_, true) => ("Changed a property of", "page"),
-            };
-            match of {
-                "page" => about_page(did, &input["page"], true),
-                _ => about_database(did.to_string(), &input["database"], true),
-            }
-        }
+        "add_column" => about_database("Added a column to".to_string(), &input["database"], true),
+        "update_column" => about_database("Changed a column of".to_string(), &input["database"], true),
         "rename_database" => about_database("Renamed the database to".to_string(), &input["database"], true),
         "set_view" => about_page("Set up a view of", &input["page"], true),
         "move_row" => about_page("Moved the card", &input["row"], true),
@@ -471,19 +461,6 @@ mod tests {
         assert_eq!(
             space.call("move_page", json!({"id": notes, "parent": plan})).0,
             on_page("Moved", "Notes", &notes)
-        );
-        assert_eq!(
-            space
-                .call(
-                    "update_page",
-                    json!({"id": plan, "properties": {"Due": "2026-12-24"}})
-                )
-                .0,
-            on_page("Changed", "Plan", &plan)
-        );
-        assert_eq!(
-            space.call("add_column", json!({"page": plan, "name": "Owner"})).0,
-            on_page("Added a property to", "Plan", &plan)
         );
 
         let (_, result) = space.call(

@@ -9,7 +9,7 @@ use tauri::State;
 
 use crate::database_pages::{self, DatabasePageInfo};
 use crate::devlog;
-use crate::page_properties::{self, Kind, Properties, RowOf};
+use crate::page_properties::{self, Kind, RowOf};
 use crate::search::{self, TextMatch};
 use crate::tree::{self, PageSummary};
 
@@ -27,9 +27,7 @@ pub struct Page {
     display: PageDisplay,
     /// Set for a page that shows a database instead of text.
     database: Option<DatabasePageInfo>,
-    /// Typed properties: a regular page's own, or a row's cells.
-    properties: Properties,
-    /// Set when the page is a row of a database.
+    /// Set when the page is a row of a database, with its properties.
     row: Option<RowOf>,
     /// Opening it moved front matter into meta.json, which may have changed
     /// the title: the page list should be reread.
@@ -106,16 +104,15 @@ pub(crate) fn conflicts_in(body: &str) -> Vec<Conflict> {
 
 /// A page, or a database row as a page.
 fn read_page_from(ws: &Workspace, id: &str) -> CmdResult<Page> {
-    let (title, meta, properties, row) = match page_properties::kind(ws, id)? {
+    let (title, meta, row) = match page_properties::kind(ws, id)? {
         Kind::Page => {
             let meta = ws.read_page_meta(id).unwrap_or_default();
             let title = docsync::workspace::page_name(&meta).to_string();
-            let properties = page_properties::page_properties(&meta);
-            (title, meta, properties, None)
+            (title, meta, None)
         }
         Kind::Row { database } => {
-            let (title, json, properties, row) = page_properties::row_parts(ws, &database, id)?;
-            (title, json, properties, Some(row))
+            let (title, json, row) = page_properties::row_parts(ws, &database, id)?;
+            (title, json, Some(row))
         }
     };
     let body = ws.read_body(id).unwrap_or_default();
@@ -134,7 +131,6 @@ fn read_page_from(ws: &Workspace, id: &str) -> CmdResult<Page> {
         } else {
             database_pages::info(ws, &meta)
         },
-        properties,
         row,
         meta_changed: false,
     })

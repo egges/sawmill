@@ -1,4 +1,4 @@
-// A trigger with a menu under it: view tabs, a page's properties. The
+// A trigger with a menu under it: view tabs, a row's properties. The
 // menu is fixed to the window, so a scrolling table or page can't clip it.
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
