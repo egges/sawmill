@@ -124,23 +124,34 @@ fn default_name(identity: &Identity, user: Option<&GitHubUser>) -> Option<String
 
 pub fn person_from(identity: &Identity, user: Option<&GitHubUser>, linked: bool) -> Option<Person> {
     let name = identity.name.clone().or_else(|| default_name(identity, user))?;
+    let (id, email) = id_from(identity, user, linked);
+    Some(Person {
+        name,
+        email: email.unwrap_or_else(|| format!("{id}@people.invalid")),
+        id: Some(id),
+    })
+}
+
+/// The id of the person on this device, for a workspace whose persons are
+/// `linked` or not. There is one even before there's a name: what's kept
+/// per person in a workspace (their favorites) goes by it.
+pub fn id(user: Option<&GitHubUser>, linked: bool) -> String {
+    id_from(&IDENTITY.lock().unwrap(), user, linked).0
+}
+
+/// The person's id, and the email it comes from where it comes from one.
+fn id_from(identity: &Identity, user: Option<&GitHubUser>, linked: bool) -> (String, Option<String>) {
     // Signed in: always that account. Otherwise Git's email, where it's the one commits go by.
     let email = user
         .map(GitHubUser::noreply_email)
         .or_else(|| identity.git_email.clone().filter(|_| linked));
-    if let Some(email) = email {
-        return Some(Person {
-            name,
-            id: Some(email_id(&email)),
-            email,
-        });
+    match email {
+        Some(email) => (email_id(&email), Some(email)),
+        None => (
+            identity.local_id.clone().unwrap_or_else(|| "unsaved".into()),
+            None,
+        ),
     }
-    let id = identity.local_id.clone().unwrap_or_else(|| "unsaved".into());
-    Some(Person {
-        name,
-        email: format!("{id}@people.invalid"),
-        id: Some(id),
-    })
 }
 
 /// The person id for an email: the same on every device, without putting
@@ -236,6 +247,8 @@ mod tests {
     #[test]
     fn the_name_is_filled_in_until_it_is_chosen() {
         assert_eq!(person_from(&identity(None, None), None, true), None);
+        // Still someone: what's kept per person goes by the id.
+        assert_eq!(id_from(&identity(None, None), None, true).0, "1111222233334444");
         let git = Some(("Ada L.", "ada@example.com"));
         assert_eq!(
             person_from(&identity(None, git), None, true).unwrap().name,

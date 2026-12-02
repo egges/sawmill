@@ -294,9 +294,9 @@ from now on changes itself wherever it is (decided on 2026-12-01).
   space to the tree.
 - **Favorites come first,** above Agents: the pages a person starred in
   the title bar, from every space in one list, and no row at all while
-  there are none. They are the person's own, so they're kept on the device
-  (with its list of workspaces) and not in any workspace, until people
-  arrive (step 7) and they can go with the person.
+  there are none. They are the person's own, and the same on all their
+  devices: each workspace keeps them in a file per person
+  ([sync-design.md](sync-design.md#on-disk-format)).
 - **Every space is listed, one below the other,** each with its page tree,
   all open and syncing at once. Nobody switches between spaces. The Inbox
   needs this: with one space open at a time it could only show that space's

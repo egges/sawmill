@@ -23,7 +23,7 @@ import { ChatButton, ChatPanel } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { PagesArt } from "./Graphics.tsx";
-import { favoritePages, isFavorite } from "./favorites.ts";
+import { favoritePages } from "./favorites.ts";
 import { importNotice } from "./importing.ts";
 import { log } from "./devlog.ts";
 import { PagePeek } from "./PagePeek.tsx";
@@ -465,12 +465,8 @@ function WorkspaceView({
     api.reorderWorkspaces(order).catch((e) => setError(errorText(e)));
   };
 
-  // Kept with this device's list of spaces, so listing them again shows it.
   const setFavorite = (space: string, id: string, favorite: boolean) =>
-    void api
-      .setFavorite(space, id, favorite)
-      .then(refresh)
-      .catch((e) => setError(errorText(e)));
+    void api.setFavorite(space, id, favorite).then(updateInfo, (e) => setError(errorText(e)));
 
   const toggleSpace = (space: string) =>
     setCollapsed((now) => {
@@ -614,7 +610,7 @@ function WorkspaceView({
           statuses={statuses}
           current={current.path}
           selected={selected}
-          favorites={favoritePages(spaces, pages)}
+          favorites={favoritePages(open, pages)}
           onRemoveFavorite={(space, id) => setFavorite(space, id, false)}
           agents={agents}
           openAgent={openAgent}
@@ -651,7 +647,7 @@ function WorkspaceView({
             onSearch={() => setDialog("search")}
             onSelect={(id) => id !== selectedPage && void select(current.path, id)}
             onDelete={selectedPage ? () => void page.current?.remove() : undefined}
-            favorite={!!selectedPage && isFavorite(spaces, current.path, selectedPage)}
+            favorite={!!selectedPage && current.favorites.includes(selectedPage)}
             onFavorite={(favorite) => selectedPage && setFavorite(current.path, selectedPage, favorite)}
             display={openDisplay}
             onDisplayChange={(key, value) => void changeDisplay(key, value)}

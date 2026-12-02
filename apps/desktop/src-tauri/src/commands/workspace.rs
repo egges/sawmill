@@ -298,12 +298,16 @@ pub async fn reorder_workspaces(app: AppHandle, order: Vec<PathBuf>) -> CmdResul
     Ok(())
 }
 
-/// Add a page to this person's favorites, or take it off them. They're kept
-/// with this device's list, and come with it (`list_workspaces`).
+/// Add a page to this person's favorites in a space, or take it off them.
+/// The space's info lists them.
 #[tauri::command]
-pub async fn set_favorite(app: AppHandle, workspace: PathBuf, page: String, favorite: bool) -> CmdResult<()> {
-    update_settings(&app, |s| s.set_favorite(&workspace, &page, favorite));
-    Ok(())
+pub async fn set_favorite(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    page: String,
+    favorite: bool,
+) -> CmdResult<WorkspaceInfo> {
+    state.with(&workspace, |s| s.set_favorite(&page, favorite))?
 }
 
 /// Take a workspace off the list. Its files stay where they are.

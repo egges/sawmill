@@ -11,6 +11,7 @@
 //! agents/<agent-id>/skills/<skill-id>/SKILL.md
 //! agents/<agent-id>/notes.md          feedback, read at the start of every run
 //! agents/<agent-id>/runs/<run-id>.json
+//! people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
 //! .docsync/                           this device's own state, never synced
 //! ```
 //!
@@ -27,6 +28,11 @@ use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 pub const PAGES_DIR: &str = "pages";
 pub const DATABASES_DIR: &str = "databases";
 pub const AGENTS_DIR: &str = "agents";
+/// What belongs to one person rather than to everyone, by the person's id
+/// (see [`crate::Person`]).
+pub const PEOPLE_DIR: &str = "people";
+/// A person's favorite pages (see [`crate::Workspace::favorites`]).
+pub const PERSON_FAVORITES: &str = "favorites.json";
 /// This device's own state in a workspace (search index, caches, an agent's
 /// downloads). Ignored by git, so it never syncs.
 pub const DEVICE_DIR: &str = ".docsync";

@@ -19,6 +19,7 @@ pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}, "agent"?}
 agents/<agent-id>/agent.json        an agent's manifest, with skills/, notes.md and runs/ beside it
+people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
 .docsync/                           per-device state (where it syncs, AI chats, caches), git-ignored
 ```
 
@@ -115,8 +116,22 @@ Importing Markdown files and folders does the same for each file
 An agent is a folder in `agents/`
 ([agents-design.md](agents-design.md#the-format)), an entity like a page:
 deleted on one device while a file in it changed on another, it comes back
-whole. Its own tables are databases whose `schema.json` names it. Planned
-additions to the format: people, threads and tasks
+whole. Its own tables are databases whose `schema.json` names it.
+
+What belongs to one person rather than to everyone is in `people/`, in a
+folder named by the person's id (see [Conflict rules](#conflict-rules)).
+For now that is their favorite pages (`Workspace::favorites`), which are
+theirs alone but kept in the workspace so that their other devices show the
+same ones. Each favorite is a field, the page's id, holding when it was
+added in milliseconds, which is also the order they show in: pages added
+on two devices merge, and one taken off on one device stays off. A page
+that was deleted stays in the list, unshown, and is a favorite again if it
+comes back. The list goes by the id, so it reaches another device only
+where the person's id is the same there: signed in to the same GitHub
+account, or in a Git repository with the same `user.email`, and not
+through a cloud folder without signing in. Signing in changes the id, and
+so starts an empty list. Older versions of the app leave the folder alone.
+Planned additions to the format: a person's profile, threads and tasks
 ([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
 
 A page, database or agent exists only if its `meta.json`, `schema.json`
@@ -356,9 +371,8 @@ plugged in) still shows by name. Clicking the workspace name in the sidebar
 opens the list to switch; the welcome screen shows it too. A missing folder
 offers "Locate…" (pick where it is now) and "Remove from list", which never
 deletes files. Paths are compared through their real location, so the same
-folder is never listed twice. Each entry also holds the person's favorite
-pages in that workspace, which are theirs alone and so never synced. The
-code is in `apps/desktop/src-tauri/src/workspaces.rs`.
+folder is never listed twice. The code is in
+`apps/desktop/src-tauri/src/workspaces.rs`.
 
 The list is also what the app trusts. A workspace's folder holds its own Git
 settings (`.git/config`), and Git lets those name programs to run: a folder

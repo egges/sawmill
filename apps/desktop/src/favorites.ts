@@ -1,6 +1,7 @@
-// A person's favorite pages: theirs alone, so kept on this device with its
-// list of workspaces (`set_favorite`), not in any workspace.
-import type { PageSummary, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
+// A person's favorite pages. They're theirs alone, yet kept in each
+// workspace (a file per person, `docsync::Workspace::favorites`), so their
+// other devices show the same ones. Each open space's info lists its own.
+import type { PageSummary, WorkspaceInfo } from "./api.ts";
 
 export interface Favorite {
   space: WorkspaceInfo;
@@ -14,17 +15,13 @@ export interface Favorite {
  * the sidebar's order of spaces and, within one, the order they were added.
  * One whose page is gone stays kept, in case the page comes back.
  */
-export function favoritePages(spaces: WorkspaceEntry[], pages: Record<string, PageSummary[]>): Favorite[] {
-  return spaces.flatMap((entry) => {
-    const space = entry.info;
-    const list = pages[entry.path];
-    if (!space || !list) return [];
-    return entry.favorites.flatMap((id) => {
+export function favoritePages(open: WorkspaceInfo[], pages: Record<string, PageSummary[]>): Favorite[] {
+  return open.flatMap((space) => {
+    const list = pages[space.path];
+    if (!list) return [];
+    return space.favorites.flatMap((id) => {
       const page = list.find((p) => p.id === id);
       return page ? [{ space, page, hasPages: list.some((p) => p.parent === id && p.kind !== "row") }] : [];
     });
   });
 }
-
-export const isFavorite = (spaces: WorkspaceEntry[], space: string, page: string) =>
-  spaces.some((s) => s.path === space && s.favorites.includes(page));

@@ -278,8 +278,8 @@ moved to [step 5](#5-agents-as-files) on 2026-11-30.
       Each device belongs to a person, and commits record the person as well
       as the device. Agents get a profile too, so their edits and comments
       show up like anyone else's. Device-only settings (theme, window,
-      sidebar) stay out of the workspace. A person's favorite pages, kept
-      in the device's settings until now, go with the person.
+      sidebar) stay out of the workspace. A person's favorite pages are
+      already in `people/<person-id>/`.
 - [ ] **Sharing.** A "Share" button that invites people to the space's
       GitHub repo, and accepting the invitation on their device. View-only
       access needs the repo to be in an organization.
