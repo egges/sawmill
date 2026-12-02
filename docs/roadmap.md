@@ -136,28 +136,9 @@ Right after step 4 and in this order, so both can be used daily.
       with "All activity". A record can be deleted by hand; pause,
       duplicate and delete in the `...` menu
       ([agents-design.md](agents-design.md#the-agent-page)).
-- [ ] **Inbox: items an agent reports.** (#201) "Inbox" above the agents,
-      with a count for every space. An item belongs to its agent, which
-      writes it as a report: a title, its context and blocks the app
-      draws, text and facts first. The agent names its items, updates or
-      withdraws them in later work, and sees the open ones. "Done" closes
-      one, and it syncs: done on one device, gone from the Inbox on the
-      others ([agents-design.md](agents-design.md#inbox-items)). This part
-      comes before "Running an agent": an agent in a chat can report
-      already.
-- [ ] **Inbox: one decision per item.** (#205) An item carries at most
-      one decision: options to choose from and send, or one thing to
-      agree to with a click. When no option will do, the item opened starts a chat
-      with its agent. Answering it, on its card in the
-      Inbox's list or in the item opened, closes it and hands the
-      answer to the agent, which carries on in a conversation of its own,
-      on the device where it was answered. An answer that doesn't arrive
-      puts the item back. What the agent recommends is chosen already,
-      and one button sends what's chosen in all of them.
-- [ ] **Inbox: answer from the list.** (#206) Each item is a card with
-      its question and options, the start of its text, and "Send"; "Send
-      all" sends what's chosen in every card. The list works from the
-      keyboard, and an answer can be taken back for a few seconds.
+- [x] **Inbox: items an agent reports.** (#201, PR #208)
+- [x] **Inbox: one decision per item.** (#205, PR #208)
+- [x] **Inbox: answer from the list.** (#206, PR #208)
 - [ ] **Inbox: runs.** With "Running an agent": every run leaves an item,
       made by the app when the agent reports nothing or the run failed.
       The item says what started it and shows the run's steps, and the
