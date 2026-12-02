@@ -76,6 +76,11 @@ apply.
 - **`npm run dev` doesn't run the function or `_redirects`**: the version
   shows its fallback and `/download` is a 404 there. Use `npm run preview`
   (build + `wrangler pages dev`) to try those.
+- **The Content-Security-Policy is in `public/_headers`**, not Astro's
+  `security.csp`: Astro only hashes the scripts it bundles, so it blocks
+  the pages' own inline scripts (the theme switch stays hidden). The policy
+  allows only `'self'` plus inline scripts; a new kind of resource (an
+  image host, a font) needs a line there, and asks first (see above).
 - **Without `404.astro`** Cloudflare Pages would answer unknown paths with
   the home page and status 200. Keep it.
 - `functions/` sits in the Pages root directory (`website/`), next to

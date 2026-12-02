@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs (or reinstalls) the latest Sawmill release on this Mac:
 #
-#   curl -fsSL https://raw.githubusercontent.com/sawmillhq/sawmill/main/scripts/install.sh | sh
+#   curl -fsSL https://sawmill.so/install | sh
 #
 # Downloads the .dmg from the latest GitHub Release, copies Sawmill.app to
 # /Applications and opens it. Files downloaded with curl aren't marked as

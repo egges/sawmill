@@ -1,0 +1,3 @@
+# Everything may be indexed. There is no sitemap yet: the site has two pages.
+User-agent: *
+Allow: /
