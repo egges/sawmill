@@ -162,6 +162,7 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
                 "Updated in the Inbox"
             })
         },
+        "list_reports" => only("Looked through its Inbox items"),
         "withdraw" => Step {
             changed: true,
             ..only("Took an item out of the Inbox")

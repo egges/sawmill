@@ -703,6 +703,7 @@ fn only_an_agent_can_change_itself() {
         "write_skill",
         "update_notes",
         "report",
+        "list_reports",
         "withdraw",
     ];
     for tool in own {
@@ -730,6 +731,7 @@ fn a_new_agent_is_made_then_changed() {
         "write_skill",
         "update_notes",
         "report",
+        "list_reports",
         "withdraw",
     ];
     assert!(names.ends_with(&own.map(String::from)));
