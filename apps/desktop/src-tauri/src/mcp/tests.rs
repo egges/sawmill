@@ -9,6 +9,9 @@ use serde_json::{Value, json};
 
 use super::{For, Server};
 
+mod arrange;
+mod databases;
+mod files;
 mod inbox;
 
 /// An agent connected to a new workspace.
@@ -134,6 +137,8 @@ fn speaks_the_protocol() {
     for rule in [
         "../<page id>/page.md",
         "> [!NOTE]",
+        "> [!💡]",
+        "![Caption|320](assets/<file>)",
         "<summary>The line</summary>",
         "<!-- sync-conflict:start -->",
     ] {
@@ -160,6 +165,14 @@ fn speaks_the_protocol() {
             "update_row",
             "query_database",
             "list_backlinks",
+            "move_page",
+            "update_space",
+            "add_file",
+            "add_column",
+            "update_column",
+            "rename_database",
+            "set_view",
+            "move_row",
         ]
     );
     for tool in tools {
@@ -690,6 +703,7 @@ fn only_an_agent_can_change_itself() {
         "write_skill",
         "update_notes",
         "report",
+        "list_reports",
         "withdraw",
     ];
     for tool in own {
@@ -717,6 +731,7 @@ fn a_new_agent_is_made_then_changed() {
         "write_skill",
         "update_notes",
         "report",
+        "list_reports",
         "withdraw",
     ];
     assert!(names.ends_with(&own.map(String::from)));

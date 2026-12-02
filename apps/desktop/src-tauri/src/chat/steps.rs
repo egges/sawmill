@@ -79,6 +79,17 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
         },
         "update_page" => about_page("Changed", &input["id"], true),
         "show_page" => about_page("Opened", &input["id"], false),
+        "move_page" => about_page("Moved", &input["id"], true),
+        "add_file" => about_page("Added a file to", &input["page"], true),
+        "update_space" => Step {
+            what: input["name"].as_str().map(str::to_string),
+            changed: true,
+            ..only(if input["name"].is_string() {
+                "Renamed the space to"
+            } else {
+                "Changed the space's icon"
+            })
+        },
         "list_backlinks" => about_page("Looked for links to", &input["id"], false),
         "list_databases" => only("Looked through the databases"),
         "create_database" => Step {
@@ -95,6 +106,21 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
             about_database(did, &input["database"], true)
         }
         "update_row" => about_page("Changed the row", &input["row"], true),
+        "add_column" | "update_column" => {
+            let (did, of) = match (tool, input["page"].is_string()) {
+                ("add_column", false) => ("Added a column to", "database"),
+                ("add_column", true) => ("Added a property to", "page"),
+                (_, false) => ("Changed a column of", "database"),
+                (_, true) => ("Changed a property of", "page"),
+            };
+            match of {
+                "page" => about_page(did, &input["page"], true),
+                _ => about_database(did.to_string(), &input["database"], true),
+            }
+        }
+        "rename_database" => about_database("Renamed the database to".to_string(), &input["database"], true),
+        "set_view" => about_page("Set up a view of", &input["page"], true),
+        "move_row" => about_page("Moved the card", &input["row"], true),
         "query_database" => about_database("Read the database".to_string(), &input["database"], false),
         // The agent itself, which has no page to open (yet).
         "create_agent" => Step {
@@ -136,6 +162,7 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
                 "Updated in the Inbox"
             })
         },
+        "list_reports" => only("Looked through its Inbox items"),
         "withdraw" => Step {
             changed: true,
             ..only("Took an item out of the Inbox")
@@ -426,6 +453,70 @@ mod tests {
                 .call("withdraw", json!({"name": "hook", "why": "Settled."}))
                 .0,
             changed("Took an item out of the Inbox", None)
+        );
+    }
+
+    #[test]
+    fn pages_moved_and_databases_reshaped() {
+        let mut space = Space::new();
+        let (_, result) = space.call("create_page", json!({"title": "Plan"}));
+        let plan = result["id"].as_str().unwrap().to_string();
+        let (_, result) = space.call("create_page", json!({"title": "Notes"}));
+        let notes = result["id"].as_str().unwrap().to_string();
+        let on_page = |done: &str, what: &str, page: &str| Step {
+            page: Some(page.to_string()),
+            changed: true,
+            ..did(done, Some(what))
+        };
+        assert_eq!(
+            space.call("move_page", json!({"id": notes, "parent": plan})).0,
+            on_page("Moved", "Notes", &notes)
+        );
+        assert_eq!(
+            space
+                .call(
+                    "update_page",
+                    json!({"id": plan, "properties": {"Due": "2026-12-24"}})
+                )
+                .0,
+            on_page("Changed", "Plan", &plan)
+        );
+        assert_eq!(
+            space.call("add_column", json!({"page": plan, "name": "Owner"})).0,
+            on_page("Added a property to", "Plan", &plan)
+        );
+
+        let (_, result) = space.call(
+            "create_database",
+            json!({"name": "Tasks", "columns": [{"name": "Status", "type": "select"}]}),
+        );
+        let db = result["database"].as_str().unwrap().to_string();
+        let page = result["page"].as_str().unwrap().to_string();
+        assert_eq!(
+            space
+                .call(
+                    "add_column",
+                    json!({"database": db, "name": "Due", "type": "date"})
+                )
+                .0,
+            on_page("Added a column to", "Tasks", &page)
+        );
+        assert_eq!(
+            space.call("set_view", json!({"page": page, "type": "board"})).0,
+            on_page("Set up a view of", "Tasks", &page)
+        );
+        assert_eq!(
+            space
+                .call("rename_database", json!({"database": db, "name": "Work"}))
+                .0,
+            on_page("Renamed the database to", "Work", &page)
+        );
+        assert_eq!(
+            space.call("update_space", json!({"name": "Studio"})).0,
+            Step {
+                changed: true,
+                ..did("Renamed the space to", Some("Studio"))
+            }
         );
     }
 }

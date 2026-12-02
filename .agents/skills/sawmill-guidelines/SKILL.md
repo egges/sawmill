@@ -254,6 +254,9 @@ git worktree; nobody edits the main checkout directly.
   commits they are.
 - `mcp/tests.rs` drives the server with the messages a client sends
   (`Agent::ask`); add a tool's cases there.
+- `add_file` refuses hidden files and folders, and `tempfile::tempdir()`
+  names its folders `.tmp…`: a test file it should take goes in
+  `tempfile::Builder::new().prefix("outside").tempdir()`.
 - `--agent <id>` after the folder adds the tools an agent changes itself
   with (`mcp/tools/itself.rs`) and reports to the Inbox with
   (`mcp/tools/inbox.rs`), `--agent new` the one that makes it first.
