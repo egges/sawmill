@@ -85,7 +85,7 @@ fn an_agent_adds_and_changes_columns() {
             json!({ "database": db, "name": "Due", "type": "title" }),
             "isn't a column type",
         ),
-        (json!({ "name": "Due" }), "Give a “database”"),
+        (json!({ "name": "Due" }), "“database” is needed"),
     ] {
         let refused = agent.call("add_column", wrong).unwrap_err();
         assert!(refused.contains(why), "{refused}");
@@ -111,56 +111,21 @@ fn an_agent_adds_and_changes_columns() {
 }
 
 #[test]
-fn an_agent_sets_a_pages_properties() {
+fn an_agent_sets_a_rows_properties() {
     let mut agent = Agent::new();
     let plan = agent.ask("create_page", json!({ "title": "Plan" }))["id"]
         .as_str()
         .unwrap()
         .to_string();
-
-    // New properties take their type from their value.
-    agent.ask(
-        "update_page",
-        json!({ "id": plan, "properties": { "Due": "2026-12-24", "Budget": 1200, "Owner": "Anna", "Signed": false } }),
-    );
-    assert_eq!(
-        read(&mut agent, &plan)["properties"],
-        json!({ "Due": "2026-12-24", "Budget": 1200, "Owner": "Anna", "Signed": false })
-    );
-    agent.ask(
-        "add_column",
-        json!({ "page": plan, "name": "Stage", "type": "select", "options": ["Draft", "Final"] }),
-    );
-    agent.ask(
-        "update_page",
-        json!({ "id": plan, "properties": { "stage": "Draft", "Owner": null } }),
-    );
-    let properties = read(&mut agent, &plan)["properties"].clone();
-    assert_eq!(properties["Stage"], "Draft");
-    assert_eq!(properties["Owner"], Value::Null);
-    agent.ask(
-        "update_column",
-        json!({ "page": plan, "column": "Budget", "name": "Budget (€)" }),
-    );
-    assert_eq!(read(&mut agent, &plan)["properties"]["Budget (€)"], 1200);
-
-    // A value that doesn't fit changes nothing, the title included.
+    // Only a row has properties.
     let refused = agent
         .call(
             "update_page",
-            json!({ "id": plan, "title": "X", "properties": { "Budget (€)": "lots" } }),
+            json!({ "id": plan, "properties": { "Due": "2026-12-24" } }),
         )
         .unwrap_err();
-    assert!(refused.contains("a number"), "{refused}");
-    assert_eq!(read(&mut agent, &plan)["title"], "Plan");
-    assert!(
-        agent
-            .call(
-                "update_page",
-                json!({ "id": plan, "properties": { "Nope": null } })
-            )
-            .is_err()
-    );
+    assert!(refused.contains("Only a database row"), "{refused}");
+    assert_eq!(read(&mut agent, &plan).get("properties"), None);
 
     // A row's properties are its cells.
     let (_, _, rows) = tasks(&mut agent);

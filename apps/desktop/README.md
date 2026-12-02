@@ -252,11 +252,11 @@ groups by, delete. Views and their sort are stored in the page's
 
 Every row is a page too: open it from the button by its row number in a
 table, or by clicking its card on a board. Its title is the first text
-column and its other columns show as properties under the title. Any page
-can have properties (`src/PageProperties.tsx`; "Add a property" shows when
-you point at the title): click a property's name to rename it, change its
-type or delete it. The commands, which treat a page and a row alike, are in
-`src-tauri/src/page_properties.rs`.
+column and its other columns show as properties under the title
+(`src/PageProperties.tsx`; "Add a property" shows when you point at the
+title): click a property's name to rename it, change its type or delete it,
+which changes the database's column for every row. Only rows have
+properties. The commands are in `src-tauri/src/page_properties.rs`.
 
 ## MCP server
 

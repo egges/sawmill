@@ -1,6 +1,6 @@
 // A column's menu: rename it, change its type, edit a select's choices, and
 // delete it, with room for more items (sorting and moving, in the table).
-// The table's column headers and a page's properties use it; on a page a
+// The table's column headers and a row's properties use it; on a row's page a
 // column is called a property. A database's title column ("Name") can only
 // be renamed and moved, as in Notion.
 import { type ReactNode, useState } from "react";

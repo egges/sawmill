@@ -130,15 +130,13 @@ export interface Page {
   display: PageDisplay;
   /** Set for a page that shows a database instead of text. */
   database: DatabasePageInfo | null;
-  /** Typed properties: a regular page's own, or a row's cells (all but the title). */
-  properties: PageProperties;
-  /** Set when the page is a row of a database. */
-  row: { database: string; name: string } | null;
+  /** Set when the page is a row of a database. Only a row has properties: its cells but the title. */
+  row: { database: string; name: string; properties: PageProperties } | null;
   /** Opening it moved front matter into the page's metadata, which may have changed its title. */
   metaChanged: boolean;
 }
 
-/** A page's properties: columns like a database's, and their values by column id. */
+/** A row's properties: its database's columns, and their values by column id. */
 export interface PageProperties {
   columns: Column[];
   values: Record<string, unknown>;
@@ -416,9 +414,8 @@ function makeSpaceApi(workspace: string) {
     /** Add or change a database page's view, or remove it with null. */
     setPageView: (id: string, viewId: string, view: View | null) => call<void>("set_page_view", { id, viewId, view }),
     /**
-     * A page's properties, the same for a regular page and a row. On a row
-     * they're its database's columns: adding or deleting one does it for
-     * every row.
+     * A row's properties: its database's columns, so adding or deleting
+     * one does it for every row. Other pages have none.
      */
     addProperty: (id: string, name: string, type: ColumnType) => call<string>("add_page_property", { id, name, kind: type }),
     updateProperty: (id: string, key: string, change: ColumnChange) =>

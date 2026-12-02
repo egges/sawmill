@@ -289,71 +289,19 @@ impl Workspace {
         })
     }
 
+    /// Set a page's `properties.<key>` in its meta.json: a database row's
+    /// cell (see [`Workspace::set_cell`]), or a front matter field of
+    /// another page, kept but not shown.
     pub fn set_page_property(&self, id: &str, key: &str, value: Value) -> Result<()> {
         self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
             object_field(meta, "properties").insert(key.into(), value);
         })
     }
 
-    /// Empty a page's property: its value is removed, its type stays.
+    /// Remove a page's `properties.<key>`.
     pub fn clear_page_property(&self, id: &str, key: &str) -> Result<()> {
         self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
             object_field(meta, "properties").remove(key);
-        })
-    }
-
-    /// A page's properties as columns, in order, and their values. A value
-    /// without a type (front matter, an agent, a hand edit) reads as a text
-    /// property named by its key, so nothing is hidden.
-    pub fn page_properties(&self, id: &str) -> Result<(Vec<Column>, Map<String, Value>)> {
-        let meta = self.read_page_meta(id)?;
-        Ok(page_properties_from(&meta))
-    }
-
-    /// Add a typed property to a page; returns its key.
-    pub fn add_page_property(&self, id: &str, name: &str, kind: ColumnType) -> Result<String> {
-        let key = new_id();
-        let (columns, _) = self.page_properties(id)?;
-        let column = Column {
-            id: key.clone(),
-            name: name.to_string(),
-            kind,
-            position: Some(crate::database::next_position(&columns)),
-            options: Vec::new(),
-        };
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
-            object_field(meta, PROPERTY_SCHEMA).insert(key.clone(), column.to_json());
-        })?;
-        Ok(key)
-    }
-
-    /// Rename, retype, move or change the choices of a page's property. A
-    /// property without a type yet gets one.
-    pub fn update_page_property(&self, id: &str, key: &str, change: &ColumnChange) -> Result<()> {
-        let path = self.page_dir(id).join(PAGE_META);
-        let (columns, _) = self.page_properties(id)?;
-        let mut column = columns
-            .into_iter()
-            .find(|c| c.id == key)
-            .ok_or_else(|| Error::InvalidData {
-                path: path.display().to_string(),
-                message: format!("no property {key}"),
-            })?;
-        change.apply(&mut column);
-        self.update_json(&path, |meta| {
-            object_field(meta, PROPERTY_SCHEMA).insert(key.to_string(), column.to_json());
-        })
-    }
-
-    /// Remove a page's property, with its value: unlike a database column,
-    /// it's in one file, so nothing else is rewritten.
-    pub fn remove_page_property(&self, id: &str, key: &str) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
-            object_field(meta, PROPERTY_SCHEMA).remove(key);
-            object_field(meta, "properties").remove(key);
-            if meta[PROPERTY_SCHEMA].as_object().is_some_and(Map::is_empty) {
-                meta.remove(PROPERTY_SCHEMA);
-            }
         })
     }
 
@@ -1146,32 +1094,6 @@ pub const ROW_FIELD: &str = "row";
 /// The database a page is a row of, from its meta.json.
 pub fn row_database(meta: &Value) -> Option<&str> {
     meta[ROW_FIELD]["database"].as_str().filter(|db| !db.is_empty())
-}
-
-/// Where a page keeps its properties' types; see [`page_properties_from`].
-const PROPERTY_SCHEMA: &str = "property_schema";
-
-/// A page's properties from its meta.json: `property_schema` holds their
-/// types in the format of a database's columns, `properties` their values.
-pub fn page_properties_from(meta: &Value) -> (Vec<Column>, Map<String, Value>) {
-    let values = meta["properties"].as_object().cloned().unwrap_or_default();
-    let mut columns = crate::database::columns_from_json(&meta[PROPERTY_SCHEMA]);
-    // A page's title is its own; a title property (a hand edit) is text.
-    for column in columns.iter_mut().filter(|c| c.kind == ColumnType::Title) {
-        column.kind = ColumnType::Text;
-    }
-    for key in values.keys() {
-        if !columns.iter().any(|c| &c.id == key) {
-            columns.push(Column {
-                id: key.clone(),
-                name: key.clone(),
-                kind: ColumnType::Text,
-                position: None,
-                options: Vec::new(),
-            });
-        }
-    }
-    (columns, values)
 }
 
 /// Where a new row goes: the time it was added, so rows stay in that order.

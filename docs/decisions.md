@@ -9,6 +9,15 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-02: Only database rows have properties
+
+Any page could have typed properties of its own. Few pages need them, and
+a page with properties is what a database row is for: its columns are
+shared, sorted and filtered, a page's own were not. They're gone (#214):
+the window, the agent's tools and docsync only know a row's properties.
+Front matter fields still go in a page's `meta.json`, unshown, so nothing
+another tool wrote is lost.
+
 ## 2026-12-01: An Inbox item belongs to its agent
 
 The Inbox was planned as a list of runs, each shown with one fixed

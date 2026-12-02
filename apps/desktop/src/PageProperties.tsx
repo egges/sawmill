@@ -1,9 +1,8 @@
-// A page's properties, under its title, as in Notion: a name and a value
-// per line, each value editable in place. Click a name to rename the
+// A database row's properties, under its title, as in Notion: a name and a
+// value per line, each value editable in place. Click a name to rename the
 // property, change its type or choices, or delete it; "Add a property" adds
-// one. The same for every page: a regular page's properties are its own,
-// a row's are its database's columns, so changing one there changes it for
-// every row (deleting one asks first).
+// one. They're its database's columns, so changing one changes it for
+// every row (deleting one asks first). Other pages have no properties.
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { CellValue, Column, ColumnChange, PageProperties as Properties } from "./api.ts";
@@ -35,8 +34,8 @@ export function PageProperties({
   actions,
 }: {
   properties: Properties;
-  /** The database's name, when the page is a row of one. */
-  database: string | null;
+  /** The name of the database the page is a row of. */
+  database: string;
   actions: PropertyActions;
 }) {
   const [menu, setMenu] = useState<string | null>(null);
@@ -47,14 +46,11 @@ export function PageProperties({
   };
 
   const remove = async (column: Column) => {
-    if (database !== null) {
-      const sure = await ask(
-        `Delete “${column.name}” from “${database || "Untitled"}”? It's a column of the database, so every row loses it.`,
-        { title: "Delete property", okLabel: "Delete", danger: true },
-      );
-      if (!sure) return;
-    }
-    actions.remove(column.id);
+    const sure = await ask(
+      `Delete “${column.name}” from “${database || "Untitled"}”? It's a column of the database, so every row loses it.`,
+      { title: "Delete property", okLabel: "Delete", danger: true },
+    );
+    if (sure) actions.remove(column.id);
   };
 
   return (

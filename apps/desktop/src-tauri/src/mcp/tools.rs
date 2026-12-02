@@ -2,7 +2,7 @@
 //! show a page in the app's window, create databases, add and change rows,
 //! query databases and list backlinks; moving pages and naming the space
 //! (`arrange.rs`); adding files to pages (`files.rs`); changing columns
-//! and page properties (`columns.rs`) and views (`views.rs`). Nothing
+//! (`columns.rs`) and views (`views.rs`). Nothing
 //! deletes: that waits for the Trash. A server started for an agent also
 //! has the tools to change that agent itself (`itself.rs`) and for its
 //! Inbox items (`inbox.rs`).
@@ -88,9 +88,9 @@ fn workspace_definitions() -> Value {
         },
         {
             "name": "read_page",
-            "description": "A page's title, kind, icon, parent, properties and how it's shown, then \
-                            its text as Markdown. A database row is a page too: its properties are \
-                            its cells. A page that shows a database lists its views.",
+            "description": "A page's title, kind, icon, parent and how it's shown, then its text as \
+                            Markdown. A database row is a page too, with properties: its cells. A \
+                            page that shows a database lists its views.",
             "inputSchema": { "type": "object", "properties": { "id": page_id }, "required": ["id"] },
         },
         {
@@ -108,8 +108,8 @@ fn workspace_definitions() -> Value {
         },
         {
             "name": "update_page",
-            "description": "Change a page: its title, its text, its properties, its icon or how it's \
-                            shown. For the \
+            "description": "Change a page: its title, its text, a row's properties, its icon or how \
+                            it's shown. For the \
                             text give one of “edits” (best for a change to part of a page), \
                             “append” or “text” (the whole text again). The user may be typing in \
                             the same page: their changes are kept and merged with yours. Works on a \
@@ -132,10 +132,8 @@ fn workspace_definitions() -> Value {
                     "text": { "type": "string", "description": "The page's whole new text, as Markdown." },
                     "properties": {
                         "type": "object",
-                        "description": format!("Its properties to set, by name: {cells} null empties one. A \
-                                                page gets one it doesn't have yet, of the type the value \
-                                                implies (add_column gives it another type first); a \
-                                                database row's are its database's columns."),
+                        "description": format!("A database row's properties to set: {cells} \
+                                                null empties one. Other pages have no properties."),
                     },
                     "icon": {
                         "type": ["string", "null"],
@@ -370,15 +368,14 @@ impl Tools {
                     page["views"] = views::views_json(&ws, &shown);
                     page["database"] = shown.database.into();
                 }
-                page["properties"] = named_properties(page_properties::page_properties(&meta));
                 meta
             }
             Kind::Row { database } => {
-                let (title, meta, properties, _) = page_properties::row_parts(&ws, &database, id)?;
+                let (title, meta, row) = page_properties::row_parts(&ws, &database, id)?;
                 page["title"] = title.into();
                 page["kind"] = "row".into();
                 page["database"] = database.into();
-                page["properties"] = named_properties(properties);
+                page["properties"] = named_properties(row.properties);
                 meta
             }
         };
@@ -409,7 +406,7 @@ impl Tools {
             let id = new_id();
             ws.create_page_with(&id, title, parent, Map::new(), &body)
                 .map_err(text)?;
-            // Front matter is the page's name and properties, not its text.
+            // Front matter is the page's name (and fields kept aside), not its text.
             ws.lift_front_matter(&id).map_err(text)?;
             Ok(id)
         })?;
