@@ -195,7 +195,7 @@ export interface CalloutOptions {
 const pickerKey = new PluginKey<number | null>("calloutIconPicker");
 
 /** Opens the app's icon picker for the callout at `pos`. */
-export function openIconPicker(view: EditorView, pos: number) {
+function openIconPicker(view: EditorView, pos: number) {
   view.dispatch(view.state.tr.setMeta(pickerKey, pos));
 }
 

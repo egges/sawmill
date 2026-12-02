@@ -36,7 +36,7 @@ jobs:
     # Playwright's image has WebKit and its system libraries. Installing
     # those each run took 139 MB from Ubuntu's mirror, which at times crawled
     # past any timeout. The tag must be playwright-core's version (checked below).
-    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
     timeout-minutes: 5
     defaults:
       run:

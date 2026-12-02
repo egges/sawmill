@@ -56,7 +56,7 @@ const ASSISTANT = "Sawyer";
 export const answers = new Answers();
 
 /** Every answer being written, as it changes. */
-export function useAnswers() {
+function useAnswers() {
   return useSyncExternalStore(answers.subscribe, answers.all);
 }
 

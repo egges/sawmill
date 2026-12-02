@@ -178,11 +178,7 @@ Moved up from step 7 on 2026-11-30: the Inbox has to cover every space, and
 an agent in one space uses what another makes
 ([product-design.md](product-design.md#access-across-spaces)).
 
-- [ ] **Several spaces at once.** (#122, #123, #124) The app opens every
-      space on this device, each with its own sync, and the sidebar lists
-      them one below the other, each with its page tree (#122). Search
-      (#123), Inbox and Agents cover all of them. Every space gets a stable
-      id (#124).
+- [x] **Several spaces at once** (#126, #148, #150).
 - [ ] **Reading other spaces.** An agent lives in one space and has a list
       of spaces it may read. The MCP server serves several spaces, reading
       for those on the list and writing only where the agent lives. The
