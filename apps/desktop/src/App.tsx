@@ -15,6 +15,7 @@ import {
   api,
   errorText,
   events,
+  failed,
   spaceApi,
   updates,
 } from "./api.ts";
@@ -226,7 +227,7 @@ function WorkspaceView({
         setPages((now) => ({ ...now, [space]: list }));
         return list;
       } catch (e) {
-        setError(errorText(e));
+        setError(failed("read the pages of this workspace", e));
         return [];
       }
     },
@@ -432,7 +433,7 @@ function WorkspaceView({
     try {
       await spaceApi(item.space).inbox.done(item.agent, item.id);
     } catch (e) {
-      setError(errorText(e));
+      setError(failed("take it out of the Inbox", e));
       void reload(item.space);
     }
   };
@@ -501,7 +502,7 @@ function WorkspaceView({
       setSelected({ space, page: id });
       setCollapsed((now) => (now.has(space) ? new Set([...now].filter((s) => s !== space)) : now));
     } catch (e) {
-      setError(errorText(e));
+      setError(failed(kind === "database" ? "make the database" : "make the page", e));
     }
   };
 
@@ -509,7 +510,7 @@ function WorkspaceView({
     try {
       await spaceApi(space).movePage(id, move.parent, move.positions);
     } catch (e) {
-      setError(errorText(e));
+      setError(failed("move the page", e));
     }
     await reload(space);
   };
@@ -527,7 +528,7 @@ function WorkspaceView({
       const notice = importNotice(result);
       if (notice) await message(notice, { title: "Import", kind: result.pageCount ? "info" : "warning" });
     } catch (e) {
-      setError(errorText(e));
+      setError(failed("import the files", e));
     }
   };
 
@@ -539,19 +540,21 @@ function WorkspaceView({
       await page.current?.flush();
       await change();
     } catch (e) {
-      setError(errorText(e));
+      setError(failed("make that change", e));
     }
-    await refresh().catch((e) => setError(errorText(e)));
+    await refresh().catch((e) => setError(failed("read the workspaces", e)));
   };
 
   // Shown in the new order at once, then saved.
   const reorderSpaces = (order: string[]) => {
     setSpaces((now) => now && order.flatMap((p) => now.filter((s) => s.path === p)));
-    api.reorderWorkspaces(order).catch((e) => setError(errorText(e)));
+    api.reorderWorkspaces(order).catch((e) => setError(failed("keep the workspaces in that order", e)));
   };
 
   const setFavorite = (space: string, id: string, favorite: boolean) =>
-    void api.setFavorite(space, id, favorite).then(updateInfo, (e) => setError(errorText(e)));
+    void api
+      .setFavorite(space, id, favorite)
+      .then(updateInfo, (e) => setError(failed(favorite ? "add it to Favorites" : "take it out of Favorites", e)));
 
   const toggleSpace = (space: string) =>
     setCollapsed((now) => {
@@ -582,6 +585,13 @@ function WorkspaceView({
   const [peek, setPeek] = useState<{ space: string; host: string; row: string } | null>(null);
   const shownPeek = peek && peek.space === selected?.space && peek.host === selected.page ? peek.row : null;
   const closePeek = useCallback(() => setPeek(null), []);
+  // Put away, it slides out over its database page. Opening another page
+  // (the row itself, with "Open as page") takes it away at once.
+  const peekSlide = useSlide<HTMLElement>(!!shownPeek);
+  const lastPeek = useRef(peek);
+  if (shownPeek) lastPeek.current = peek;
+  const leaving = peekSlide.closing ? lastPeek.current : null;
+  const peekRowShown = shownPeek ?? (leaving && leaving.space === selected?.space && leaving.host === selected.page ? leaving.row : null);
   const peekRow = (row: string) => selected && setPeek({ space: selected.space, host: selected.page, row });
   /** Open a row as the page itself; its title may be new, so the page list is read first. */
   const openRow = (row: string) => void reload(current.path).then(() => select(current.path, row));
@@ -604,7 +614,7 @@ function WorkspaceView({
       await spaceApi(current.path).setPageDisplay(selectedPage, key, value);
     } catch (e) {
       setDisplay((now) => (now?.id === selectedPage ? { id: selectedPage, display: before } : now));
-      setError(errorText(e));
+      setError(failed("change how the page is shown", e));
     }
   };
   const openDisplay = display && display.id === selectedPage ? display.display : null;
@@ -729,7 +739,7 @@ function WorkspaceView({
           updateVersion={updateVersion}
           newNotes={newNotes?.version ?? null}
           onShowWhatsNew={showWhatsNew}
-          onRestartToUpdate={() => void restartToUpdate().catch((e) => setError(errorText(e)))}
+          onRestartToUpdate={() => void restartToUpdate().catch((e) => setError(failed("restart to update", e)))}
         />
         <main className="main">
           <PageTitleBar
@@ -833,9 +843,10 @@ function WorkspaceView({
               </div>
             )}
           </div>
-          {shownPeek && (
+          {peekRowShown && (
             <PagePeek
-              id={shownPeek}
+              id={peekRowShown}
+              slide={peekSlide}
               diskVersion={diskVersion}
               reader={reader}
               onOpenLink={openLink}

@@ -2,8 +2,16 @@ import { ask, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
-import { type Ref, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { type Conflict, type Page, type PageDisplay, type PageProperties as Properties, aiApi, errorText } from "./api.ts";
+import { type Ref, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type Conflict,
+  type Page,
+  type PageDisplay,
+  type PageProperties as Properties,
+  aiApi,
+  errorText,
+  failed,
+} from "./api.ts";
 import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
@@ -15,6 +23,8 @@ import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
 import { iconPicture, useFindEmoji } from "./icons.ts";
 import { SpaceContext, useSpace } from "./space.ts";
+import { Waiting } from "./Waiting.tsx";
+import { keepPlace } from "./pageScroll.ts";
 
 export interface PageViewHandle {
   /** Write unsaved edits (title and body). */
@@ -65,7 +75,7 @@ export function PageView(props: PageViewProps) {
         // Front matter became the title: the sidebar should show it.
         if (p.metaChanged) onRenamed();
       })
-      .catch((e) => onError(errorText(e)))
+      .catch((e) => onError(failed("open the page", e)))
       .finally(() => onLoaded?.());
     return () => {
       cancelled = true;
@@ -75,7 +85,12 @@ export function PageView(props: PageViewProps) {
   // The same object until the page is read again: the views redo their
   // setup when it changes.
   const database = useMemo(() => page?.database && { ...page, database: page.database }, [page]);
-  if (!page) return <div className="page" />;
+  if (!page)
+    return (
+      <div className="page">
+        <Waiting />
+      </div>
+    );
   if (database) return <DatabasePageView {...props} initial={database} />;
   return <LoadedPage {...props} initial={page} />;
 }
@@ -104,6 +119,11 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   const titleInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<PageEditor | null>(null);
   const api = useSpace();
+  const article = useRef<HTMLElement>(null);
+  // Where the page is scrolled to, noted while it shows (pageScroll.ts).
+  const stopKeepingPlace = useRef<(() => void) | null>(null);
+  // Before the next page replaces it: that moves the scroller.
+  useLayoutEffect(() => () => stopKeepingPlace.current?.(), []);
   // The connected AI, for the editor's writing commands on selected text.
   // Without one a command says where to connect it.
   const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
@@ -147,7 +167,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       await api.renamePage(id, next);
       onRenamed();
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("rename the page", e));
     }
   };
 
@@ -214,7 +234,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       await saver.flush();
       await saver.loaded(await api.resolveConflict(id, index, version));
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("keep that version", e));
     } finally {
       setBusy(false);
     }
@@ -226,7 +246,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
     try {
       return await save();
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("save the properties", e));
       return null;
     } finally {
       await api
@@ -265,7 +285,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
     try {
       return await api.addPageAsset(id, file);
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("add the file", e));
       throw e;
     }
   };
@@ -299,12 +319,13 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       await api.deletePage(id);
       onDeleted();
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("delete the page", e));
     }
   };
 
   return (
     <article
+      ref={article}
       className="page"
       data-width={(display ?? initial.display).width ?? undefined}
       data-text-size={(display ?? initial.display).textSize ?? undefined}
@@ -368,7 +389,11 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           setListConflicts(initial.conflicts.length > editor.conflicts.length);
           // After those: a newer version that arrived meanwhile is shown now, and counts instead.
           saver.attach(editor);
-          if (reveal && editor.commands.find(reveal)) editor.view.focus();
+          // Opened from a search: at what was found. Otherwise where it was left.
+          const found = !!reveal && editor.commands.find(reveal);
+          const scroller = article.current?.closest<HTMLElement>(".main-scroll, .page-peek-scroll");
+          if (scroller) stopKeepingPlace.current = keepPlace(scroller, `${api.workspace}\n${id}`, !found);
+          if (found) editor.view.focus();
         }}
         onChange={(editor: PageEditor) => {
           saver.changed();

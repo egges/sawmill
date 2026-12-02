@@ -285,6 +285,8 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
 | `--muted` | Slate 500 `#5F6B85` | `#9AA3B8` |
 | `--border` | Mist 200 `#E4E4DD` | `#2E3B5A` |
 | `--hover` | Mist 100 `#EEEEE7` | `#1D2B4A` |
+| `--surface` | White `#FFFFFF` | `#1D2B4A` |
+| `--surface-hover` | Mist 100 `#EEEEE7` | Ink 700 `#25324F` |
 | `--selected` | Amber 100 `#FFF2D9` | `#2A3350` |
 | `--accent` | Ink `#14213D` | Amber `#FCA311` |
 | `--accent-text` | White `#FFFFFF` | Ink `#14213D` |
@@ -304,6 +306,12 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
   is one for each height a thing floats at (`--shadow-control`, `-soft`,
   `-menu`, `-lifted`, `-dialog`), and `--scrim` dims the window behind a
   dialog.
+- **What floats over the page** (menus, dialogs, the floating chat, the
+  editor's menus and toolbar, a dragged copy) is on the raised surface,
+  `--surface`: White on light, a step lighter than the page on dark, where
+  a shadow barely shows. One rule in styles/base.css gives these their
+  `--bg` and `--hover`, so a button or row inside one follows; a new kind of
+  floating thing goes in its list.
 - **Everything else follows the palette too:** conflicts use the warning
   colours (Amber 700 on Amber 100), database option colours, workspace
   avatars, the developer log and code highlighting in pages all draw from
@@ -323,7 +331,7 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
 | Label over a group ("THIS DEVICE") | 12px, weight 600, capitals, muted |
 | Text | 14px; 13px and 12px for smaller parts, 11px for the smallest |
 | Corners | 4px inside text (code, a pill), 6px for rows and small controls, 8px for buttons, inputs and menus, 10px for panels, 12px for dialogs and cards |
-| Motion | 120ms for a control changing state and a menu appearing, 160ms for the floating chat window, 220ms for a panel sliding in or out (`--slide`) |
+| Motion | 120ms for a control changing state and a menu appearing (`--pop`), 160ms for a window over the page rising into place: a dialog, the floating chat (`--rise`), 220ms for a panel sliding in or out: the sidebar, the chat beside the page, the side peek (`--slide`). All on the same curve, quick off the mark and then settling |
 | Icons | 14px beside a label (rows, menus), 13px beside smaller text, 15px in an icon button, 16px in the title bar, settings and the editor's own buttons, 12px in the smallest controls, 18px or 20px in an icon badge |
 
 - `h1` to `h4` get their weight and `h2` and `h3` their size from

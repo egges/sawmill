@@ -32,7 +32,7 @@ import {
   selectBlock,
 } from "./blocks.ts";
 import { type ImageOptions, chooseImages } from "./images.ts";
-import { itemAtCursor, itemToText, setListType } from "./lists.ts";
+import { itemAtCursor, itemToText, setListType, toggleTask } from "./lists.ts";
 import { prepareForSave } from "./markdown.ts";
 import { wrapInCallout } from "./callouts.ts";
 import { type ColorKind, type TextColor, setColor } from "./colors.ts";
@@ -280,7 +280,7 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
       for (let depth = $pos.depth; depth > 0; depth--) {
         const node = $pos.node(depth);
         if (node.type.name === "list_item" && node.attrs.checked != null) {
-          v.dispatch(v.state.tr.setNodeMarkup($pos.before(depth), undefined, { ...node.attrs, checked: !node.attrs.checked }));
+          v.dispatch(toggleTask(v.state, $pos.before(depth), node));
           return true;
         }
       }

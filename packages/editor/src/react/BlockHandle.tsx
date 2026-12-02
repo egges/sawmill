@@ -57,7 +57,7 @@ interface Ghost {
   dy: number;
 }
 
-/** Copies the block's element into a faded box that follows the pointer, inside the editor's container so the page's styles apply. */
+/** Copies the block's element onto a lifted card that follows the pointer, inside the editor's container so the page's styles apply. */
 function createGhost(view: EditorView, container: HTMLElement, block: Block, x: number, y: number): Ghost | null {
   const element = blockElement(view, block);
   if (!element) return null;

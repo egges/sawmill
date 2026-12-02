@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type DeletionInfo, errorText, spaceApi } from "./api.ts";
+import { type DeletionInfo, errorText, failed, spaceApi } from "./api.ts";
+import { useLongWait } from "./Waiting.tsx";
 
 /** What the confirmation says happens to the workspace's copies. */
 export function deletionSummary(info: DeletionInfo, deleteRepo: boolean): string {
@@ -36,10 +37,11 @@ export function DeleteWorkspace({
   const [info, setInfo] = useState<DeletionInfo | null>(null);
   const [deleteRepo, setDeleteRepo] = useState(false);
   const [busy, setBusy] = useState(false);
+  const deleting = useLongWait(busy);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.workspaceDeletionInfo().then(setInfo, (e) => setError(errorText(e)));
+    api.workspaceDeletionInfo().then(setInfo, (e) => setError(failed("check what's synced", e)));
   }, [api]);
 
   const confirm = async () => {
@@ -100,7 +102,7 @@ export function DeleteWorkspace({
             Cancel
           </button>
           <button className="button danger" disabled={busy || !info} onClick={() => void confirm()}>
-            {busy ? "Deleting…" : deleteRepo ? "Delete everywhere" : "Delete from this device"}
+            {deleting ? "Deleting…" : deleteRepo ? "Delete everywhere" : "Delete from this device"}
           </button>
         </div>
       </div>

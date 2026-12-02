@@ -111,12 +111,27 @@ something to show: "nothing to tidy" is a fine answer.
      its content at a fixed width inside a clip (the sidebar, the AI
      chat). One over the window takes the class `slides-up` and
      `useSlide` (slide.ts), which keeps it in the page while it leaves
-     (the developer panel). A control changing state takes 0.12s.
+     (the developer panel; the side peek does the same from the right). A
+     window over the page (a dialog, the floating chat) rises in
+     `--rise` (160ms), a menu in `--pop`, and a control changing state
+     takes 0.12s. Whatever floats over the page goes in the raised-surface
+     rule in styles/base.css. Hover and press ease by one rule there too
+     (buttons, links, rows that light up); a new kind of row that lights up
+     goes in its list, and menu rows stay instant.
+   - **Waiting:** a spinner or "…ing" label for something that's usually
+     quick waits for `useLongWait` (Waiting.tsx), so it never flashes; a
+     view still reading its page shows `<Waiting />`.
    - **Both themes:** does it read in light and in dark? A value that
      only suits one of them is a variable missing.
    - **Words:** labels in sentence case, "…" as one character, and the
      same word for the same thing everywhere. Where the app runs is
      "this device", never "this computer".
+   - **Small states:** an error in the window's banner, away from what
+     caused it, says what couldn't be done, then why: `failed("move the
+     page", e)` (api.ts), not the bare `errorText(e)`. Next to its control
+     (a settings row, a dialog) the place says what it was about.
+     Waiting says what it's waiting for ("Joining “Notes”…"), never
+     "Working…".
 
    A diff shows values, not how they look together. When the change is
    about looks, look at it, in both themes ("Testing the editor" in

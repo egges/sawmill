@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { type WorkspaceEntry, type WorkspaceInfo, api, errorText, spaceApi } from "./api.ts";
+import { type WorkspaceEntry, type WorkspaceInfo, api, failed, spaceApi } from "./api.ts";
 import { onMenuKeyDown, pickFolder, useDismiss } from "./menu.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
@@ -94,7 +94,7 @@ export function SpaceHeader({
     try {
       onRenamed(await spaceApi(info.path).renameWorkspace(name));
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("rename the workspace", e));
     }
   };
 
@@ -104,7 +104,7 @@ export function SpaceHeader({
     try {
       onRenamed(await spaceApi(info.path).setWorkspaceIcon(icon));
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("change the workspace's icon", e));
     }
   };
 

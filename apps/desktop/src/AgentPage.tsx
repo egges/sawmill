@@ -6,11 +6,12 @@
 // never edited by hand (agents-design.md).
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { MessageSquare } from "lucide-react";
-import { type AgentDetails, type WorkspaceInfo, errorText } from "./api.ts";
+import { type AgentDetails, type WorkspaceInfo, failed } from "./api.ts";
 import { AgentTextEditor } from "./AgentDocView.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
 import { useSpace } from "./space.ts";
+import { Waiting } from "./Waiting.tsx";
 
 interface AgentPageProps {
   id: string;
@@ -30,7 +31,7 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
   const agents = useSpace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
-    agents.read(id).then(setAgent, (e) => onError(errorText(e)));
+    agents.read(id).then(setAgent, (e) => onError(failed("read the agent", e)));
   }, [agents, id, diskVersion, onError]);
   // The notes as first read: the editor loads them once, and takes later versions as they come.
   const [initialNotes, setInitialNotes] = useState<string | null>(null);
@@ -39,7 +40,12 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
   }, [agent]);
   const [gone, setGone] = useState(false);
 
-  if (!agent || agent.id !== id || initialNotes === null) return <div className="page" />;
+  if (!agent || agent.id !== id || initialNotes === null)
+    return (
+      <div className="page">
+        <Waiting />
+      </div>
+    );
 
   const change = async (field: "name" | "icon", value: string | null) => {
     const before = agent;
@@ -49,7 +55,7 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
       onChanged();
     } catch (e) {
       setAgent(before);
-      onError(errorText(e));
+      onError(failed(field === "name" ? "rename the agent" : "change the agent's picture", e));
     }
   };
 

@@ -843,3 +843,12 @@ export const events = {
 export function errorText(e: unknown): string {
   return typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
 }
+
+/**
+ * An error as the person reads it: what couldn't be done, then why ("Couldn't
+ * move the page: …"). A message that says what failed already is kept as it is.
+ */
+export function failed(what: string, e: unknown): string {
+  const why = errorText(e).trim();
+  return /^(couldn't|can't|cannot)\b/i.test(why) ? why : `Couldn't ${what}: ${why}`;
+}

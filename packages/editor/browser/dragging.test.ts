@@ -81,16 +81,18 @@ test("an image grabbed in its middle takes its level from its left edge", async 
   expect(await markdown(page)).toBe(`Intro.\n\n<details>\n<summary>Steps</summary>\n\nInside.\n\n![a picture](${IMAGE})\n\n</details>\n\nBetween.\n`);
 });
 
-test("a faded copy of the block follows the pointer, and goes on drop", async () => {
+test("a lifted copy of the block follows the pointer, and goes on drop", async () => {
   const page = await openPage("First.\n\nSecond.\n\nThird.\n\nMoved.\n");
   const grabbed = await grabGrip(page, "Moved");
   const ghost = page.locator(".page-block-ghost");
+  // The block's copy, without the card it's lifted on.
+  const text = ghost.locator(".ProseMirror");
   let offset: { x: number; y: number } | undefined;
   for (const [x, y] of [[grabbed.x + 10, grabbed.y - 40], [grabbed.x + 60, grabbed.y - 90], [grabbed.x - 5, grabbed.y - 20]]) {
     await dragTo(page, x, y);
     expect(await ghost.textContent()).toBe("Moved.");
     // It keeps its place relative to the pointer: right of the grip, around the pointer's height.
-    const copy = await box(ghost);
+    const copy = await box(text);
     offset ??= { x: copy.x - x, y: copy.y - y };
     expect(offset.x).toBeGreaterThan(0);
     expect(Math.abs(offset.y)).toBeLessThan(copy.height);

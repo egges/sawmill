@@ -369,6 +369,8 @@
 
 .db-date {
   font-variant-numeric: tabular-nums;
+  /* Inter's hyphens sit low between digits ("01 - 12"); these line up with them. */
+  font-feature-settings: "case";
 }
 
 .db-date::-webkit-calendar-picker-indicator {
@@ -693,6 +695,13 @@
   pointer-events: none;
   transform: rotate(1.5deg);
   box-shadow: var(--shadow-lifted);
+  animation: lift var(--pop);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-ghost {
+    animation: none;
+  }
 }
 
 .board-card-title {

@@ -407,6 +407,21 @@ body.resizing {
   box-shadow: var(--shadow-menu);
   display: flex;
   flex-direction: column;
+  animation: menu-in var(--pop);
+}
+
+/* Menus open under their button and settle towards it; one above it sets --menu-from. */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: var(--menu-from, translateY(-4px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
 }
 
 .menu-item {
@@ -544,7 +559,11 @@ body.resizing {
   opacity: 0.4;
 }
 
-/* The page a dragged one would go inside. */
+/* The page a dragged one would go inside: it lights up as the pointer comes. */
+body.dragging-page .tree-row {
+  transition: background 0.12s, box-shadow 0.12s;
+}
+
 .tree-row.drop-target,
 .tree-row.drop-target:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -571,7 +590,7 @@ body.dragging-page .tree-row .row-action {
   visibility: hidden;
 }
 
-/* Where a dragged page would go between two others. */
+/* Where a dragged page would go between two others, with a dot where it starts. */
 .tree-drop {
   position: absolute;
   right: 6px;
@@ -580,6 +599,18 @@ body.dragging-page .tree-row .row-action {
   border-radius: 1px;
   background: var(--accent);
   pointer-events: none;
+}
+
+.tree-drop::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--sidebar-bg);
 }
 
 .tree-ghost {
@@ -596,6 +627,22 @@ body.dragging-page .tree-row .row-action {
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
+  animation: lift var(--pop);
+}
+
+/* Something picked up to drag (a page, a card) rises off the window. */
+@keyframes lift {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-ghost {
+    animation: none;
+  }
 }
 
 .space-ghost {

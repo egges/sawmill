@@ -126,6 +126,18 @@ test("to-do items tick and untick", async () => {
   await editor.destroy();
 });
 
+test("a ticked box plays its tick once: not for boxes already ticked, nor after the next change", async () => {
+  const editor = await open("- [ ] write the spec\n- [x] book the room\n");
+  const ticked = () => [...editor.view.dom.querySelectorAll("li.page-task-ticked")].map((li) => li.textContent);
+  expect(ticked()).toEqual([]);
+  select(editor, "write", { cursor: true });
+  editor.commands.toggleTask(editor.view.state.selection.from);
+  expect(ticked()).toEqual(["write the spec"]);
+  editor.view.dispatch(editor.view.state.tr.insertText("!"));
+  expect(ticked()).toEqual([]);
+  await editor.destroy();
+});
+
 describe("slash commands", () => {
   test("detected only at the start of an empty paragraph", async () => {
     const editor = await open("Some words here.\n\nx\n");

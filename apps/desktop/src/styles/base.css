@@ -11,6 +11,9 @@
   --muted: #5f6b85; /* Slate 500 */
   --border: #e4e4dd; /* Mist 200 */
   --hover: #eeeee7; /* Mist 100 */
+  /* What floats over the page (menus, dialogs, the floating chat), and a row under the pointer on it. */
+  --surface: #ffffff; /* White */
+  --surface-hover: #eeeee7; /* Mist 100 */
   --selected: #fff2d9; /* Amber 100 */
   --accent: #14213d; /* Ink */
   --accent-hover: #25324f; /* Ink 700 */
@@ -64,6 +67,10 @@
   --scrim: rgb(12 20 38 / 0.3);
   /* How a panel slides in and out: quick off the mark, then settling. */
   --slide: 220ms cubic-bezier(0.2, 0, 0, 1);
+  /* How a window over the page (a dialog, the floating chat) rises into place. */
+  --rise: 160ms cubic-bezier(0.2, 0, 0, 1);
+  /* How a menu or a small thing settles into place: the same curve, quicker. */
+  --pop: 120ms cubic-bezier(0.2, 0, 0, 1);
 
   /*
    * The fonts ship with the app (main.tsx). The app itself is in Inter;
@@ -99,6 +106,9 @@
   --muted: #9aa3b8;
   --border: #2e3b5a;
   --hover: #1d2b4a;
+  /* A shadow barely shows on dark: what floats is a step lighter than the page instead. */
+  --surface: #1d2b4a;
+  --surface-hover: #25324f; /* Ink 700 */
   --selected: #2a3350;
   --accent: #fca311; /* Amber */
   --accent-hover: #fdb43e;
@@ -161,9 +171,39 @@
   --page-menu-bg: var(--bg);
   --page-menu-hover: var(--hover);
   --page-menu-shadow: var(--shadow-menu);
+  --page-lifted-shadow: var(--shadow-lifted);
   --page-scrim: var(--scrim);
   --page-conflict: var(--conflict);
   --page-conflict-bg: var(--conflict-bg);
+}
+
+/*
+ * What floats over the page is on the raised surface: its own background,
+ * and what's inside it (buttons, inputs, rows under the pointer), take the
+ * surface's colours. The same in light; a step lighter than the page in dark.
+ */
+:is(
+    .menu,
+    .dialog,
+    .sync-panel,
+    .sending-note,
+    .chat-overlay,
+    .tree-ghost,
+    .board-ghost,
+    .page-menu,
+    .page-toolbar,
+    .page-link-popover,
+    .page-code-menu,
+    .page-callout-menu,
+    .page-image-viewer-group,
+    .page-image-crop-panel,
+    .page-image-crop-menu,
+    .page-block-ghost
+  ) {
+  --bg: var(--surface);
+  --hover: var(--surface-hover);
+  --page-menu-bg: var(--surface);
+  --page-menu-hover: var(--surface-hover);
 }
 
 /*
@@ -281,6 +321,23 @@ h3 {
   transform: translateY(1px);
 }
 
+/*
+ * Hover and press ease in and out, in a control's time: buttons, links and
+ * the rows that light up under the pointer. Without specificity, so a
+ * control's own transition still wins. Not a menu's rows: their highlight
+ * follows the keyboard and the pointer at once.
+ */
+:where(button, a, summary, [role="button"], .tree-row, .space-header, .sidebar-row, .inbox-row, .db-list-item, .board-card, .recent-row, .dev-row):where(
+    :not(:is(.menu, .page-menu, .page-code-menu, .page-callout-menu, .page-image-crop-menu) *)
+  ) {
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s,
+    box-shadow 0.12s,
+    opacity 0.12s;
+}
+
 .button:hover:not(:disabled) {
   background: var(--hover);
 }
@@ -351,6 +408,15 @@ h3 {
 .icon-button:hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
+}
+
+/*
+ * Pressed, it darkens a step at once (no transition into this state) and
+ * eases back on release. It doesn't move, so a row of them doesn't wiggle.
+ */
+.icon-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--hover), var(--text) 8%);
+  transition-duration: 0s;
 }
 
 .icon-button:disabled {

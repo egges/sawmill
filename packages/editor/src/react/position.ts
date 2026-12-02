@@ -34,8 +34,9 @@ export function useMenuPlacement(menu: RefObject<HTMLElement | null>, anchor: ((
     el.style.left = `${at.left - box.left}px`;
     el.style.top = `${at.top - box.top}px`;
     el.style.maxHeight = at.maxHeight === null ? "" : `${at.maxHeight}px`;
-    // A submenu on the left of its row slides in from the right.
-    if (place === placeBeside) el.style.setProperty("--page-menu-from", at.left < row.left ? "translateX(4px)" : "");
+    // It settles towards its line: a submenu on the left of its row from the right, a menu above its line from below.
+    const from = place === placeBeside ? at.left < row.left && "translateX(4px)" : at.top < row.top && "translateY(4px)";
+    el.style.setProperty("--page-menu-from", from || "");
   };
 
   useLayoutEffect(apply);

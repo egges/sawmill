@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Database as DatabaseIcon, Plus, Trash2, X } from "lucide-react";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { type Database, type DatabaseSummary, errorText } from "./api.ts";
+import { type Database, type DatabaseSummary, failed } from "./api.ts";
 import { log } from "./devlog.ts";
 import { useSpace } from "./space.ts";
 import { TableView } from "./TableView.tsx";
@@ -34,7 +34,7 @@ export function DatabasesPanel() {
       // Nothing chosen, or the chosen one is gone (deleted here or by a sync): the first.
       setSelected((id) => (id && all.some((d) => d.id === id) ? id : (all[0]?.id ?? null)));
     } catch (e) {
-      if (read === lists.current) setError(errorText(e));
+      if (read === lists.current) setError(failed("list the databases", e));
     }
   }, [dbApi, setError]);
 
@@ -53,7 +53,7 @@ export function DatabasesPanel() {
       setSelected(id);
       await refreshList();
     } catch (e) {
-      setError(errorText(e));
+      setError(failed("make the database", e));
     }
   };
 

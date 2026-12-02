@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PageEditor, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
 import { ChevronLeft, FileText } from "lucide-react";
-import { type AgentDetails, aiApi, errorText } from "./api.ts";
+import { type AgentDetails, aiApi, errorText, failed } from "./api.ts";
 import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
@@ -18,6 +18,7 @@ import { PageSaver } from "./pageSaver.ts";
 import { renderCalloutIconPicker } from "./IconPicker.tsx";
 import { iconPicture, useFindEmoji } from "./icons.ts";
 import { useSpace } from "./space.ts";
+import { Waiting } from "./Waiting.tsx";
 
 /** Which skill of an agent is open in the editor; "new" is one still to be titled. */
 export type AgentDoc = SkillDoc | { kind: "new" };
@@ -52,7 +53,7 @@ export function AgentDocView(props: AgentDocViewProps) {
   const agents = useSpace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
-    agents.read(props.agent).then(setAgent, (e) => props.onError(errorText(e)));
+    agents.read(props.agent).then(setAgent, (e) => props.onError(failed("read the agent", e)));
   }, [agents, props.agent, props.diskVersion]);
   // The text as first read: the editor loads it once, and the saver takes later versions.
   const [initial, setInitial] = useState<string | null>(null);
@@ -61,7 +62,12 @@ export function AgentDocView(props: AgentDocViewProps) {
   }, [agent]);
 
   if (agent && props.doc.kind === "new") return <NewSkill {...props} name={agent.name} />;
-  if (!agent || initial === null || props.doc.kind === "new") return <div className="page" />;
+  if (!agent || initial === null || props.doc.kind === "new")
+    return (
+      <div className="page">
+        <Waiting />
+      </div>
+    );
   return <LoadedDoc {...props} doc={props.doc} details={agent} initial={initial} />;
 }
 
@@ -84,7 +90,7 @@ function LoadedDoc({
       await agents.setSkillTitle(agent, doc.id, title);
       onChanged();
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("rename the skill", e));
     }
   };
 
@@ -214,7 +220,7 @@ function NewSkill({ agent, name, onBack, onChanged, onOpen, onError }: AgentDocV
       onChanged();
       onOpen({ kind: "skill", id });
     } catch (e) {
-      onError(errorText(e));
+      onError(failed("make the skill", e));
     }
   };
   return (

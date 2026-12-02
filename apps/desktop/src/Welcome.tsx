@@ -21,6 +21,7 @@ import { SawSpinner, Wordmark } from "./Graphics.tsx";
 import { pickFolder } from "./menu.ts";
 import { folderOfRemote, isFolderRemote } from "./remotes.ts";
 import { locateFolder, openFolder } from "./trust.ts";
+import { useLongWait } from "./Waiting.tsx";
 
 /** The workspaces to offer on the welcome screen: the known ones that aren't open (missing, or they didn't open). */
 export function otherWorkspaces(entries: WorkspaceEntry[]): WorkspaceEntry[] {
@@ -56,7 +57,8 @@ type Step = { k: "start" } | { k: "new" } | { k: "join" } | { k: "change" };
 /** The two kinds of place a workspace is kept in. */
 type Kind = "folder" | "git";
 
-type Run = (task: () => Promise<WorkspaceInfo | null>) => Promise<void>;
+/** Does `task`, saying what it's doing ("Joining it…") while it takes a while. */
+type Run = (task: () => Promise<WorkspaceInfo | null>, doing: string) => Promise<void>;
 
 /**
  * "Add a workspace": shown when no workspace is open, over the open one for
@@ -96,7 +98,10 @@ export function Welcome({
   };
 
   const [name, setName] = useState(change?.name ?? "My Notes");
-  const [busy, setBusy] = useState(false);
+  // What it's doing, said only once that takes a while: a new space is made in a moment.
+  const [doing, setDoing] = useState<string | null>(null);
+  const busy = doing !== null;
+  const longWait = useLongWait(busy);
   const [error, setError] = useState<string | null>(null);
   const [known, setKnown] = useState<WorkspaceEntry[]>([]);
   const [cloud, setCloud] = useState<CloudFolders | null>(null);
@@ -121,8 +126,8 @@ export function Welcome({
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
-  const run: Run = async (task) => {
-    setBusy(true);
+  const run: Run = async (task, doing) => {
+    setDoing(doing);
     setError(null);
     try {
       const workspace = await task();
@@ -130,7 +135,7 @@ export function Welcome({
     } catch (e) {
       setError(errorText(e));
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
@@ -188,9 +193,9 @@ export function Welcome({
           )}
         </div>
         {body}
-        {busy && (
+        {longWait && (
           <p className="muted">
-            <SawSpinner /> Working…
+            <SawSpinner /> {doing}
           </p>
         )}
         {error && (
@@ -307,7 +312,7 @@ function StartStep({
                       if (!entry.missing) return api.openWorkspace(entry.path);
                       const path = await pickFolder(`Where is “${entry.name}” now?`);
                       return path ? locateFolder(entry.path, path) : null;
-                    })
+                    }, `Opening “${entry.name}”…`)
                   }
                 >
                   <span className="recent-name">{entry.name}</span>
@@ -344,7 +349,7 @@ function StartStep({
             void run(async () => {
               const path = await pickFolder("Open a workspace");
               return path ? openFolder(path) : null;
-            })
+            }, "Opening it…")
           }
         >
           Open it…
@@ -501,7 +506,7 @@ function NewStep(props: StepProps & { rawName: string; setName: (name: string) =
             className="kept-in-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() => (folder ? api.createFolderWorkspace(name, folder) : api.createWorkspace(name)));
+              void run(() => (folder ? api.createFolderWorkspace(name, folder) : api.createWorkspace(name)), `Making “${name}”…`);
             }}
           >
             <KeptIn name={name} folder={folder} setFolder={setFolder} folders={folders} busy={busy} setError={setError} />
@@ -555,7 +560,7 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
         { title: `Keep “${name}” only on this device?`, kind: "warning", okLabel: "Keep it here only" },
       );
       return sure ? space.setRemote(null) : null;
-    });
+    }, `Moving “${name}”…`);
   return (
     <>
       <h1>Where should “{name}” be kept?</h1>
@@ -593,10 +598,10 @@ function JoinFolder({ known, cloud, folders, busy, run, setError }: StepProps) {
     setError(null);
     try {
       const found = await api.workspacesInFolder(path);
-      if (found.length === 1) await run(() => api.joinWorkspace(found[0]!.path));
+      if (found.length === 1) await run(() => api.joinWorkspace(found[0]!.path), `Joining “${found[0]!.name}”…`);
       // A workspace's own folder (copied here, or closed before) rather than
       // where it syncs: open it as it is, once they trust it.
-      else if (found.length === 0 && (await api.workspaceAsksTrust(path))) await run(() => openFolder(path));
+      else if (found.length === 0 && (await api.workspaceAsksTrust(path))) await run(() => openFolder(path), "Opening it…");
       else if (found.length === 0) setError("There's no workspace there: look for a folder ending in “.docsync”.");
       else setPicked(found);
     } catch (e) {
@@ -619,7 +624,7 @@ function JoinFolder({ known, cloud, folders, busy, run, setError }: StepProps) {
                     className="recent-open"
                     disabled={busy}
                     title={`Join ${w.path} on this device`}
-                    onClick={() => void run(() => api.joinWorkspace(w.path))}
+                    onClick={() => void run(() => api.joinWorkspace(w.path), `Joining “${w.name}”…`)}
                   >
                     <span className="recent-name">{w.name}</span>
                     <span className="recent-path muted small">In {w.cloud}</span>
@@ -782,7 +787,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
                   className="recent-open"
                   disabled={busy}
                   title={`Join ${w.fullName} on this device`}
-                  onClick={() => void run(() => api.joinWorkspace(w.cloneUrl))}
+                  onClick={() => void run(() => api.joinWorkspace(w.cloneUrl), `Downloading “${w.name}” from GitHub…`)}
                 >
                   <span className="recent-name">{w.name}</span>
                   <span className="recent-path muted small">{w.fullName}</span>
@@ -814,7 +819,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
       const created = await spaceApi(change!.path).githubCreateRepo();
       if (!created.reachable) await oneMoreStep(created.fullName, created.manageUrl);
       return created.workspace;
-    });
+    }, intent === "new" ? `Making “${name}” on GitHub…` : `Moving “${name}” to GitHub…`);
 
   return (
     <>
@@ -855,7 +860,7 @@ function UrlForm({ name, busy, run, intent, change }: StepProps & { intent: Inte
         });
         return workspace;
       }
-    });
+    }, intent === "join" ? "Downloading it…" : intent === "change" ? `Moving “${name}”…` : `Making “${name}”…`);
   return (
     <>
       <p className="muted">

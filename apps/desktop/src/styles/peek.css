@@ -13,18 +13,29 @@
   border-left: 1px solid var(--border);
   background: var(--bg);
   box-shadow: var(--shadow-lifted);
-  animation: peek-in 0.16s ease-out;
+  /* A panel: it slides in from the right edge and back out (useSlide), as the chat beside the page does. */
+  animation: peek-in var(--slide);
+}
+
+.page-peek.closing {
+  animation: peek-out var(--slide) forwards;
 }
 
 @keyframes peek-in {
   from {
-    opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(100%);
+  }
+}
+
+@keyframes peek-out {
+  to {
+    transform: translateX(100%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-peek {
+  .page-peek,
+  .page-peek.closing {
     animation: none;
   }
 }

@@ -15,6 +15,8 @@
   --page-menu-bg: #ffffff;
   --page-menu-hover: #eeeee7;
   --page-menu-shadow: 0 1px 3px rgb(20 33 61 / 0.12), 0 6px 20px rgb(20 33 61 / 0.12);
+  /* A block lifted off the page while it's dragged. */
+  --page-lifted-shadow: 0 2px 6px rgb(20 33 61 / 0.1), 0 12px 32px rgb(20 33 61 / 0.2);
   /* What the crop dialog dims the window with. */
   --page-scrim: rgb(12 20 38 / 0.45);
   /* Conflict blocks: where two devices edited the same text. */
@@ -84,6 +86,7 @@
   --page-menu-bg: #14213d;
   --page-menu-hover: #1d2b4a;
   --page-menu-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
+  --page-lifted-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
   --page-conflict: #fca311;
   --page-conflict-bg: #3a2b14;
   --page-callout-note: #7fb4f0;
@@ -135,6 +138,7 @@
     --page-menu-bg: #14213d;
     --page-menu-hover: #1d2b4a;
     --page-menu-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
+    --page-lifted-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
     --page-conflict: #fca311;
     --page-conflict-bg: #3a2b14;
     --page-callout-note: #7fb4f0;
@@ -206,8 +210,19 @@
 .page-editor .ProseMirror blockquote > * + * { margin-top: 0.4em; }
 .page-editor .ProseMirror h1 { font-size: 1.9em; }
 .page-editor .ProseMirror h2 { font-size: 1.45em; }
+/* Large type reads better a touch tighter, as the page's title is. */
+.page-editor .ProseMirror :is(h1, h2) { letter-spacing: -0.01em; }
 .page-editor .ProseMirror h3 { font-size: 1.2em; }
-.page-editor .ProseMirror a { color: var(--page-link); cursor: pointer; }
+.page-editor .ProseMirror a {
+  color: var(--page-link);
+  cursor: pointer;
+  /* A fine underline clear of the letters, which firms up under the pointer. */
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  transition: text-decoration-color 120ms;
+}
+.page-editor .ProseMirror a:hover { text-decoration-color: currentColor; }
 .page-editor .ProseMirror code {
   font: 0.9em var(--page-font-code);
   background: var(--page-code-bg);
@@ -237,7 +252,8 @@
   z-index: 2;
 }
 .page-editor .page-code-block:hover .page-code-header,
-.page-editor .page-code-block.menu-open .page-code-header { opacity: 1; }
+.page-editor .page-code-block.menu-open .page-code-header,
+.page-editor .page-code-header:focus-within { opacity: 1; }
 .page-editor .page-code-language,
 .page-editor .page-code-copy {
   font: 12px var(--page-font-ui);
@@ -316,8 +332,8 @@
 .page-editor .ProseMirror pre .hljs-strong { font-weight: 600; }
 .page-editor .ProseMirror blockquote {
   padding-left: 1em;
-  border-left: 3px solid var(--page-border);
-  color: var(--page-muted);
+  /* The bar says it's a quote; the words stay as readable as the rest. */
+  border-left: 3px solid color-mix(in srgb, var(--page-text) 22%, transparent);
 }
 /*
  * Callouts (callouts.ts): the icon on the left, the blocks beside it, on a
@@ -427,6 +443,20 @@
   border-color: var(--page-accent);
   /* A white tick. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-size: 100%;
+}
+/* Ticked by a click (lists.ts): the box gives a little and the tick grows out of it. */
+.page-editor .ProseMirror li.page-task-ticked[data-checked="true"]::before {
+  animation: page-tick 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes page-tick {
+  0% { scale: 0.8; background-size: 0; }
+  55% { scale: 1.1; }
+  100% { scale: 1; background-size: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-editor .ProseMirror li.page-task-ticked[data-checked="true"]::before { animation: none; }
 }
 .page-editor .ProseMirror li[data-item-type="task"][data-checked="true"] > p:first-child {
   color: var(--page-muted);
@@ -493,7 +523,9 @@
 .page-editor .ProseMirror .page-table { overflow-x: auto; overflow-y: hidden; padding: 1px; margin-inline: -1px; }
 .page-editor .ProseMirror table { border-collapse: collapse; }
 .page-editor .ProseMirror table[data-layout] :is(th, td) { min-width: 0; overflow-wrap: anywhere; }
-.page-editor .ProseMirror :is(th, td) { border: 1px solid var(--page-border); padding: 4px 10px; min-width: 3em; }
+.page-editor .ProseMirror :is(th, td) { border: 1px solid var(--page-border); padding: 6px 10px; min-width: 3em; }
+/* The header row sits on a wash of its own, as a code block does. */
+.page-editor .ProseMirror th { background: var(--page-code-bg); font-weight: 600; text-align: left; }
 /*
  * Images (imageView.ts): the picture, with a caption under it, and on hover
  * buttons at the top right and a bar at the right edge to resize it.
@@ -550,6 +582,7 @@
   touch-action: none;
 }
 .page-image:hover > :is(.page-image-tools, .page-image-resize),
+.page-image > .page-image-tools:focus-within,
 .page-image.ProseMirror-selectednode > :is(.page-image-tools, .page-image-resize),
 .page-image-resizing > .page-image-resize { opacity: 1; }
 .page-image-caption {
@@ -737,10 +770,11 @@
   border-radius: 8px;
   box-shadow: var(--page-menu-shadow);
   font: 14px/1.4 var(--page-font-ui);
-  animation: page-menu-in 120ms ease-out;
+  animation: page-menu-in 120ms cubic-bezier(0.2, 0, 0, 1);
 }
+/* A menu settles towards its line: down from it, or up when it's above (useMenuPlacement sets that). */
 @keyframes page-menu-in {
-  from { opacity: 0; transform: var(--page-menu-from, translateY(4px)); }
+  from { opacity: 0; transform: var(--page-menu-from, translateY(-4px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-toolbar, .page-menu, .page-link-popover { animation: none; }
@@ -1014,34 +1048,61 @@
 .page-block-handle.active .page-block-grip { opacity: 1; }
 .page-block-handle.active:has(+ .page-block-drop) .page-block-grip { cursor: grabbing; }
 
-/* Where a dragged block will land. */
+/* Where a dragged block will land: over the lifted copy, with a dot where it starts. */
 .page-block-drop {
   position: absolute;
-  z-index: 4;
-  height: 3px;
-  margin-top: -1px;
-  border-radius: 2px;
+  z-index: 31;
+  height: 2px;
+  border-radius: 1px;
   background: var(--page-accent);
-  opacity: 0.55;
   pointer-events: none;
+}
+.page-block-drop::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--page-accent);
+  border-radius: 50%;
+  background: var(--page-menu-bg);
 }
 .page-editor .ProseMirror .page-block-dragging { opacity: 0.35; }
 
-/* The copy of a dragged block that follows the pointer. Long blocks fade out. */
+/*
+ * The copy of a dragged block that follows the pointer, lifted off the page
+ * on a card: its padding sits outside the block's own box, so the text stays
+ * where it was picked up. Long blocks fade out.
+ */
 .page-block-ghost {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 30;
-  max-height: 320px;
-  overflow: hidden;
-  opacity: 0.6;
+  box-sizing: content-box;
+  margin: -6px 0 0 -10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--page-menu-bg);
+  box-shadow: var(--page-lifted-shadow);
+  scale: 1.01;
   pointer-events: none;
   user-select: none;
+  animation: page-ghost-lift 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes page-ghost-lift {
+  from { scale: 1; box-shadow: none; opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) { .page-block-ghost { animation: none; } }
+.page-block-ghost .ProseMirror {
+  min-height: 0;
+  max-height: 320px;
+  overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
 }
-.page-block-ghost .ProseMirror { min-height: 0; }
 .page-block-ghost .ProseMirror > * { margin: 0; }
 /* Hover-only parts of a block (a code block's language menu) stay hidden. */
 .page-block-ghost .page-code-header { opacity: 0; }
@@ -1174,9 +1235,10 @@
 .page-table-dragged,
 .page-table-drop { position: absolute; z-index: 4; pointer-events: none; }
 .page-table-dragged { background: color-mix(in srgb, var(--page-accent) 12%, transparent); }
-.page-table-drop { border-radius: 2px; background: var(--page-accent); opacity: 0.7; }
+/* Over the lifted copy of what's dragged. */
+.page-table-drop { z-index: 31; border-radius: 2px; background: var(--page-accent); opacity: 0.7; }
 /* The copy of a dragged row or column: no fade at the bottom, unlike a block's. */
-.page-table-ghost { -webkit-mask-image: none; mask-image: none; max-height: none; }
+.page-table-ghost .ProseMirror { -webkit-mask-image: none; mask-image: none; max-height: none; }
 .page-table-ghost table { border-collapse: collapse; }
 
 /* --- Hints in empty blocks (placeholder.ts) ------------------------------- */
