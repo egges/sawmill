@@ -4,7 +4,7 @@
 
 Please don't open a public issue for a security problem. Report it
 privately instead: on the repository's
-[Security tab](https://github.com/egges/sawmill/security), choose
+[Security tab](https://github.com/sawmillhq/sawmill/security), choose
 **Report a vulnerability**. Only the maintainer sees the report.
 
 Say what the problem is, how to reproduce it and what an attacker could do

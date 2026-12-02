@@ -3,7 +3,7 @@
 // newest release, and unlike GitHub's API it isn't rate limited per IP
 // (Cloudflare's IPs are shared by many sites).
 
-const LATEST = "https://github.com/egges/sawmill/releases/latest/download/latest.json";
+const LATEST = "https://github.com/sawmillhq/sawmill/releases/latest/download/latest.json";
 const KEEP_MS = 5 * 60 * 1000;
 
 let cached = null; // { at, release }, per worker instance

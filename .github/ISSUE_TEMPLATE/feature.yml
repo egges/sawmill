@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        The maintainer decides what gets built and in what order (see the [roadmap](https://github.com/egges/sawmill/blob/main/docs/roadmap.md)), so feature PRs are closed. A good description of the problem is the most useful thing you can give: it may well shape what gets built.
+        The maintainer decides what gets built and in what order (see the [roadmap](https://github.com/sawmillhq/sawmill/blob/main/docs/roadmap.md)), so feature PRs are closed. A good description of the problem is the most useful thing you can give: it may well shape what gets built.
   - type: textarea
     id: problem
     attributes:
