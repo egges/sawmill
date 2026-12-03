@@ -254,7 +254,8 @@ an agent in one space uses what another makes
 - [x] **Links between pages.** `[[` and a title links to a page (or makes
       one), an agent or a skill; notes and skills link to pages too; "/page"
       makes a linked page and opens it, and a link that reads the old name
-      of a page, agent or skill follows a rename, wherever it's made (#232).
+      of a page, agent or skill follows a rename, wherever it's made (#232,
+      PR #235).
 - [ ] **Backlinks.** "Linked from N pages" at the bottom of each page, with
       the sentence around each link. A reverse link index next to the search
       index in `.docsync/`. Later: unlinked mentions (the title as plain text,
