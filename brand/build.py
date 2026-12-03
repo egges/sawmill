@@ -6,7 +6,8 @@ run this again (from the repository root):
 
     python3 brand/build.py
 
-It writes the logo, mark and app-icon SVGs in brand/logo, the spinner and
+It writes the logo, mark and app-icon SVGs in brand/logo (and copies for the
+logo animation in brand/motion/assets), the spinner and
 its demo page in brand/spinner, the app's icon sources in assets/, the
 favicon, the website's logos and favicon (website/public), and the shapes
 the app draws from (apps/desktop/src/logoShapes.ts). The PNGs are rendered
@@ -27,9 +28,10 @@ C = SIZE / 2
 TIP = 198  # the radius at the teeth's tips
 TEETH = 10
 RING = 0.6 * TIP  # the ring's radius
-RING_WIDTH = 8.3
-BIG = (0, 0, 64.6)  # sparkles: x and y from the centre, and radius
-SMALL = (56.3, -56.3, 25)
+RING_WIDTH = 12
+BIG = (0, 0, 66)  # sparkles: x and y from the centre, and radius
+SMALL = (50, -50, 21)
+SPARKLE_CURVE = 0.11  # how far the sparkles' sides curve in
 SPINNER_RING_WIDTH = 16  # thicker, so the ring holds up at 16px
 
 # One tooth, as (radius / tip radius, angle / tooth pitch) for the two cubic
@@ -38,13 +40,15 @@ TOOTH = [
     (0.8897, -0.1404), (0.7902, -0.0704), (0.7897, 0.1198),
     (0.8804, 0.2994), (0.9902, 0.6195), (1.0, 1.0),
 ]
+DEPTH = 0.8  # the gullets' depth, as a share of the profile's above
+HOOK = 0.8  # how far the tip leans, as a share of the profile's above
 
 # The full logo: the mark at 372px high, then the word. The middle of the
 # lower-case letters lines up with the centre of the blade.
 LOGO_HEIGHT = 372
 WORD_X = 442
 WORD_BASELINE = LOGO_HEIGHT / 2 + 73.2
-WORD_WIDTH = 1137
+WORD_WIDTH = 1043
 
 
 def point(r, a):
@@ -52,17 +56,19 @@ def point(r, a):
 
 
 def blade():
+    tooth = [(1 - (1 - r) * DEPTH, g) for r, g in TOOTH]
+    tooth[0] = (tooth[0][0], tooth[0][1] * HOOK)
     pitch = 2 * math.pi / TEETH
     d = "M" + point(TIP, 0)
     for i in range(TEETH):
-        p = [point(TIP * f, (i + g) * pitch) for f, g in TOOTH]
+        p = [point(TIP * f, (i + g) * pitch) for f, g in tooth]
         d += f" C{p[0]} {p[1]} {p[2]} C{p[3]} {p[4]} {p[5]}"
     return d + "Z"
 
 
 def sparkle(x, y, r):
     """A four-pointed star whose sides curve in."""
-    x, y, k = C + x, C + y, 0.12 * r
+    x, y, k = C + x, C + y, SPARKLE_CURVE * r
     return (
         f"M{x:.1f},{y - r:.1f} Q{x + k:.1f},{y - k:.1f} {x + r:.1f},{y:.1f} "
         f"Q{x + k:.1f},{y + k:.1f} {x:.1f},{y + r:.1f} "
@@ -215,6 +221,8 @@ def main():
     write("website/public/favicon.svg", favicon)
     write("brand/spinner/saw-spinner.svg", svg(SIZE, SIZE, "Working", "The spinning saw: the mark in currentColor with a thicker ring and Ink ring and sparkles; on dark backgrounds spinner.css hides those, so they are cut out. Turn it clockwise.", spinner_body("cut")))
     write("brand/spinner/demo.html", demo())
+    for name in ("mark-light", "mark-dark", "wordmark-light", "wordmark-dark"):
+        write(f"brand/motion/assets/sawmill-{name}.svg", (ROOT / f"brand/logo/sawmill-{name}.svg").read_text())
     write("apps/desktop/src/logoShapes.ts", f"""// The Sawmill mark's shapes, in a {SIZE} × {SIZE} box. Written by brand/build.py:
 // change that and run it again rather than editing this file.
 
