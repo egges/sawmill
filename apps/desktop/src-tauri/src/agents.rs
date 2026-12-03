@@ -220,6 +220,11 @@ const IMPROVING: &str = "You can also change how you work, when the person asks:
      yourself only when they ask for that or say something should be different from now on; a \
      request for a piece of work is just work. Say what you changed.";
 
+/// Pages that the notes and skills link to (with "[[" in the app) are part
+/// of them: a handbook page the agent follows.
+const LINKED_PAGES: &str = "A link in them to a page (`…/<page id>/page.md`) is part of \
+     what to follow: read that page (read_page) when it applies.";
+
 /// Who the agent `id` is, as the AI gets it: its name and what it does,
 /// its skills, its notes and its items in the Inbox, with the rules every
 /// agent answers by, how it changes itself and how it reports. `None` when
@@ -240,10 +245,10 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     ));
     let skills = ws.list_skills(id).unwrap_or_default();
     if !skills.is_empty() {
-        text.push_str(
+        text.push_str(&format!(
             "\n\nYour skills, the jobs you do. When you're asked for one, or the request fits \
-             one, follow its instructions.",
-        );
+             one, follow its instructions. {LINKED_PAGES}"
+        ));
         for skill in skills {
             text.push_str(&format!(
                 "\n\n<skill id=\"{}\" title=\"{}\">\n",
@@ -258,7 +263,7 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     let notes = ws.read_notes(id).unwrap_or_default();
     if !notes.trim().is_empty() {
         text.push_str(&format!(
-            "\n\nWhat people told you about your work before. Keep to it:\n\n<notes>\n{}\n</notes>",
+            "\n\nWhat people told you about your work before. Keep to it. {LINKED_PAGES}\n\n<notes>\n{}\n</notes>",
             notes.trim()
         ));
     }

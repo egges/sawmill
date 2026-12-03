@@ -10,7 +10,7 @@ export type SearchAction =
 
 export interface SearchResult {
   key: string;
-  icon: "page" | "text" | "create";
+  icon: "page" | "database" | "text" | "create";
   /** The page's own icon, shown instead of `icon` (see `PageSummary.icon`). */
   pageIcon?: { space: string; page: string; icon: string };
   title: string;
@@ -62,7 +62,7 @@ export function searchSections(
       label: q ? "Pages" : "All pages",
       results: titled.map(({ space, page }) => ({
         key: `page:${space.path}\n${page.id}`,
-        icon: "page",
+        icon: page.kind === "database" ? "database" : "page",
         pageIcon: page.icon ? { space: space.path, page: page.id, icon: page.icon } : undefined,
         title: page.title || "Untitled",
         detail: where(space, pathOf(space, page.id)),

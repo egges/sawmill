@@ -21,6 +21,8 @@ import { PageIconControl, renderCalloutIconPicker, usePageIcon } from "./IconPic
 import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
+import { type Linkable, usePageLinks } from "./pageLinks.tsx";
+import { useLinkPreview } from "./LinkPreview.tsx";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
 import { iconPicture, useFindEmoji } from "./icons.ts";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -58,6 +60,8 @@ interface PageViewProps {
   onPeekPage?: (id: string) => void;
   /** Who is reading: their own versions in a conflict block say "You". */
   reader: Reader;
+  /** What "[[" links to. */
+  linkable: Linkable;
   ref?: Ref<PageViewHandle>;
 }
 
@@ -96,7 +100,7 @@ export function PageView(props: PageViewProps) {
   return <LoadedPage {...props} initial={page} />;
 }
 
-function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onError, reader, ref }: PageViewProps & { initial: Page }) {
+function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
   const [title, setTitle] = useState(initial.title);
   // The conflict blocks in the file, and how many the editor shows as blocks right now.
   const [conflicts, setConflicts] = useState<Conflict[]>(initial.conflicts);
@@ -128,6 +132,8 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   // The connected AI, for the editor's writing commands on selected text.
   // Without one a command says where to connect it.
   const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
+  const pageLinks = usePageLinks({ page: id }, linkable, onError);
+  const linkPreview = useLinkPreview(linkable);
   const findEmoji = useFindEmoji();
 
   const [saver] = useState(
@@ -408,6 +414,8 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         downloadImage={(src) => void downloadImage(src)}
         writer={writer}
         findEmoji={findEmoji}
+        pageLinks={pageLinks}
+        renderLinkPreview={linkPreview}
         renderIconPicker={renderCalloutIconPicker}
         iconPicture={iconPicture}
       />

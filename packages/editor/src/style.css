@@ -29,7 +29,19 @@
   --page-callout-warning: #9a5600;
   --page-callout-caution: #b42f25;
   --page-callout-other: #5f6b85;
-  /* Coloured text and backgrounds (colors.ts): the brand's page colours. */
+  /* Page link menu: "[[" and a title (PageLinkMenu.tsx). */
+.page-menu.page-link-menu { min-width: 240px; max-width: 360px; }
+.page-link-menu .page-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-link-menu-detail { flex: none; font-size: 12px; color: var(--page-muted); }
+.page-link-menu-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  flex: none;
+  color: var(--page-muted);
+}
+
+/* Coloured text and backgrounds (colors.ts): the brand's page colours. */
   --page-color-gray: #60656e;
   --page-color-gray-bg: #e6e8ea;
   --page-color-brown: #8d5c41;
@@ -878,6 +890,15 @@
   white-space: nowrap;
 }
 .page-link-popover button:hover { background: var(--page-menu-hover); color: var(--page-text); }
+/* A link the app previews (a page): its card, which opens it. */
+.page-link-popover.page-link-preview { padding: 4px; white-space: normal; }
+.page-link-preview > button {
+  display: block;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px;
+  text-align: left;
+}
 .page-link-icon {
   display: inline-flex;
   align-items: center;

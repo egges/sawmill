@@ -823,7 +823,15 @@ it makes something to approve ([Harnesses](#harnesses-claude-code-and-codex)).
 
 The agent page's body is its notes: what holds for all its work, edited in
 place like any page. It can link to the pages the agent must follow (a
-handbook page on refunds) and show views of the agent's tables. "Tell it
+handbook page on refunds), with `[[` as in a page; so can a skill's
+instructions. The agent is told to read a linked page when it applies. The
+other way works too: `[[` in a page offers the space's agents (a link to
+their notes, `agents/<id>/notes.md`) and skills (their `SKILL.md`), which
+open the agent's page or the skill. Renaming a page, an agent or a skill
+(in the app or by an agent) changes the links that still read its old name,
+in pages, notes and skills alike; a link reworded by hand keeps its text
+(`crates/docsync/src/links.rs`). The notes can also show views of the
+agent's tables. "Tell it
 why", on any item in a queue or any run, adds a line to it: "Don't draft
 replies to recruiters, archive them."
 

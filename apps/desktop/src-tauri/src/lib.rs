@@ -12,7 +12,6 @@ mod devlog;
 mod git;
 mod github;
 mod inbox;
-mod links;
 mod locations;
 mod mcp;
 mod menu;

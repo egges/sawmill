@@ -34,7 +34,10 @@ In React, `<PageEditorView>` is the editor with its menus:
   selected as a cell (a triple click) counts as its text, several cells as
   the table (`src/writing.ts`).
 - **Slash menu**: type `/` on an empty line, filter by typing, pick with the
-  arrow keys and Enter (or the mouse), close with Escape.
+  arrow keys and Enter (or the mouse), close with Escape. With `pageLinks`,
+  "Link to page" opens the page link menu (below), and "Page" (with
+  `pageLinks.create`) makes a page, puts a link to it on the line and opens
+  it through `onOpenLink`.
 - **Emoji**, when the app passes `findEmoji`: `:` and a letter (`:t`), or
   an emoticon (`:)`, `;)`, `<3`), offers matching emoji as a grid (names on
   pointing; an emoticon's emoji first), picked with the arrow keys and
@@ -43,6 +46,16 @@ In React, `<PageEditorView>` is the editor with its menus:
   the text, so the Markdown stays plain (`src/emoji.ts`), and ⌘Z right
   after gives back what was typed. Not in code. `useEmojiMenu` and
   `EmojiMenu` give a text field of the app the same menu.
+- **Link previews**, when the app passes `renderLinkPreview`: resting the
+  pointer on a link it knows (a page) shows its card, which opens it, in
+  place of the address with Copy and Edit.
+- **Links to pages**, when the app passes `pageLinks`: `[[` and the start
+  of a title offers the pages it finds (and whatever else the app links to,
+  such as an agent, with a `detail` saying what it is), and "New page" with that title when
+  none has it already (with `pageLinks.create`). The chosen page goes in as
+  a plain Markdown link with its title as the text (`src/pageLinks.ts`), so
+  the page works on GitHub and for agents too; ⌘Z right after gives back
+  what was typed. Not in code.
 - **To-dos**: click the box to tick an item.
 - **Lists**, as in Notion: a list item is a block of its own, with no list
   around it; items side by side read as a list (`src/lists.ts`). An item

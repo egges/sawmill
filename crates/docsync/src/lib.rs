@@ -21,6 +21,7 @@ pub mod import;
 pub mod inbox;
 pub mod json_merge;
 pub mod layout;
+pub mod links;
 mod merge;
 pub mod text_merge;
 pub mod workspace;

@@ -19,6 +19,7 @@ import { type EditorState, TextSelection, type Transaction } from "@milkdown/kit
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { callCommand } from "@milkdown/kit/utils";
 import { emojiState, insertEmoji } from "./emoji.ts";
+import { insertPageLink, pageLinkState } from "./pageLinks.ts";
 import {
   type Block,
   blockAt,
@@ -429,12 +430,12 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
       return this.setBlock(format);
     },
 
-    /** Replaces the "/query" being typed with ":", which opens the emoji menu. */
-    runSlashEmoji(): boolean {
+    /** Replaces the "/query" being typed with `text`: ":" opens the emoji menu, "[[" the page link menu, "" leaves the line empty. */
+    replaceSlash(text: string): boolean {
       const v = view();
       const slash = slashState(v.state);
       if (!slash) return false;
-      v.dispatch(v.state.tr.insertText(":", slash.from, slash.to));
+      v.dispatch(text ? v.state.tr.insertText(text, slash.from, slash.to) : v.state.tr.delete(slash.from, slash.to));
       return true;
     },
 
@@ -444,6 +445,24 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
       const typed = emojiState(v.state);
       if (!typed) return false;
       insertEmoji(v, emoji, typed.from, typed.to);
+      return true;
+    },
+
+    /** Replaces the "[[title" being typed with a link to `href` reading `title`; ⌘Z gives the "[[title" back. */
+    insertPageLink(title: string, href: string): boolean {
+      const v = view();
+      const typed = pageLinkState(v.state);
+      if (!typed) return false;
+      insertPageLink(v, title, href, typed.from, typed.to);
+      return true;
+    },
+
+    /** Puts a link to `href` reading `title` in place of the selection (at the caret). */
+    insertLink(title: string, href: string): boolean {
+      const v = view();
+      const { from, to } = v.state.selection;
+      if (!v.state.doc.resolve(from).parent.isTextblock) return false;
+      insertPageLink(v, title, href, from, to);
       return true;
     },
   };

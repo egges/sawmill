@@ -385,8 +385,9 @@ callouts (`<aside>` blocks) become callouts on import.
   longer shows a callout (#66).
 - An escaped marker (`> \[!NOTE]`, a quote that only looks like a callout)
   is read as a callout, and the escape is lost on save (#69).
-- No way yet to pick an emoji callout type in the editor, and no
-  `[[`-links (both on the roadmap).
+- No way yet to pick an emoji callout type in the editor (on the roadmap).
+- Typing `[[` links to a page with a Markdown link (`[Title](../<id>/page.md)`),
+  not a wiki link: a `[[Page]]` written elsewhere stays text.
 
 ## For developers
 
@@ -402,7 +403,7 @@ callouts (`<aside>` blocks) become callouts on import.
 | Images | `packages/editor/src/images.ts` |
 | Conflict blocks | `packages/editor/src/conflicts.ts`; written by `crates/docsync` (`text_merge.rs`) |
 | Front matter → `meta.json`, Notion import | `crates/docsync/src/import.rs`, `import/callouts.rs` |
-| Page links | `apps/desktop/src/links.ts` |
+| Page links | `apps/desktop/src/links.ts` (opening), `packages/editor/src/pageLinks.ts` (`[[`), `crates/docsync/src/links.rs` (renames, backlinks) |
 | Paragraphs, headings, quotes, dividers, tables, inline marks | Milkdown's CommonMark and GFM presets (`editor.ts`) |
 
 The example pages in `packages/editor/test/pages/` and their first-save

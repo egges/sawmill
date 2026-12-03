@@ -69,17 +69,25 @@ export function emojiTyped(before: string): EmojiTyped | null {
   };
 }
 
-/** The ":name" or emoticon being typed at the caret in the page, outside code. */
-export function emojiState(state: EditorState): EmojiTyped | null {
+/**
+ * The text of the caret's line up to the caret, and the position it starts
+ * at, for what's being typed there (an emoji's name, a page link); null in
+ * code or with a selection.
+ */
+export function textBeforeCaret(state: EditorState): { text: string; start: number } | null {
   const { $from, empty } = state.selection;
   // Inline code doesn't reach past its end (`inclusive: false`): look at the text before the caret.
   const inCode = $from.parent.type.spec.code || $from.nodeBefore?.marks.some((m) => m.type.spec.code);
   if (!empty || !$from.parent.isTextblock || inCode) return null;
   // Leaf nodes (images, line breaks) count as one character, so offsets stay positions.
-  const typed = emojiTyped($from.parent.textBetween(0, $from.parentOffset, undefined, "￼"));
-  if (!typed) return null;
-  const start = $from.start();
-  return { ...typed, from: start + typed.from, to: start + typed.to };
+  return { text: $from.parent.textBetween(0, $from.parentOffset, undefined, "￼"), start: $from.start() };
+}
+
+/** The ":name" or emoticon being typed at the caret in the page, outside code. */
+export function emojiState(state: EditorState): EmojiTyped | null {
+  const caret = textBeforeCaret(state);
+  const typed = caret && emojiTyped(caret.text);
+  return typed && { ...typed, from: caret.start + typed.from, to: caret.start + typed.to };
 }
 
 /**

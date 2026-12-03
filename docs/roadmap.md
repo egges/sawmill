@@ -251,11 +251,11 @@ an agent in one space uses what another makes
       one in `.docsync/`. ⌘K, the AI chat and agents (through an MCP tool)
       all use it. Which model makes the index, and whether it runs on the
       device, is still to decide.
-- [ ] **Links between pages.** Typing `[[` opens a menu of pages, filtered as
-      you type, and inserts a normal Markdown link to the page's id
-      (`[Title](../<id>/page.md)`, the format `links.ts` already reads), so
-      links still work on GitHub, in other editors and for agents, and
-      survive renames. "Create page …" when nothing matches.
+- [x] **Links between pages.** `[[` and a title links to a page (or makes
+      one), an agent or a skill; notes and skills link to pages too; "/page"
+      makes a linked page and opens it, and a link that reads the old name
+      of a page, agent or skill follows a rename, wherever it's made (#232,
+      PR #235).
 - [ ] **Backlinks.** "Linked from N pages" at the bottom of each page, with
       the sentence around each link. A reverse link index next to the search
       index in `.docsync/`. Later: unlinked mentions (the title as plain text,

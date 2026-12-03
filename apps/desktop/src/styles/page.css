@@ -325,3 +325,20 @@
 .version .button {
   align-self: flex-start;
 }
+
+/* Resting the pointer on a link to a page, an agent or a skill: what it
+   goes to, in place of its address (LinkPreview.tsx). */
+.link-preview { display: flex; flex-direction: column; gap: 4px; }
+.link-preview-head { display: flex; align-items: center; gap: 8px; }
+.link-preview-icon { display: inline-grid; place-items: center; width: 20px; flex: none; color: var(--muted); }
+.link-preview-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-preview-where { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-preview-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  min-height: 1.4em;
+  font-size: 13px;
+  color: var(--muted);
+}

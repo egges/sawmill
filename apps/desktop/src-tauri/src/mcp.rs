@@ -228,8 +228,10 @@ fn instructions(workspace: &str) -> String {
          A page's text is GitHub Flavored Markdown, with these rules:\n\
          - The page's name goes in its title, not in a heading or front matter at the top of its \
          text.\n\
-         - Link to another page as [Title](../<page id>/page.md). [[Wiki links]], ==highlights== \
-         and math ($x$) aren't drawn: they show as typed.\n\
+         - Link to another page as [Title](../<page id>/page.md). A link to \
+         `…/agents/<agent id>/notes.md` is an agent, and to \
+         `…/agents/<agent id>/skills/<skill id>/SKILL.md` one of its skills. [[Wiki links]], \
+         ==highlights== and math ($x$) aren't drawn: they show as typed.\n\
          - A callout is a quote whose first line holds only its marker: `> [!NOTE]`, `> [!TIP]`, \
          `> [!IMPORTANT]`, `> [!WARNING]` or `> [!CAUTION]`; or, for a grey one with its own \
          icon, an emoji (`> [!💡]`) or one of the app's icons (`> [!fluent:<name>]`).\n\

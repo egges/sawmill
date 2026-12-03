@@ -14,6 +14,8 @@ import { type AgentDetails, aiApi, errorText, failed } from "./api.ts";
 import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
+import { type Linkable, usePageLinks } from "./pageLinks.tsx";
+import { useLinkPreview } from "./LinkPreview.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { renderCalloutIconPicker } from "./IconPicker.tsx";
 import { iconPicture, useFindEmoji } from "./icons.ts";
@@ -41,6 +43,8 @@ interface AgentDocViewProps {
   onOpen: (doc: AgentDoc) => void;
   onOpenLink: (href: string) => void;
   onError: (message: string) => void;
+  /** What "[[" links to. */
+  linkable: Linkable;
 }
 
 /** The text the editor holds: a skill's instructions or the notes. */
@@ -80,6 +84,7 @@ function LoadedDoc({
   onChanged,
   onOpenLink,
   onError,
+  linkable,
 }: AgentDocViewProps & { doc: SkillDoc; details: AgentDetails; initial: string }) {
   const agents = useSpace().agents;
   const skill = details.skills.find((s) => s.id === doc.id);
@@ -114,6 +119,8 @@ function LoadedDoc({
         onChanged={onChanged}
         onGone={() => setGone(true)}
         onOpenLink={onOpenLink}
+        onError={onError}
+        linkable={linkable}
       />
       {skill && skill.files.length > 0 && (
         <section className="agent-skill-files">
@@ -139,6 +146,8 @@ export function AgentTextEditor({
   onChanged,
   onGone,
   onOpenLink,
+  onError,
+  linkable,
 }: {
   agent: string;
   doc: TextDoc;
@@ -151,13 +160,15 @@ export function AgentTextEditor({
   /** The skill or agent was removed meanwhile: the latest edits weren't saved. */
   onGone: () => void;
   onOpenLink: (href: string) => void;
-}) {
+} & Pick<AgentDocViewProps, "onError" | "linkable">) {
   const api = useSpace();
   const agents = api.agents;
   // Whether anything was written: a skill left changed gets its lines written again.
   const changed = useRef(false);
   const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
   const findEmoji = useFindEmoji();
+  const pageLinks = usePageLinks(doc.kind === "skill" ? { agent, skill: doc.id } : { agent }, linkable, onError);
+  const linkPreview = useLinkPreview(linkable);
 
   const [saver] = useState(
     () =>
@@ -205,6 +216,8 @@ export function AgentTextEditor({
       onOpenLink={onOpenLink}
       writer={writer}
       findEmoji={findEmoji}
+      pageLinks={pageLinks}
+      renderLinkPreview={linkPreview}
       renderIconPicker={renderCalloutIconPicker}
       iconPicture={iconPicture}
     />

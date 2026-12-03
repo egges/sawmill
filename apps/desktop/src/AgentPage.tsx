@@ -7,6 +7,7 @@
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { type AgentDetails, type WorkspaceInfo, failed } from "./api.ts";
+import type { Linkable } from "./pageLinks.tsx";
 import { AgentTextEditor } from "./AgentDocView.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
@@ -25,9 +26,11 @@ interface AgentPageProps {
   onChanged: () => void;
   onOpenLink: (href: string) => void;
   onError: (message: string) => void;
+  /** What "[[" in the notes links to. */
+  linkable: Linkable;
 }
 
-export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLink, onError }: AgentPageProps) {
+export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLink, onError, linkable }: AgentPageProps) {
   const agents = useSpace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
@@ -91,6 +94,8 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
         onChanged={onChanged}
         onGone={() => setGone(true)}
         onOpenLink={onOpenLink}
+        onError={onError}
+        linkable={linkable}
       />
     </article>
   );

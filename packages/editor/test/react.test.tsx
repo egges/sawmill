@@ -496,6 +496,36 @@ test("resting on a link shows a box to copy or edit it; editing can change the t
   expect(container.querySelector(".page-link-popover")).toBeNull();
 });
 
+test("a link the app previews shows its preview instead of the address, and opens on a click", async () => {
+  container = document.createElement("div");
+  document.body.append(container);
+  const opened: string[] = [];
+  const preview = (href: string) => (href.endsWith("page.md") ? <span className="card">The plan</span> : null);
+  await act(async () => {
+    createRoot(container).render(
+      <PageEditorView markdown={"See [Plan](../p1/page.md) and [docs](https://x.org).\n"} renderLinkPreview={preview} onOpenLink={(h) => opened.push(h)} />,
+    );
+  });
+  await act(async () => {});
+  const hover = async (index: number) => {
+    await act(async () => {
+      container.querySelectorAll(".ProseMirror a")[index].dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    return container.querySelector<HTMLElement>(".page-link-popover")!;
+  };
+
+  let box = await hover(0);
+  expect(box.querySelector(".card")?.textContent).toBe("The plan");
+  expect(box.querySelector(".page-link-address")).toBeNull();
+  expect(box.querySelector('[aria-label="Edit link"]')).toBeNull();
+  await act(() => box.querySelector("button")!.click());
+  expect(opened).toEqual(["../p1/page.md"]);
+
+  box = await hover(1);
+  expect(box.querySelector(".page-link-address")?.textContent).toBe("https://x.org");
+});
+
 test("the link box saves addresses that aren't full URLs", async () => {
   const editor = await mount("See [docs](www.example.com) here.\n");
   const link = container.querySelector<HTMLAnchorElement>(".ProseMirror a")!;
@@ -1300,5 +1330,102 @@ describe("callout icon picker", () => {
     expect(picker.icon).toBe("🎬");
     await act(() => picker.onPick(null)); // Remove
     expect(editor.save()).toBe("> [!NOTE]\n> Text.\n");
+  });
+});
+
+describe("the page link menu", () => {
+  const PAGES = [
+    { title: "Road map", href: "../road/page.md" },
+    { title: "Reading list", href: "../reading/page.md" },
+    { title: "Hiring plan", href: "../hiring/page.md" },
+  ];
+  const options = () => [...container.querySelectorAll(".page-link-menu [role=option]")].map((o) => o.textContent);
+  let created: string[];
+  let opened: string[];
+
+  async function mountWithPages(markdown: string): Promise<PageEditor> {
+    created = [];
+    opened = [];
+    const pageLinks = {
+      find: (query: string) => PAGES.filter((p) => p.title.toLowerCase().includes(query.toLowerCase())),
+      create: async (title: string) => {
+        created.push(title);
+        return "../new/page.md";
+      },
+    };
+    container = document.createElement("div");
+    document.body.append(container);
+    let editor!: PageEditor;
+    await act(async () => {
+      createRoot(container).render(<PageEditorView markdown={markdown} pageLinks={pageLinks} onOpenLink={(href) => opened.push(href)} onReady={(ed) => (editor = ed)} />);
+    });
+    await act(async () => {});
+    const { view } = editor;
+    await act(() => {
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+    });
+    return editor;
+  }
+  const type = (editor: PageEditor, text: string) => act(() => editor.view.dispatch(editor.view.state.tr.insertText(text)));
+
+  test("offers every page after [[, fewer as a title is typed, and links the chosen one", async () => {
+    const editor = await mountWithPages("See\n");
+    await type(editor, " [[");
+    expect(options()).toEqual(["Road map", "Reading list", "Hiring plan"]);
+    await type(editor, "r");
+    expect(options()).toEqual(["Road map", "Reading list", "Hiring plan", "New page “r”"]);
+    await type(editor, "ead");
+    expect(options()).toEqual(["Reading list", "New page “read”"]);
+    await press(editor, "Enter");
+    expect(container.querySelector(".page-link-menu")).toBeNull();
+    expect(editor.save()).toBe("See [Reading list](../reading/page.md)\n");
+  });
+
+  test("New page makes one with the typed title and links to it; none when a page has that title", async () => {
+    const editor = await mountWithPages("See\n");
+    await type(editor, " [[Road map");
+    expect(options()).toEqual(["Road map"]);
+    await type(editor, "s");
+    expect(options()).toEqual(["New page “Road maps”"]);
+    await act(async () => void (await press(editor, "Enter")));
+    expect(created).toEqual(["Road maps"]);
+    expect(editor.save()).toBe("See [Road maps](../new/page.md)\n");
+  });
+
+  const slashLabels = () => [...container.querySelectorAll(".page-slash-menu .page-menu-label")].map((o) => o.textContent);
+  const slash = (editor: PageEditor, query: string) => {
+    const { view } = editor;
+    return act(() => view.dispatch(view.state.tr.insertText(query, view.state.selection.from - 1, view.state.selection.from)));
+  };
+
+  test("the slash menu's Link to page opens the menu of pages", async () => {
+    const editor = await mountWithPages("Intro.\n\nx\n");
+    await slash(editor, "/link");
+    expect(slashLabels()).toEqual(["Link to page"]);
+    await press(editor, "Enter");
+    expect(options()).toEqual(["Road map", "Reading list", "Hiring plan"]);
+    await type(editor, "hir");
+    await press(editor, "Enter");
+    expect(editor.save()).toBe("Intro.\n\n[Hiring plan](../hiring/page.md)\n");
+  });
+
+  test("the slash menu's Page makes a page, links to it on the line and opens it", async () => {
+    const editor = await mountWithPages("Intro.\n\nx\n");
+    await slash(editor, "/page");
+    expect(slashLabels()).toEqual(["Page", "Link to page"]);
+    await act(async () => void (await press(editor, "Enter")));
+    expect(created).toEqual([""]);
+    expect(editor.save()).toBe("Intro.\n\n[Untitled](../new/page.md)\n");
+    expect(opened).toEqual(["../new/page.md"]);
+  });
+
+  test("Escape closes it until the [[ is gone", async () => {
+    const editor = await mountWithPages("See\n");
+    await type(editor, " [[ro");
+    await press(editor, "Escape");
+    expect(container.querySelector(".page-link-menu")).toBeNull();
+    await type(editor, "a");
+    expect(container.querySelector(".page-link-menu")).toBeNull();
   });
 });

@@ -30,7 +30,8 @@ use serde_json::{Map, Value, json};
 use crate::commands::{CmdResult, text};
 use crate::page_properties::{self, Kind, Properties};
 use crate::tree::PageSummary;
-use crate::{databases, links, search, tree};
+use crate::{databases, search, tree};
+use docsync::links;
 
 pub use itself::{For, NEW_AGENT};
 

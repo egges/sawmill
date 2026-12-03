@@ -31,6 +31,7 @@ import { type ItemAnswer, type ItemRef, Held, allItems, byAgent, chatAbout, same
 import { InboxView } from "./InboxView.tsx";
 import { log } from "./devlog.ts";
 import { PagePeek } from "./PagePeek.tsx";
+import type { Linkable } from "./pageLinks.tsx";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
 import { linkTarget } from "./links.ts";
 import type { PageMove } from "./pageMoves.ts";
@@ -63,6 +64,10 @@ import {
 
 /** The least room the page keeps when the chat beside it is widened. */
 const PAGE_ROOM = 420;
+
+// The same empty lists every time, so what depends on them isn't redone.
+const NO_PAGES: PageSummary[] = [];
+const NO_AGENTS: AgentSummary[] = [];
 
 /** The page open in the middle, and the space it's in. */
 interface Selected {
@@ -642,7 +647,7 @@ function WorkspaceView({
     }
   };
   const openDisplay = display && display.id === selectedPage ? display.display : null;
-  const shownPages = currentPages ?? [];
+  const shownPages = currentPages ?? NO_PAGES;
   // Every open space's Inbox items in one list, without those whose answer is on its way.
   const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
     (item) => !heldAnswers.some((answer) => sameItem(answer, item)),
@@ -671,10 +676,20 @@ function WorkspaceView({
     else void create(current.path, null, action.title);
   };
 
-  const openLink = (href: string) => {
-    const target = linkTarget(href, shownPages);
+  // What "[[" links to in the current space. One object, as the editors read it once per change.
+  const shownAgents = currentAgents ?? NO_AGENTS;
+  const linkable = useMemo<Linkable>(
+    () => ({ pages: shownPages, agents: shownAgents, onPageCreated: reloadCurrent }),
+    [shownPages, shownAgents, reloadCurrent],
+  );
+
+  const openLink = async (href: string) => {
+    let target = linkTarget(href, shownPages, shownAgents);
+    // A page made a moment ago ("/page" in the editor, or by an agent) that the list doesn't have yet.
+    if (target.kind === "none" && /\/page\.md([?#]|$)/.test(href)) target = linkTarget(href, await reload(current.path), shownAgents);
     log("info", "ui", `Link clicked: ${href} (${target.kind})`);
     if (target.kind === "page") void select(current.path, target.id);
+    else if (target.kind === "agent") void selectAgent(current.path, target.agent, target.skill ? { kind: "skill", id: target.skill } : undefined);
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
@@ -819,6 +834,7 @@ function WorkspaceView({
                 onOpen={(doc) => setOpenAgent({ ...openAgent, doc })}
                 onOpenLink={openLink}
                 onError={setError}
+                linkable={linkable}
               />
             ) : openAgent && openAgent.space === current.path ? (
               <AgentPage
@@ -833,6 +849,7 @@ function WorkspaceView({
                 onChanged={agentChanged}
                 onOpenLink={openLink}
                 onError={setError}
+                linkable={linkable}
               />
             ) : selectedPage ? (
               <PageView
@@ -855,6 +872,7 @@ function WorkspaceView({
                 onOpenPage={openRow}
                 onPeekPage={peekRow}
                 reader={reader}
+                linkable={linkable}
               />
             ) : listed && (
               <div className="empty">
@@ -873,6 +891,7 @@ function WorkspaceView({
               slide={peekSlide}
               diskVersion={diskVersion}
               reader={reader}
+              linkable={linkable}
               onOpenLink={openLink}
               onRenamed={reloadCurrent}
               onError={setError}

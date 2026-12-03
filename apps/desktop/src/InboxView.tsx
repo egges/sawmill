@@ -10,11 +10,12 @@
 // keyboard (`keyAction` in inbox.ts). An answer or "Done" takes the item
 // out of the Inbox, on every device.
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, FileText, Inbox, MessageSquare, Send } from "lucide-react";
+import { Check, ChevronLeft, Inbox, MessageSquare, Send } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { answerHtml } from "./chat.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
-import { AgentIcon, PageIcon } from "./IconPicker.tsx";
+import { AgentIcon } from "./IconPicker.tsx";
+import { PageSummaryIcon } from "./PageTree.tsx";
 import { Card, DecisionView, type From } from "./InboxCard.tsx";
 import {
   type InboxAction,
@@ -276,7 +277,7 @@ function ItemView({
             <dd className="inbox-about">
               {about.map((page) => (
                 <button key={page.id} className="chat-page" title={`Open “${page.title || "Untitled"}”`} onClick={() => onOpenPage(page.id)}>
-                  {page.icon ? <PageIcon icon={page.icon} page={page.id} size={13} /> : <FileText size={13} aria-hidden />}
+                  <PageSummaryIcon page={page} size={14} />
                   <span>{page.title || "Untitled"}</span>
                 </button>
               ))}

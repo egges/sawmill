@@ -70,3 +70,9 @@ test("a page with an icon shows it", () => {
   expect(titles.results.map((r) => r.pageIcon)).toEqual([{ space: "/work", page: "r", icon: "🚀" }, undefined]);
   expect(text.results[0].pageIcon).toEqual({ space: "/work", page: "r", icon: "🚀" });
 });
+
+test("a database page found by its title shows as a database", () => {
+  const space = { path: "/work", name: "Work", pages: [page("a", "Alpha"), { ...page("d", "Deals"), kind: "database" as const }] };
+  const icons = searchSections([space], "", {})[0].results.map((r) => [r.title, r.icon]);
+  expect(icons).toEqual([["Alpha", "page"], ["Deals", "database"]]);
+});
