@@ -7,6 +7,15 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.6.1 — 3 December 2026
+
+- **Join a space in a GitHub organization.** When you join a space from GitHub, choose your account or one of your organizations, and see that one's spaces.
+- Signing in with GitHub no longer asks you to install Sawmill on your own account when your organization already has it.
+- Joining finds spaces in organizations with many repositories.
+- When a space can't sync because Sawmill can't reach its repository, the message says why and takes you to the page on GitHub that fixes it.
+- Deleting a space from this device never offers to delete an organization's repository.
+- Plus smaller improvements to wording, and fixes.
+
 ## 0.6.0 — 3 December 2026
 
 - **Links between pages.** Type `[[` and a title to link to a page, agent or skill, or pick "Page" in the slash menu to make a subpage and link to it. Links keep working when what they point to is renamed, and resting on one shows a preview.
