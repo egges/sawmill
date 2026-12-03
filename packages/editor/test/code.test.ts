@@ -430,15 +430,6 @@ describe("editing like a code editor", () => {
     });
   });
 
-  test("Mod-] and Mod-[ indent the line wherever the cursor is", async () => {
-    await block("js", "a|b", (view, result) => {
-      press(view, "]", { ctrlKey: true });
-      expect(result()).toBe("  a|b");
-      press(view, "[", { ctrlKey: true });
-      expect(result()).toBe("a|b");
-    });
-  });
-
   test("Up on the first line of a block at the top adds a line before it", async () => {
     await withEditor("```\nx\n```\n", (editor, view) => {
       cursorAt(view, codeStart(view));

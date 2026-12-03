@@ -316,8 +316,8 @@ const backspace: Command = (state, dispatch) => {
 const listKeymap = $useKeymap("pageLists", {
   NewItem: { shortcuts: "Enter", priority: 60, command: () => enter },
   ToText: { shortcuts: "Backspace", priority: 60, command: () => backspace },
-  Indent: { shortcuts: ["Tab", "Mod-]"], priority: 60, command: () => indent },
-  Outdent: { shortcuts: ["Shift-Tab", "Mod-["], priority: 60, command: () => outdent },
+  Indent: { shortcuts: "Tab", priority: 60, command: () => indent },
+  Outdent: { shortcuts: "Shift-Tab", priority: 60, command: () => outdent },
 });
 
 /**

@@ -26,6 +26,7 @@ import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { ask, message } from "./Dialogs.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { favoritePages } from "./favorites.ts";
+import { type Place, NO_HISTORY, step as stepHistory, visit } from "./history.ts";
 import { importNotice } from "./importing.ts";
 import { type ItemAnswer, type ItemRef, Held, allItems, byAgent, chatAbout, sameItem } from "./inbox.ts";
 import { InboxView } from "./InboxView.tsx";
@@ -447,7 +448,8 @@ function WorkspaceView({
     setSelected(null);
     setOpenAgent(null);
     if (item) setChosenSpace(item.space);
-    setInbox({ item });
+    // Only what says which item it is: the history compares places.
+    setInbox({ item: item && { space: item.space, agent: item.agent, id: item.id } });
   };
   const openItem = useCallback((item: ItemRef | null) => void openInbox(item), []);
 
@@ -655,6 +657,49 @@ function WorkspaceView({
   // The row on show as a page, if it is one, and the database page it belongs to.
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
+  // Back and forward through the places shown in the middle. A skill being
+  // made isn't one: going back to it would start another.
+  const shownPlace: Place | null = inbox
+    ? { kind: "inbox", item: inbox.item }
+    : openAgent && openAgent.space === current.path
+      ? openAgent.doc?.kind === "new"
+        ? null
+        : { kind: "agent", space: openAgent.space, agent: openAgent.agent, ...(openAgent.doc && { doc: openAgent.doc }) }
+      : selected && { kind: "page", space: selected.space, page: selected.page };
+  const [history, setHistory] = useState(NO_HISTORY);
+  const shownKey = JSON.stringify(shownPlace);
+  useEffect(() => {
+    if (shownPlace) setHistory((now) => visit(now, shownPlace));
+  }, [shownKey]);
+  const stillThere = (place: Place) =>
+    place.kind === "page"
+      ? !!pages[place.space]?.some((p) => p.id === place.page)
+      : place.kind === "agent"
+        ? !!agents[place.space]?.some((a) => a.id === place.agent)
+        : !place.item || shownInbox.some((item) => sameItem(item, place.item!));
+  const backTo = stepHistory(history, -1, shownPlace, stillThere);
+  const forwardTo = stepHistory(history, 1, shownPlace, stillThere);
+  const goTo = (at: number | null) => {
+    if (at === null) return;
+    const place = history.places[at];
+    setHistory((now) => ({ ...now, at }));
+    if (place.kind === "page") void select(place.space, place.page);
+    else if (place.kind === "agent") void selectAgent(place.space, place.agent, place.doc);
+    else void openInbox(place.item);
+  };
+  // The mouse's back and forward buttons.
+  const goBy = useRef((_by: -1 | 1) => {});
+  goBy.current = (by) => goTo(by < 0 ? backTo : forwardTo);
+  useEffect(() => {
+    const onMouse = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      goBy.current(event.button === 3 ? -1 : 1);
+    };
+    window.addEventListener("mouseup", onMouse);
+    return () => window.removeEventListener("mouseup", onMouse);
+  }, []);
+
   const step = (by: 1 | -1) => {
     const order = displayOrder(shownPages.filter((p) => p.kind !== "row"));
     if (!order.length) return;
@@ -705,6 +750,8 @@ function WorkspaceView({
     newSubpage: selectedPage ? () => void create(current.path, selectedPage) : undefined,
     previousPage: () => step(-1),
     nextPage: () => step(1),
+    back: dialog ? undefined : () => goTo(backTo),
+    forward: dialog ? undefined : () => goTo(forwardTo),
     deletePage: selectedPage ? () => void page.current?.remove() : undefined,
     syncNow: () => {
       log("info", "ui", "Save and sync requested from the keyboard");
@@ -782,6 +829,8 @@ function WorkspaceView({
         />
         <main className="main">
           <PageTitleBar
+            onBack={backTo === null ? undefined : () => goTo(backTo)}
+            onForward={forwardTo === null ? undefined : () => goTo(forwardTo)}
             trail={selectedPage ? trail(shownPages, selectedPage) : []}
             draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
             sidebarHidden={sidebar.hidden}
