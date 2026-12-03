@@ -109,11 +109,6 @@ const indent: Command = (state, dispatch) => {
   return indentLines(state, dispatch, code);
 };
 
-const indentLine: Command = (state, dispatch) => {
-  const code = inCode(state);
-  return !!code && indentLines(state, dispatch, code);
-};
-
 const dedent: Command = (state, dispatch) => {
   const code = inCode(state);
   if (!code) return false;
@@ -296,8 +291,7 @@ const key = (shortcuts: string | string[], command: Command) => ({ shortcuts, pr
 export const codeKeymap = $useKeymap("pageCodeBlock", {
   Newline: key(["Enter", "Shift-Enter"], newline),
   Indent: key("Tab", indent),
-  Dedent: key(["Shift-Tab", "Mod-["], dedent),
-  IndentLine: key("Mod-]", indentLine),
+  Dedent: key("Shift-Tab", dedent),
   Backspace: key("Backspace", backspace),
   Home: key(["Home", "Meta-ArrowLeft"], home(false)),
   SelectHome: key(["Shift-Home", "Shift-Meta-ArrowLeft"], home(true)),

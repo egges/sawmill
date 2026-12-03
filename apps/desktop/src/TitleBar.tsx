@@ -5,7 +5,7 @@
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
 import { Fragment, type ReactNode } from "react";
-import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2 } from "lucide-react";
 import type { PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
@@ -52,10 +52,12 @@ export function ChatTitleBar({ title, floating, children }: { title: ReactNode; 
 }
 
 /**
- * Over the page: where it is in the page tree, and what can be done with it.
- * With the sidebar hidden it also has a search button.
+ * Over the page: back and forward, where it is in the page tree, and what
+ * can be done with it. With the sidebar hidden it also has a search button.
  */
 export function PageTitleBar({
+  onBack,
+  onForward,
   trail,
   draftTitle,
   sidebarHidden,
@@ -67,6 +69,9 @@ export function PageTitleBar({
   display,
   onDisplayChange,
 }: {
+  /** To the place shown before, or after going back; undefined when there's none. */
+  onBack?: () => void;
+  onForward?: () => void;
   /** The open page and its ancestors, outermost first; empty with no page open. */
   trail: PageSummary[];
   /** The open page's title as it's being typed, before it's saved. */
@@ -89,6 +94,12 @@ export function PageTitleBar({
           <Search size={15} />
         </button>
       )}
+      <button className="icon-button" title={tip("Back", "back")} aria-label="Back" disabled={!onBack} onClick={onBack}>
+        <ArrowLeft size={15} />
+      </button>
+      <button className="icon-button" title={tip("Forward", "forward")} aria-label="Forward" disabled={!onForward} onClick={onForward}>
+        <ArrowRight size={15} />
+      </button>
       <nav className="breadcrumb" aria-label="Page location">
         {trail.map((page, i) => {
           const last = i === trail.length - 1;

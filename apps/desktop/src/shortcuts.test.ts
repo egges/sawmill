@@ -34,6 +34,13 @@ describe("matches", () => {
     ).toBe(true);
   });
 
+  test("⌘[ and ⌘] go back and forward, whatever the bracket keys type", () => {
+    expect(matches(SHORTCUTS.back.keys, press({ code: "BracketLeft", key: "[", meta: true }), true)).toBe(true);
+    // A German layout types "ü" there.
+    expect(matches(SHORTCUTS.forward.keys, press({ code: "BracketRight", key: "+", meta: true }), true)).toBe(true);
+    expect(keysLabel(SHORTCUTS.back.keys, true)).toBe("⌘[");
+  });
+
   test("no two shortcuts share keys", () => {
     const keys = Object.values(SHORTCUTS).map((s) => s.keys);
     expect(new Set(keys).size).toBe(keys.length);

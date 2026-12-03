@@ -10,6 +10,8 @@ export const SHORTCUTS = {
   newSubpage: { keys: "mod+shift+n", label: "New page inside this one" },
   previousPage: { keys: "mod+alt+arrowup", label: "Previous page" },
   nextPage: { keys: "mod+alt+arrowdown", label: "Next page" },
+  back: { keys: "mod+[", label: "Back" },
+  forward: { keys: "mod+]", label: "Forward" },
   deletePage: { keys: "mod+shift+backspace", label: "Delete page" },
   togglePeek: { keys: "mod+shift+enter", label: "Database row: side peek or full page" },
   syncNow: { keys: "mod+s", label: "Save and sync now" },
@@ -86,6 +88,8 @@ function keyOf(event: KeyboardEvent): string {
   if (code === "Slash") return "/";
   if (code === "Backslash") return "\\";
   if (code === "Comma") return ",";
+  if (code === "BracketLeft") return "[";
+  if (code === "BracketRight") return "]";
   return event.key.toLowerCase();
 }
 
