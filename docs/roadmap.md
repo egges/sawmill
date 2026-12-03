@@ -455,14 +455,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       images as blocks; pasted Markdown becomes blocks too, and ⌘⇧V pastes
       plain text. Pasting a link over selected text makes it a link.
 - [x] **Side peek.** (#162, PR #164)
-- [ ] **Trash.** (#241) Deleting a page (or a database page with its rows) puts
-      it in a Trash at the bottom of the sidebar instead of removing it for
-      good, with "Restore" and "Delete forever". The AI chat can't delete
-      pages until this exists (step 4). Git
-      already keeps the deleted files, so the Trash can list deletions from
-      the history and restore a page from the last version before it was
-      deleted, with its subpages and `assets/`, back under its old parent
-      (or at the top level if that's gone too).
+- [x] **Trash.** (#241, PR #242)
 - [ ] **Navigation rules.** Decide, in one place, where the window goes when
       what it shows goes away: a page, skill or agent deleted here, by an
       agent or on another device, a workspace closed, an Inbox item
