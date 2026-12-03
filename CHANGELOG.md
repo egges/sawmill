@@ -7,6 +7,18 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.6.0 — 3 December 2026
+
+- **Links between pages.** Type `[[` and a title to link to a page, agent or skill, or pick "Page" in the slash menu to make a subpage and link to it. Links keep working when what they point to is renamed, and resting on one shows a preview.
+- **Backlinks.** Every page, agent and skill ends with "Linked from …": what links to it, with the sentence around each link.
+- **Trash.** Deleted pages, databases, rows, skills and agents go to the Trash at the bottom of the sidebar, where you can restore them or delete them forever. Agents can use the Trash too.
+- **Back and forward.** Go back and forward through what you opened with the arrows in the title bar, ⌘[ and ⌘], or your mouse's side buttons.
+- **Spaces in a GitHub organization.** Create a new space, or move one to GitHub, in an organization as well as on your own account.
+- Choose the repository's name when a space goes on GitHub, and setting up where a space is kept is now one simple form.
+- A refined logo and app icon.
+- In lists and code blocks, Tab and Shift+Tab indent and outdent, as in Notion.
+- Plus smaller improvements to style, wording, keyboard shortcuts and security, and fixes.
+
 ## 0.5.0 — 2 December 2026
 
 - **Agents.** Talk to Sawyer, the built-in assistant, or to one of your space's agents in the AI chat. Make a new agent by telling it what it should do, and ask it to change itself as you work. Several chats can answer at once.
