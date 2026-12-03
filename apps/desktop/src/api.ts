@@ -294,7 +294,7 @@ export interface DeletionInfo {
   name: string;
   path: string;
   remote: string | null;
-  /** "owner/repo" when the remote is a GitHub repo the app could delete. */
+  /** "owner/repo" when the remote is a GitHub repo on the user's own account that the app could delete. */
   githubRepo: string | null;
   /** Work that isn't on the remote (or no remote): deleting would lose it. */
   unsynced: boolean;

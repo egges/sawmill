@@ -1,5 +1,7 @@
 // Telling remotes apart on the frontend, as `cloud.rs` does on the Rust side.
 
+import type { GitHubAccess } from "./api.ts";
+
 /** Whether a remote is a `.docsync` folder on this device (as in `cloud::is_folder_remote`). */
 export function isFolderRemote(url: string | null): boolean {
   if (!url) return false;
@@ -32,22 +34,33 @@ export function isGitHubRemote(url: string | null): boolean {
   return !!url && /^https:\/\/github\.com\//i.test(url.trim());
 }
 
+/** The account a GitHub remote's repository is on: "acme" for `https://github.com/acme/notes.git`. */
+export function githubOwner(url: string | null): string | null {
+  return url?.trim().match(/^https:\/\/github\.com\/([^/]+)\//i)?.[1] ?? null;
+}
+
 /** What to tell someone whose remote refused this device, and what they can do about it. */
 interface AccessAdvice {
   /** For the sync bar. */
   label: string;
   text: string;
-  /** "signIn" when signing in with GitHub would help. */
-  action: "signIn" | null;
+  /** "signIn" when signing in with GitHub would help; a page on GitHub when changing a setting there would. */
+  action: "signIn" | { label: string; url: string } | null;
 }
 
 /**
- * Advice for a sync the remote refused (`noAccess`): not signed in, an
- * account without access, or a repository that's gone. GitHub says "not
- * found" for a private repository an account can't see, so a missing one
- * and one without access look the same.
+ * Advice for a sync the remote refused (`noAccess`): not signed in, Sawmill
+ * not installed or not given the repository on the account it's on (the
+ * user's own or an organization), an account without access, or a
+ * repository that's gone. GitHub says "not found" for a private repository
+ * an account can't see, so a missing one and one without access look the
+ * same. `access` is where Sawmill is installed, once known.
  */
-export function accessAdvice(remote: string | null, login: string | null): AccessAdvice {
+export function accessAdvice(
+  remote: string | null,
+  login: string | null,
+  access: GitHubAccess | null = null,
+): AccessAdvice {
   if (!isGitHubRemote(remote)) {
     return {
       label: "Can't sync",
@@ -61,6 +74,34 @@ export function accessAdvice(remote: string | null, login: string | null): Acces
       text: "This workspace is kept on GitHub, and this device isn't signed in. Changes are saved here and sync once you sign in.",
       action: "signIn",
     };
+  }
+  const owner = githubOwner(remote);
+  const saved = "Changes are saved on this device.";
+  if (access && owner) {
+    const org = access.organizations.find((o) => o.login.toLowerCase() === owner.toLowerCase());
+    const own = owner.toLowerCase() === login.toLowerCase();
+    if (own && !access.installed) {
+      return {
+        label: "Can't sync",
+        text: `Sawmill isn't installed on your GitHub account, so it can't reach this workspace's repository. ${saved}`,
+        action: { label: "Install on GitHub…", url: access.manageUrl },
+      };
+    }
+    const chose = own ? !access.allRepositories && "you chose" : org && !org.allRepositories && `chosen in ${org.login}`;
+    if (chose) {
+      return {
+        label: "Can't sync",
+        text: `Sawmill only reaches the repositories ${chose} on GitHub, and this workspace's may not be one of them. ${saved}`,
+        action: { label: "Choose repositories…", url: own ? access.manageUrl : org!.manageUrl },
+      };
+    }
+    if (!own && !org) {
+      return {
+        label: "Can't sync",
+        text: `Sawmill may not be installed on ${owner} on GitHub. If ${owner} is an organization, an owner can install it there, or approve your request to. ${saved}`,
+        action: { label: "Install Sawmill there…", url: access.installUrl },
+      };
+    }
   }
   return {
     label: "Can't sync",

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cloudNames, joinable, joinableInCloud, otherWorkspaces, repoName } from "./Welcome.tsx";
+import { cloudNames, joinable, joinableInCloud, otherWorkspaces, repoName, workspacesOn } from "./Welcome.tsx";
 
 test("the welcome screen offers the known workspaces that aren't open", () => {
   const open = { path: "a", name: "a", icon: null, device: "Laptop", deviceId: "1", person: null, personId: null, favorites: [], remote: null, keptIn: null, insideCloud: null, movedTo: null };
@@ -38,4 +38,13 @@ test("a repository name is made from the workspace name as the backend does", ()
   expect(repoName("???")).toBe("notes");
   expect(repoName("v1.2_final")).toBe("v1.2_final");
   expect(repoName("-.notes.-")).toBe("notes");
+});
+
+test("joining from GitHub lists the chosen owner's workspaces", () => {
+  const remote = (fullName: string) => ({ fullName, name: fullName, cloneUrl: `https://github.com/${fullName}.git` });
+  const found = [remote("ada/Notes"), remote("Acme/Handbook"), remote("acme/Sales"), remote("bob/Shared")];
+  expect(workspacesOn(found, "acme", ["Acme"]).map((r) => r.fullName)).toEqual(["Acme/Handbook", "acme/Sales"]);
+  // The user's own, and those others shared with them.
+  expect(workspacesOn(found, null, ["Acme"]).map((r) => r.fullName)).toEqual(["ada/Notes", "bob/Shared"]);
+  expect(workspacesOn(found, "other", ["Acme", "other"])).toEqual([]);
 });

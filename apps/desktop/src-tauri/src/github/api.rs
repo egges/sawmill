@@ -219,8 +219,11 @@ fn installations(token: &str) -> Result<Vec<Installation>, String> {
         .map_err(|e| e.to_string())
 }
 
-pub(super) fn installed_on(token: &str, user: &GitHubUser) -> Result<bool, String> {
-    Ok(installations(token)?.iter().any(|i| i.account.id == user.id))
+/// Whether the App is installed anywhere the user can use it: their own
+/// account, or an organization they're in (to join its spaces, a member
+/// needs nothing on their own account).
+pub(super) fn installed_anywhere(token: &str) -> Result<bool, String> {
+    Ok(!installations(token)?.is_empty())
 }
 
 pub fn access() -> Result<Access, String> {
@@ -354,9 +357,15 @@ pub fn repo_from_url(url: &str) -> Option<String> {
 }
 
 /// Delete a repository on GitHub. GitHub keeps it restorable from the
-/// owner's settings for 90 days.
+/// owner's settings for 90 days. Only one on the user's own account.
 pub fn delete_repo(full_name: &str) -> Result<(), String> {
     let token = signed_in_token()?;
+    let me = user().ok_or("Sign in with GitHub first.")?;
+    if !owned_by(full_name, &me.login) {
+        return Err(format!(
+            "{full_name} isn't on your own account: Sawmill only deletes repositories of yours, never a team's."
+        ));
+    }
     match api::<serde_json::Value>("DELETE", &format!("/repos/{full_name}"), &token, None) {
         Ok(_) => {
             devlog::info("github", format!("Deleted the repo {full_name}"));
@@ -370,6 +379,13 @@ pub fn delete_repo(full_name: &str) -> Result<(), String> {
         )),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// Whether `full_name` ("ada/notes") is on the account `login`.
+pub fn owned_by(full_name: &str, login: &str) -> bool {
+    full_name
+        .split_once('/')
+        .is_some_and(|(owner, _)| owner.eq_ignore_ascii_case(login))
 }
 
 /// Whether the App can reach `full_name` (e.g. "ada/notes") with the
@@ -406,39 +422,68 @@ struct ListedRepo {
     clone_url: String,
     #[serde(default)]
     topics: Vec<String>,
+    /// "2026-12-03T10:00:00Z", so later is greater as text too.
+    #[serde(default)]
+    pushed_at: Option<String>,
 }
 
-/// Look in at most this many untagged repositories for a workspace.json;
-/// tagged ones are always looked at.
+/// Look in at most this many untagged repositories of each account for a
+/// workspace.json; tagged ones are always looked at.
 const MAX_UNTAGGED_CHECKS: usize = 40;
+
+/// List at most this many pages of 100 repositories of each account: a
+/// company's organization can have hundreds.
+const MAX_PAGES: usize = 10;
+
+/// The repositories an installation lets the App reach.
+fn installation_repos(token: &str, installation: u64) -> Result<Vec<ListedRepo>, String> {
+    let mut repos = Vec::new();
+    for page in 1..=MAX_PAGES {
+        let listed: InstallationRepos = api(
+            "GET",
+            &format!("/user/installations/{installation}/repositories?per_page=100&page={page}"),
+            token,
+            None,
+        )
+        .map_err(|e| e.to_string())?;
+        let last = listed.repositories.len() < 100;
+        repos.extend(listed.repositories);
+        if last {
+            break;
+        }
+    }
+    Ok(repos)
+}
+
+/// Which of an account's repositories to look in for a workspace: the
+/// tagged ones, then the untagged ones pushed to most recently.
+fn candidates(repos: Vec<ListedRepo>) -> Vec<ListedRepo> {
+    let (mut tagged, mut untagged): (Vec<_>, Vec<_>) = repos
+        .into_iter()
+        .partition(|r| r.topics.iter().any(|t| t == WORKSPACE_TOPIC));
+    untagged.sort_by(|a, b| b.pushed_at.cmp(&a.pushed_at));
+    tagged.extend(untagged.into_iter().take(MAX_UNTAGGED_CHECKS));
+    tagged
+}
 
 /// The workspaces in the repositories the App can reach, for joining them
 /// on this device. A repository holds one when it has a workspace.json.
 pub fn workspaces() -> Result<Vec<RemoteWorkspace>, String> {
     let token = signed_in_token()?;
-    let mut repos = Vec::new();
+    let mut to_check = Vec::new();
     for installation in installations(&token)? {
-        let listed: InstallationRepos = api(
-            "GET",
-            &format!(
-                "/user/installations/{}/repositories?per_page=100",
-                installation.id
+        // One organization refusing (single sign-on, say) shouldn't hide
+        // the others' workspaces.
+        match installation_repos(&token, installation.id) {
+            Ok(repos) => to_check.extend(candidates(repos)),
+            Err(e) => devlog::info(
+                "github",
+                format!("Couldn't list {}'s repositories: {e}", installation.account.login),
             ),
-            &token,
-            None,
-        )
-        .map_err(|e| e.to_string())?;
-        repos.extend(listed.repositories);
+        }
     }
-    let (tagged, untagged): (Vec<_>, Vec<_>) = repos
-        .into_iter()
-        .partition(|r| r.topics.iter().any(|t| t == WORKSPACE_TOPIC));
-    let candidates: Vec<ListedRepo> = tagged
-        .into_iter()
-        .chain(untagged.into_iter().take(MAX_UNTAGGED_CHECKS))
-        .collect();
     let mut found: Vec<RemoteWorkspace> = std::thread::scope(|scope| {
-        let checks: Vec<_> = candidates
+        let checks: Vec<_> = to_check
             .iter()
             .map(|repo| {
                 let token = &token;
@@ -479,6 +524,45 @@ fn workspace_name(token: &str, full_name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_whose_a_repo_is() {
+        assert!(owned_by("Ada/notes", "ada"));
+        assert!(!owned_by("acme/notes", "ada"));
+        assert!(!owned_by("adam/notes", "ada"));
+        assert!(!owned_by("notes", "ada"));
+    }
+
+    #[test]
+    fn looks_in_tagged_repos_and_the_latest_untagged_ones() {
+        let repo = |name: &str, tagged: bool, pushed: Option<&str>| ListedRepo {
+            full_name: format!("acme/{name}"),
+            clone_url: String::new(),
+            topics: if tagged {
+                vec![WORKSPACE_TOPIC.into()]
+            } else {
+                vec![]
+            },
+            pushed_at: pushed.map(Into::into),
+        };
+        let mut repos = vec![
+            repo("never", false, None),
+            repo("space", true, Some("2020-01-01T00:00:00Z")),
+        ];
+        for n in 0..50 {
+            repos.push(repo(
+                &format!("r{n:02}"),
+                false,
+                Some(&format!("2026-11-01T00:00:{n:02}Z")),
+            ));
+        }
+        let picked: Vec<String> = candidates(repos).into_iter().map(|r| r.full_name).collect();
+        assert_eq!(picked.len(), 1 + MAX_UNTAGGED_CHECKS);
+        assert_eq!(picked[0], "acme/space");
+        assert_eq!(picked[1], "acme/r49");
+        assert_eq!(picked[MAX_UNTAGGED_CHECKS], "acme/r10");
+        assert!(!picked.contains(&"acme/never".to_string()));
+    }
 
     #[test]
     fn finds_repos_in_remote_urls() {

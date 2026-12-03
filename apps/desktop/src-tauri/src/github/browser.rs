@@ -8,7 +8,7 @@ use std::time::Duration;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 use super::account::{Account, GitHubUser, Tokens, set_account};
-use super::api::{fetch_user, installed_on};
+use super::api::{fetch_user, installed_anywhere};
 use super::device_flow::{TokenPoll, interpret, post_form};
 use super::{APP_SLUG, CLIENT_ID, base64, client_secret};
 use crate::devlog;
@@ -67,10 +67,10 @@ pub fn sign_in_with_browser(
         tokens,
     }));
 
-    if !installed_on(&token, &user)? {
+    if !installed_anywhere(&token)? {
         devlog::info(
             "github",
-            "Sawmill isn't installed on the account yet; opening the install page",
+            "Sawmill isn't installed anywhere for the account yet; opening the install page",
         );
         // The install page always returns to the callback URL's fixed port.
         let listener = TcpListener::bind(("127.0.0.1", CALLBACK_PORT))
@@ -90,7 +90,7 @@ pub fn sign_in_with_browser(
                 return false;
             }
             last_check = std::time::Instant::now();
-            installed_on(&token, &user).unwrap_or(false)
+            installed_anywhere(&token).unwrap_or(false)
         };
         // If they cancel here they're still signed in; onboarding and the
         // sync panel then offer to install.
