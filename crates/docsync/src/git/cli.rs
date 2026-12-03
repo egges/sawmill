@@ -26,6 +26,9 @@ const FIXED_CONFIG: &[(&str, &str)] = &[
     ("core.safecrlf", "false"),
     ("core.quotepath", "false"),
     ("core.hooksPath", NULL_DEVICE),
+    // A symlink in the history is checked out as a plain file holding its
+    // target, so nothing written into the workspace can be led outside it.
+    ("core.symlinks", "false"),
     ("merge.renames", "false"),
     ("merge.conflictStyle", "merge"),
     ("init.defaultBranch", "main"),
