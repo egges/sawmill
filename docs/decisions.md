@@ -9,6 +9,14 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-03: Tools, files and a full-width chat before running agents
+
+Building the email agent needs two things the chat lacks: Claude Code's
+own tools (files, shell, web) and other tools on the device, with access
+to folders outside the space, and room to read a long conversation. Both
+became the next items in step 5's "First", ahead of "Running an agent".
+The full-width chat moved there from "Look and feel".
+
 ## 2026-12-03: Backlinks before the link index
 
 The roadmap had backlinks come with a reverse link index in `.docsync/`,

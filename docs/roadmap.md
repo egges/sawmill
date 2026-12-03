@@ -108,6 +108,16 @@ Right after step 4 and in this order, so both can be used daily.
 - [x] **Agent settings.** (#174, #178) The agent's page as an overview:
       name and icon by hand, skills and notes edited in the page editor,
       the lines on what they do always the AI's.
+- [ ] **Tools and files on the device.** Today an agent's chat has only
+      the space's tools: Claude Code's own (files, shell, web) are off.
+      Let an agent use them, and other tools on the device, and read and
+      write files outside the space, in folders it is given. Which tools
+      and folders is set on the agent's page; Claude Code's permission
+      requests are answered in the conversation until "Asks first" below.
+      Needed to build the email agent.
+- [ ] **Full-width agent chat.** A "Full width" option for the agent
+      chat, as pages have one, so a long conversation can use the whole
+      window rather than a narrow column. Needed to build the email agent.
 - [ ] **Running an agent.** Start an agent from the panel: a skill's button
       on the pages the agent works on, "Run" on the skill's page, or a
       message to it. Its changes go
