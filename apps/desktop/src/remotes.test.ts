@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { accessAdvice, folderName, folderOfRemote, isFolderRemote, isGitHubRemote } from "./remotes.ts";
+import { accessAdvice, folderName, githubOwner, folderOfRemote, isFolderRemote, isGitHubRemote } from "./remotes.ts";
 
 test("folder remotes are .docsync folders on this device, as on the Rust side", () => {
   expect(isFolderRemote("/Users/ada/Dropbox/Notes.docsync")).toBe(true);
@@ -31,4 +31,30 @@ test("advice when the remote refuses this device", () => {
   expect(signedIn.label).toBe("Can't sync");
   expect(signedIn.text).toContain("@ada");
   expect(accessAdvice("https://gitlab.com/ada/notes.git", null).action).toBe(null);
+});
+
+test("advice for a GitHub repository Sawmill isn't allowed into", () => {
+  const org = (login: string, allRepositories: boolean) => ({
+    login,
+    avatarUrl: "",
+    allRepositories,
+    manageUrl: `https://github.com/organizations/${login}/settings/installations/1`,
+  });
+  const access = {
+    installed: true,
+    allRepositories: false,
+    manageUrl: "https://github.com/settings/installations/2",
+    organizations: [org("Acme", false), org("open", true)],
+    installUrl: "https://github.com/apps/sawmill/installations/new",
+  };
+  const advice = (owner: string, a = access) => accessAdvice(`https://github.com/${owner}/notes.git`, "ada", a);
+  expect(advice("acme").action).toEqual({ label: "Choose repositories…", url: access.organizations[0]!.manageUrl });
+  expect(advice("acme").text).toContain("chosen in Acme");
+  expect(advice("Ada").action).toEqual({ label: "Choose repositories…", url: access.manageUrl });
+  expect(advice("ada", { ...access, installed: false }).action).toMatchObject({ label: "Install on GitHub…" });
+  expect(advice("elsewhere").action).toEqual({ label: "Install Sawmill there…", url: access.installUrl });
+  // Sawmill sees all of it: the account itself may have no access.
+  expect(advice("open").action).toBe("signIn");
+  expect(githubOwner("https://github.com/acme/notes.git")).toBe("acme");
+  expect(githubOwner("https://gitlab.com/acme/notes.git")).toBe(null);
 });

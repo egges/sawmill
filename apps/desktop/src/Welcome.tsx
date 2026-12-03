@@ -40,7 +40,6 @@ export function joinableInCloud(found: FoundWorkspace[], known: WorkspaceEntry[]
   return found.filter((f) => !names.has(f.name.toLowerCase()));
 }
 
-/** Workspaces on GitHub that this device doesn't have yet. */
 /** A repository name GitHub accepts, from a workspace name: as `repo_name` in github/api.rs. */
 export function repoName(name: string): string {
   const safe = name
@@ -50,9 +49,26 @@ export function repoName(name: string): string {
   return safe || "notes";
 }
 
+/** Workspaces on GitHub that this device doesn't have yet. */
 export function joinable(remote: RemoteWorkspace[], known: WorkspaceEntry[]): RemoteWorkspace[] {
   const names = new Set(known.filter((k) => !k.missing).map((k) => k.name.toLowerCase()));
   return remote.filter((r) => !names.has(r.name.toLowerCase()));
+}
+
+/**
+ * The workspaces in the organization `owner`, or with null those outside
+ * `organizations`: the user's own, and others' shared with them.
+ */
+export function workspacesOn(
+  remote: RemoteWorkspace[],
+  owner: string | null,
+  organizations: string[],
+): RemoteWorkspace[] {
+  const orgs = new Set(organizations.map((o) => o.toLowerCase()));
+  return remote.filter((r) => {
+    const account = r.fullName.split("/")[0]!.toLowerCase();
+    return owner === null ? !orgs.has(account) : account === owner.toLowerCase();
+  });
 }
 
 /**
@@ -715,8 +731,11 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
   const [remote, setRemote] = useState<RemoteWorkspace[] | null>(null);
   const [access, setAccess] = useState<GitHubAccess | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  /** Where a new repository goes: an organization's login, or null for the user's own account. */
-  const [owner, setOwner] = useState<string | null>(null);
+  /**
+   * The account chosen: an organization's login, or null for the user's
+   * own. Undefined until they choose; then a default is picked.
+   */
+  const [owner, setOwner] = useState<string | null | undefined>(undefined);
   /** The repository's name as typed; null follows the workspace's name. */
   const [repo, setRepo] = useState<string | null>(null);
   const repoTyped = repo ?? repoName(name);
@@ -805,27 +824,43 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
     );
   }
 
-  const chooseRepos = access && !access.allRepositories && (
-    <p className="muted small">
-      Don't see a workspace? Sawmill only sees the repositories you chose.{" "}
-      <button type="button" className="link" onClick={() => void openUrl(access.manageUrl)}>
-        Choose repositories…
-      </button>
-    </p>
+  // Only places the app is installed on; the user's own account first.
+  const orgLogins = (access?.organizations ?? []).map((o) => o.login);
+  const owners = [...(access?.installed ? [null] : []), ...orgLogins];
+  const toJoin = intent === "join" && remote ? joinable(remote, known) : null;
+  // Joining starts on the first place with something to join.
+  const firstChoice = toJoin
+    ? (owners.find((o) => workspacesOn(toJoin, o, orgLogins).length > 0) ?? owners[0])
+    : owners[0];
+  const chosen = owner !== undefined && owners.includes(owner) ? owner : (firstChoice ?? null);
+  const ownerField = access && (
+    <>
+      <span className="muted field-top">Owner</span>
+      <OwnerChoice user={user} access={access} owner={chosen} setOwner={setOwner} />
+    </>
   );
 
   if (intent === "join") {
-    const toJoin = remote && joinable(remote, known);
+    // Before Sawmill knows where it's installed, everything it found.
+    const shown = toJoin && (access ? workspacesOn(toJoin, chosen, orgLogins) : toJoin);
+    const org = access?.organizations.find((o) => o.login === chosen);
+    const place = org ?? (access && { allRepositories: access.allRepositories, manageUrl: access.manageUrl });
     return (
       <>
-        <div className="fields">{account}</div>
-        {toJoin === null ? (
+        <div className="fields">
+          {account}
+          {ownerField}
+        </div>
+        {shown === null ? (
           <p className="muted">Looking for your workspaces on GitHub…</p>
-        ) : toJoin.length === 0 ? (
-          <p className="muted">No workspaces on GitHub that aren't on this device already.</p>
+        ) : shown.length === 0 ? (
+          <p className="muted">
+            No workspaces {org ? `in ${org.login}` : access ? "on your account" : "on GitHub"} that aren't on this
+            device already.
+          </p>
         ) : (
           <ul className="recent">
-            {toJoin.map((w) => (
+            {shown.map((w) => (
               <li key={w.fullName} className="recent-row">
                 <button
                   className="recent-open"
@@ -840,16 +875,19 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
             ))}
           </ul>
         )}
-        {chooseRepos}
-        {access && <InstallInOrganization access={access} lead="Is it in an organization you own?" />}
+        {place && !place.allRepositories && (
+          <p className="muted small">
+            Don't see a workspace? Sawmill only sees the repositories{" "}
+            {org ? `chosen in ${org.login}` : "you chose"}.{" "}
+            <button type="button" className="link" onClick={() => void openUrl(place.manageUrl)}>
+              Choose repositories…
+            </button>
+          </p>
+        )}
         {problem && <p className="error small">{problem}</p>}
       </>
     );
   }
-
-  // Only places the app is installed on; the user's own account first.
-  const owners = [...(access?.installed ? [null] : []), ...(access?.organizations ?? []).map((o) => o.login)];
-  const chosen = owners.includes(owner) ? owner : (owners[0] ?? null);
 
   const create = () =>
     run(async () => {
@@ -874,12 +912,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
     <>
       <div className="fields">
         {account}
-        {access && (
-          <>
-            <span className="muted field-top">Owner</span>
-            <OwnerChoice user={user} access={access} owner={chosen} setOwner={setOwner} />
-          </>
-        )}
+        {ownerField}
         <label className="muted" htmlFor="repo-name">
           Repository
         </label>

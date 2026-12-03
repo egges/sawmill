@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CloudAlert, CloudCheck, CloudOff, Laptop, RefreshCw, Settings } from "lucide-react";
-import { type SyncStatus, type WorkspaceInfo, errorText, spaceApi } from "./api.ts";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { type GitHubAccess, type SyncStatus, type WorkspaceInfo, api as appApi, errorText, spaceApi } from "./api.ts";
 import { pickFolder, useDismiss } from "./menu.ts";
 import { tip } from "./shortcuts.ts";
-import { accessAdvice, folderName, isFolderRemote } from "./remotes.ts";
+import { accessAdvice, folderName, isFolderRemote, isGitHubRemote } from "./remotes.ts";
 import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 
 function ago(ms: number, now: number): string {
@@ -121,9 +122,23 @@ export function SyncStatusBar({
     return () => clearInterval(timer);
   }, []);
 
+  // Where Sawmill is installed, to say what to change on GitHub when it refuses.
+  const [access, setAccess] = useState<GitHubAccess | null>(null);
+  const refused = status?.state === "noAccess" && !!login && isGitHubRemote(workspace.remote);
+  useEffect(() => {
+    setAccess(null);
+    if (!refused) return;
+    const load = () => void appApi.githubAccess().then(setAccess, () => setAccess(null));
+    load();
+    // Back from changing it on GitHub.
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
+  }, [refused, login]);
+
   const [described, said] = describe(status, workspace, login, now);
   const label = named ? `${workspace.name}: ${said}` : said;
-  const advice = accessAdvice(workspace.remote, login);
+  const advice = accessAdvice(workspace.remote, login, access);
+  const onGitHub = typeof advice.action === "object" ? advice.action : null;
   // A workspace inside a cloud folder can get damaged, and one that moved
   // elsewhere no longer reaches the other devices: worth a warning colour.
   const tone = workspace.insideCloud || workspace.movedTo ? "warn" : described;
@@ -174,6 +189,11 @@ export function SyncStatusBar({
               {advice.action === "signIn" && (
                 <button className="button primary" onClick={() => setSigningIn(true)}>
                   {login ? "Sign in again" : "Sign in with GitHub"}
+                </button>
+              )}
+              {onGitHub && (
+                <button className="button primary" onClick={() => void openUrl(onGitHub.url)}>
+                  {onGitHub.label}
                 </button>
               )}
               {!advice.action && status.message && <p className="sync-message">{status.message}</p>}

@@ -25,7 +25,8 @@ mod keychain;
 
 pub use account::{GitHubUser, git_config, init, known_user, renewal_due, sign_out, user, wait_until_read};
 pub use api::{
-    Access, RemoteWorkspace, access, can_reach, create_private_repo, delete_repo, repo_from_url, workspaces,
+    Access, RemoteWorkspace, access, can_reach, create_private_repo, delete_repo, owned_by, repo_from_url,
+    workspaces,
 };
 pub use browser::sign_in_with_browser;
 pub use device_flow::{DeviceCode, finish_device_flow, start_device_flow};

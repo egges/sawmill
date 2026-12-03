@@ -300,8 +300,9 @@ pub struct DeletionInfo {
     name: String,
     path: String,
     remote: Option<String>,
-    /// "owner/repo" when the remote is a GitHub repository the app can reach
-    /// (and so could delete).
+    /// "owner/repo" when the remote is a GitHub repository on the user's own
+    /// account that the app can reach (and so could delete). Never one in
+    /// an organization: that's the whole team's.
     github_repo: Option<String>,
     /// Changes that aren't on the remote, or no remote at all: deleting the
     /// folder would lose them.
@@ -321,7 +322,8 @@ pub async fn workspace_deletion_info(
             .remote
             .as_deref()
             .and_then(github::repo_from_url)
-            .filter(|repo| github::user().is_some() && github::can_reach(repo).unwrap_or(false));
+            .filter(|repo| github::user().is_some_and(|u| github::owned_by(repo, &u.login)))
+            .filter(|repo| github::can_reach(repo).unwrap_or(false));
         Ok(DeletionInfo {
             name: info.name,
             path: info.path,
