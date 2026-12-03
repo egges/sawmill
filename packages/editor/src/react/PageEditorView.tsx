@@ -9,7 +9,8 @@ import { ConflictFrames } from "./ConflictFrames.tsx";
 import { type FindEmoji, PageEmojiMenu } from "./EmojiMenu.tsx";
 import { FileDrop } from "./FileDrop.tsx";
 import { ImageDialogs } from "./ImageDialogs.tsx";
-import { LinkPopover } from "./LinkPopover.tsx";
+import { LinkPopover, type RenderLinkPreview } from "./LinkPopover.tsx";
+import { PageLinkMenu, type PageLinks } from "./PageLinkMenu.tsx";
 import { SelectionToolbar } from "./SelectionToolbar.tsx";
 import { SlashMenu } from "./SlashMenu.tsx";
 import { SuggestionBar } from "./SuggestionBar.tsx";
@@ -46,6 +47,14 @@ export interface PageEditorViewProps extends ImageOptions {
   /** The emoji to offer for a ":name" being typed. Without it, ":" offers nothing. */
   findEmoji?: FindEmoji;
   /**
+   * What the box on resting the pointer on a link shows in place of its
+   * address, Copy and Edit: a preview of the page it goes to, say. Null
+   * (or without it) for the address.
+   */
+  renderLinkPreview?: RenderLinkPreview;
+  /** The pages to offer for a "[[title" being typed. Without it, "[[" offers nothing. */
+  pageLinks?: PageLinks;
+  /**
    * The app's icon picker. With it, a callout's icon menu offers any emoji
    * or icon; without it, only the five types. Read once.
    */
@@ -60,8 +69,8 @@ export type KeyHandler = (event: KeyboardEvent) => boolean;
 
 /**
  * The page editor with its toolbar (on selection, with the writing commands
- * and the bar over what they suggest), slash menu, emoji menu, block
- * handle (drag to move, click for the block menu), table handles (insert
+ * and the bar over what they suggest), slash menu, emoji menu, page link
+ * menu, block handle (drag to move, click for the block menu), table handles (insert
  * and delete rows and columns), the frames around conflict blocks and the
  * dialogs to crop or expand an image. Styles:
  * import "@sawmill/editor/style.css".
@@ -77,6 +86,8 @@ export function PageEditorView({
   onTogglesChange,
   writer,
   findEmoji,
+  pageLinks,
+  renderLinkPreview,
   renderIconPicker,
   iconPicture,
   className,
@@ -96,9 +107,10 @@ export function PageEditorView({
     callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, iconPicture };
   });
   const [dropImage] = useState(() => (file: File) => (callbacks.current.addImage ?? addImage!)(file));
-  // The slash and emoji menus take over arrow keys, Enter and Escape while they're open.
+  // The slash, emoji and page link menus take over arrow keys, Enter and Escape while they're open.
   const slashKeys = useRef<KeyHandler>(() => false);
   const emojiKeys = useRef<KeyHandler>(() => false);
+  const pageLinkKeys = useRef<KeyHandler>(() => false);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,7 +123,7 @@ export function PageEditorView({
         rerender();
         if (created) callbacks.current.onChange?.(created);
       },
-      handleKeyDown: (event) => slashKeys.current(event) || emojiKeys.current(event),
+      handleKeyDown: (event) => slashKeys.current(event) || emojiKeys.current(event) || pageLinkKeys.current(event),
       reader,
       openToggles,
       onTogglesChange: (open) => callbacks.current.onTogglesChange?.(open),
@@ -191,9 +203,20 @@ export function PageEditorView({
       <div ref={root} onMouseDown={onMouseDown} onClick={onClick} />
       {editor && <SelectionToolbar editor={editor} container={container} writer={writer} />}
       {editor && <SuggestionBar editor={editor} container={container} />}
-      {editor && <LinkPopover editor={editor} container={container} onOpen={openLink} />}
-      {editor && <SlashMenu editor={editor} container={container} keyHandler={slashKeys} images={!!addImage} emoji={!!findEmoji} />}
+      {editor && <LinkPopover editor={editor} container={container} onOpen={openLink} renderPreview={renderLinkPreview} />}
+      {editor && (
+        <SlashMenu
+          editor={editor}
+          container={container}
+          keyHandler={slashKeys}
+          images={!!addImage}
+          emoji={!!findEmoji}
+          pageLinks={pageLinks}
+          onOpenLink={openLink}
+        />
+      )}
       {editor && findEmoji && <PageEmojiMenu editor={editor} find={findEmoji} keyHandler={emojiKeys} />}
+      {editor && pageLinks && <PageLinkMenu editor={editor} links={pageLinks} keyHandler={pageLinkKeys} />}
       {editor && renderIconPicker && <CalloutIconPicker editor={editor} render={renderIconPicker} />}
       {editor && <BlockHandle editor={editor} container={container} />}
       {editor && <TableHandles editor={editor} container={container} />}

@@ -338,6 +338,7 @@ pub async fn rename_page(
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("rename_page", move || {
+        // The links that read its old title follow (docsync::links).
         page_properties::set_title(&Workspace::new(engine.root()), &id, &title)?;
         devlog::debug("app", format!("Renamed page {id}"));
         edited();

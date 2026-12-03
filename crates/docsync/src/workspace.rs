@@ -264,11 +264,19 @@ impl Workspace {
 
     /// Rename a page: its meta.json's `name` (a `title` from a hand edit
     /// goes).
+    /// Rename a page. The links to it that read its old title (in pages,
+    /// agents' notes and skills) read the new one ([`links`](crate::links)).
     pub fn set_title(&self, id: &str, title: &str) -> Result<()> {
+        let old = self
+            .read_page_meta(id)
+            .map(|meta| page_name(&meta).to_string())
+            .unwrap_or_default();
         self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
             meta.insert(PAGE_NAME.into(), title.into());
             meta.remove(OLD_PAGE_NAME);
-        })
+        })?;
+        crate::links::retitle_links(self, crate::links::Target::Page(id), &old, title)?;
+        Ok(())
     }
 
     /// Where a page sits among the pages next to it, once it's been put

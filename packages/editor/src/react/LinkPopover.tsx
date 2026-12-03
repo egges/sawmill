@@ -8,18 +8,25 @@ import { useMenuPlacement } from "./position.ts";
 const SHOW_DELAY = 350;
 const HIDE_DELAY = 250;
 
+/** What a link goes to, as the app shows it in place of its address; null for an address to show as it is. */
+export type RenderLinkPreview = (href: string) => React.ReactNode | null;
+
 /**
  * Shown when the pointer rests on a link: its address (click to open), with
- * Copy and Edit. Editing changes the text and the address, or removes the link.
+ * Copy and Edit. Editing changes the text and the address, or removes the
+ * link. A link the app previews (`renderPreview`: to another page, say)
+ * shows that instead, and opens on a click.
  */
 export function LinkPopover({
   editor,
   container,
   onOpen,
+  renderPreview,
 }: {
   editor: PageEditor;
   container: React.RefObject<HTMLDivElement | null>;
   onOpen: (href: string) => void;
+  renderPreview?: RenderLinkPreview;
 }) {
   const { view, commands } = editor;
   const [link, setLink] = useState<LinkRange | null>(null);
@@ -108,6 +115,28 @@ export function LinkPopover({
     close();
     view.focus();
   };
+  const preview = editing ? null : renderPreview?.(current.href);
+  if (preview) {
+    return (
+      <div
+        ref={box}
+        className="page-link-popover page-link-preview"
+        onMouseEnter={() => clearTimeout(timer.current)}
+        onMouseLeave={() => later(close, HIDE_DELAY)}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onOpen(current.href);
+            close();
+          }}
+        >
+          {preview}
+        </button>
+      </div>
+    );
+  }
+
   const onFieldKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();

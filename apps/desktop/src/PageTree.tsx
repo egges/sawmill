@@ -222,17 +222,20 @@ export function PageTree({
 export function TreeIcon({ page, hasPages }: { page: PageSummary; hasPages: boolean }) {
   return (
     <span className="tree-icon" aria-hidden>
-      {page.icon ? (
-        <PageIcon icon={page.icon} page={page.id} size={16} />
-      ) : page.kind === "database" ? (
-        <Sheet size={15} />
-      ) : hasPages ? (
-        <Files size={15} />
-      ) : (
-        <FileText size={15} />
-      )}
+      <PageSummaryIcon page={page} size={16} hasPages={hasPages} />
     </span>
   );
+}
+
+/**
+ * A page's icon wherever pages are listed: its own (`size`), or a slightly
+ * smaller one for its kind: a database, a page with pages under it
+ * (`hasPages`), or a page.
+ */
+export function PageSummaryIcon({ page, size, hasPages = false }: { page: PageSummary; size: number; hasPages?: boolean }) {
+  if (page.icon) return <PageIcon icon={page.icon} page={page.id} size={size} />;
+  const Kind = page.kind === "database" ? Sheet : hasPages ? Files : FileText;
+  return <Kind size={size - 1} aria-hidden />;
 }
 
 type Pointer = {

@@ -6,6 +6,7 @@ import type { Reader } from "@sawmill/editor";
 import { useEffect, useRef, useState } from "react";
 import { ChevronsRight, Maximize2 } from "lucide-react";
 import type { PageDisplay } from "./api.ts";
+import type { Linkable } from "./pageLinks.tsx";
 import { PageView } from "./PageView.tsx";
 import { tip } from "./shortcuts.ts";
 import type { Slide } from "./slide.ts";
@@ -21,6 +22,7 @@ export function PagePeek({
   slide,
   diskVersion,
   reader,
+  linkable,
   onOpenLink,
   onRenamed,
   onError,
@@ -32,6 +34,8 @@ export function PagePeek({
   slide: Slide<HTMLElement>;
   diskVersion: number;
   reader: Reader;
+  /** What "[[" links to. */
+  linkable: Linkable;
   onOpenLink: (href: string) => void;
   onRenamed: () => void;
   onError: (message: string) => void;
@@ -101,6 +105,7 @@ export function PagePeek({
           onError={onError}
           onOpenPage={onOpenPage}
           reader={reader}
+          linkable={linkable}
         />
       </div>
     </aside>

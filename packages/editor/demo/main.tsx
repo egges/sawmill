@@ -4,7 +4,7 @@ import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { diffLines } from "diff";
 import { type PageEditor, SaveRefusedError, type Writer } from "../src/index.ts";
-import { type FindEmoji, PageEditorView } from "../src/react/index.ts";
+import { type FindEmoji, type PageLinks, PageEditorView } from "../src/react/index.ts";
 import "../src/style.css";
 
 const pages = import.meta.glob("../test/pages/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -43,6 +43,18 @@ const EMOJI = [
   { emoji: "❤️", name: "red heart" },
 ];
 const findEmoji: FindEmoji = (query) => EMOJI.filter((e) => e.name.split(" ").some((w) => w.startsWith(query)));
+
+// A few pages for "[[" and a title, and an agent with a skill; in the app, the space's.
+const slug = (title: string) => title.toLowerCase().replace(/ /g, "-");
+const LINKABLE = [
+  ...["Road map", "Meeting notes", "Hiring plan", "Reading list"].map((title) => ({ title, href: `../${slug(title)}/page.md`, icon: "📄" })),
+  { title: "Mail", href: "../../agents/mail/notes.md", icon: "🤖", detail: "Agent" },
+  { title: "Reply to customers", href: "../../agents/mail/skills/reply/SKILL.md", icon: "⚡", detail: "Mail" },
+];
+const pageLinks: PageLinks = {
+  find: (query) => LINKABLE.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase())),
+  create: async (title) => `../${slug(title)}/page.md`,
+};
 
 type Pending = { kind: "unchanged" } | { kind: "changed"; markdown: string } | { kind: "refused"; message: string };
 
@@ -156,6 +168,7 @@ function App() {
             onChange={refresh}
             writer={pretendAi}
             findEmoji={findEmoji}
+            pageLinks={pageLinks}
           />
         </section>
         <section className="pane">

@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import type { BlockFormat } from "../commands.ts";
-import { ImageIcon } from "./icons.tsx";
+import { ImageIcon, LinkIcon, PageIcon } from "./icons.tsx";
 
 export interface BlockOption {
   format: BlockFormat;
@@ -35,11 +35,23 @@ export const BLOCKS: BlockOption[] = [
   { format: "image", label: "Image", icon: createElement(ImageIcon, { size: 14 }), keywords: "picture photo upload file", turnInto: false },
 ];
 
-/** What the slash menu offers: a block, or "emoji" for the emoji menu. */
-export type SlashOption = Omit<BlockOption, "format" | "turnInto"> & { format: BlockFormat | "emoji" };
+/** What the slash menu offers: a block, "emoji" for the emoji menu, or one of the page options below. */
+export type SlashOption = Omit<BlockOption, "format" | "turnInto"> & { format: BlockFormat | "emoji" | "page" | "linkToPage" };
 
 /** In the slash menu after the blocks, when the app offers emoji: puts a ":" in, which opens the emoji menu. */
 export const EMOJI_OPTION: SlashOption = { format: "emoji", label: "Emoji", icon: "☺︎", keywords: "smiley emoticon face" };
+
+/** When the app can make pages: a new page under this one, linked from here, and opened. */
+export const PAGE_OPTION: SlashOption = { format: "page", label: "Page", icon: createElement(PageIcon, { size: 14 }), keywords: "new subpage document" };
+
+/** When the app offers pages to link to: puts "[[" in, which opens the page link menu. */
+export const LINK_TO_PAGE_OPTION: SlashOption = {
+  format: "linkToPage",
+  label: "Link to page",
+  icon: createElement(LinkIcon, { size: 14 }),
+  keywords: "mention reference",
+  shortcut: "[[",
+};
 
 /** Options matching what's typed after "/": any word of the label or keywords starts with the query. */
 export function matchBlocks(query: string, options: SlashOption[] = BLOCKS): SlashOption[] {

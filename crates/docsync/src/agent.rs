@@ -350,14 +350,21 @@ impl Workspace {
         Ok(Agent::from_json(id, &self.read_agent_json(id)?))
     }
 
-    /// Set a field of the agent's manifest, or remove it with `None`.
+    /// Set a field of the agent's manifest, or remove it with `None`. A new
+    /// name renames the links to it that read the old one.
     pub fn set_agent_field(&self, id: &str, key: &str, value: Option<Value>) -> Result<()> {
+        let name = || self.read_agent(id).map(|a| a.name).unwrap_or_default();
+        let old = (key == "name").then(name);
         self.update_json(&self.agent_dir(id).join(AGENT_MANIFEST), |manifest| {
             match value {
                 Some(value) => manifest.insert(key.into(), value),
                 None => manifest.remove(key),
             };
-        })
+        })?;
+        if let Some(old) = old {
+            crate::links::retitle_links(self, crate::links::Target::Agent(id), &old, &name())?;
+        }
+        Ok(())
     }
 
     /// Save an uploaded file (its icon) in the agent's `assets/`, under
@@ -395,15 +402,24 @@ impl Workspace {
 
     /// Write a skill, new or changed. Its id must be one the open format
     /// allows ([`is_skill_id`]). Front matter fields a [`Skill`] doesn't
-    /// hold stay as the file on disk has them.
+    /// hold stay as the file on disk has them. A new title renames the links
+    /// to it that read the old one.
     pub fn write_skill(&self, agent: &str, skill: &Skill) -> Result<()> {
         let path = self.checked_skill_path(agent, &skill.id)?;
-        let kept = fs::read_to_string(&path)
-            .ok()
-            .and_then(|markdown| front_matter::parse(&markdown))
+        let before = fs::read_to_string(&path).ok();
+        let kept = before
+            .as_deref()
+            .and_then(front_matter::parse)
             .map(|fm| fm.properties)
             .unwrap_or_default();
-        self.write_file(&path, skill.to_markdown(kept).as_bytes())
+        self.write_file(&path, skill.to_markdown(kept).as_bytes())?;
+        if let Some(before) = before {
+            let old = Skill::from_markdown(&skill.id, &before).title;
+            let new = self.read_skill(agent, &skill.id)?.title;
+            let target = crate::links::Target::Skill(agent, &skill.id);
+            crate::links::retitle_links(self, target, &old, &new)?;
+        }
+        Ok(())
     }
 
     /// The files in a skill's folder besides its `SKILL.md`, by path, with
