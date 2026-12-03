@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cloudNames, joinable, joinableInCloud, otherWorkspaces } from "./Welcome.tsx";
+import { cloudNames, joinable, joinableInCloud, otherWorkspaces, repoName } from "./Welcome.tsx";
 
 test("the welcome screen offers the known workspaces that aren't open", () => {
   const open = { path: "a", name: "a", icon: null, device: "Laptop", deviceId: "1", person: null, personId: null, favorites: [], remote: null, keptIn: null, insideCloud: null, movedTo: null };
@@ -29,4 +29,13 @@ test("workspaces in cloud folders this device already has aren't offered to join
   const known = [{ path: "/a", name: "My Notes", missing: false, info: null, lastOpened: 0 }];
   const found = (name: string) => ({ name, path: `/Dropbox/${name}.docsync`, cloud: "Dropbox" });
   expect(joinableInCloud([found("My Notes"), found("Team")], known).map((f) => f.name)).toEqual(["Team"]);
+});
+
+test("a repository name is made from the workspace name as the backend does", () => {
+  expect(repoName("My Notes")).toBe("My-Notes");
+  expect(repoName("  Team notes / 2026 ")).toBe("Team-notes-2026");
+  expect(repoName("Ünïcode café")).toBe("n-code-caf");
+  expect(repoName("???")).toBe("notes");
+  expect(repoName("v1.2_final")).toBe("v1.2_final");
+  expect(repoName("-.notes.-")).toBe("notes");
 });
