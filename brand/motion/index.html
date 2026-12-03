@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  The logo reveal: the blade rolls in and the word is cut into view behind it.
+  A HyperFrames composition (brand/README.md, "Logo animation"). The logo is
+  placed from the outlined files in assets/, which build.py copies from
+  brand/logo, at the full logo's measures
+  (build.py: a 372-high mark, the word at x 442, 1043 wide, baseline 259.2),
+  scaled by 0.75.
+-->
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"background","type":"color","label":"Background","default":"#F7F7F2"},
+    {"id":"mark","type":"string","label":"Mark","default":"assets/sawmill-mark-light.svg"},
+    {"id":"word","type":"string","label":"Wordmark","default":"assets/sawmill-wordmark-light.svg"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; }
+      #root { width: 100%; height: 100%; background: var(--background, #f7f7f2); }
+      /* 0.75 × the logo's 1485 × 372 box, centred: it starts at 403, 400. */
+      #logo-mark { position: absolute; left: 403px; top: 400px; width: 279px; height: 279px; }
+      #logo-word { position: absolute; left: 735px; top: 416px; width: 782px; height: 181px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="1920" data-height="1080">
+      <img id="logo-mark" class="clip" data-start="0" data-duration="4" data-track-index="0"
+        src="assets/sawmill-mark-light.svg" data-var-src="mark" alt="" />
+      <img id="logo-word" class="clip" data-start="0" data-duration="4" data-track-index="1"
+        src="assets/sawmill-wordmark-light.svg" data-var-src="word" alt="Sawmill" />
+    </div>
+    <script>
+      const vars = window.__hyperframes?.getVariables?.() ?? {};
+      if (vars.background) document.getElementById("root").style.setProperty("--background", vars.background);
+
+      const tl = gsap.timeline({ paused: true });
+      // The blade rolls in from the left: one clockwise turn while it travels
+      // its own circumference, so it rolls rather than slides.
+      tl.fromTo("#logo-mark",
+        { x: -Math.PI * 279, rotation: -360, opacity: 0 },
+        { x: 0, rotation: 0, opacity: 1, duration: 1.3, ease: "power3.out" }, 0.2);
+      // The word is cut into view from the blade outwards, as it comes to rest.
+      tl.fromTo("#logo-word",
+        { clipPath: "inset(0 100% 0 0)", x: -24 },
+        { clipPath: "inset(0 0% 0 0)", x: 0, duration: 0.9, ease: "power2.out" }, 0.95);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

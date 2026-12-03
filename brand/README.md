@@ -20,9 +20,10 @@ hand at [TMview](https://www.tmdn.org/tmview/).
 | `logo/sawmill-app-icon.svg` | The mark on an Ink rounded square |
 | `logo/png/` | PNG copies with a transparent background, at twice the SVG size |
 | `spinner/` | The spinning saw: the SVG, the CSS and a demo page |
+| `motion/` | The logo animation: its HyperFrames source and the rendered videos |
 | `build.py` | Draws the mark and writes the SVGs above, the app's icon sources, the favicon, the website's logos and `logoShapes.ts` |
 | `tokens.css` | Every colour and both fonts as CSS variables |
-| `images/` | The pictures in this document |
+| `images/` | The pictures in this document; `images/source/` holds the pages they are rendered from |
 
 The SVG files are the originals. "Light" and "dark" name the background a
 file is meant for, so `sawmill-logo-dark.svg` is the one to put on a dark
@@ -42,8 +43,8 @@ done, with two sparkles at its hub, for the agents doing it.
   clockwise and a ring. Inside the ring, a large four-pointed sparkle sits at
   the hub and a small one at its top right, so the mark is round and
   centred, which suits an app icon.
-- **The wordmark** is "sawmill" in lower case, set in Fraunces SemiBold and
-  converted to outlines, so the logo files do not need the font installed.
+- **The wordmark** is "sawmill" in lower case, set in Fraunces SemiBold with
+  its upright letters and converted to outlines, so the logo files do not need the font installed.
 - **The logo** is the two together. The middle of the lower-case letters
   lines up with the centre of the blade.
 
@@ -74,7 +75,7 @@ remove it from the logo.
 - Keep a quarter of the logo's height free on every side.
 - The full logo is at least 24px high and the mark at least 20px.
 - Below 20px, use the spinner's drawing, `spinner/saw-spinner.svg`, standing
-  still. Its ring is twice as thick, so it does not fade away at that size.
+  still. Its ring is thicker, so it does not fade away at that size.
 
 ### Do not
 
@@ -215,8 +216,10 @@ Body text needs a contrast of at least 4.5 to 1. These pairs were measured:
 | **Fraunces** SemiBold | The wordmark, and large headlines on a website or in a presentation |
 | **Inter** | Everything in the app |
 
-- **Fraunces** in the wordmark is weight 600 at optical size 14, with
-  tracking of −2%. Use the same settings for headlines. It is never used for
+- **Fraunces** in the wordmark is weight 600 at optical size 72, with
+  tracking of −2.5% and the upright letters (`WONK` 0: at large sizes
+  Fraunces otherwise leans its h, m and n, which looks crooked). Use the
+  same settings for headlines. It is never used for
   body text or inside the app.
 - **Inter** already ships with the app. Titles are weight 700, headings 600,
   buttons and labels 500 and body text 400. No weights in between.
@@ -226,6 +229,27 @@ Body text needs a contrast of at least 4.5 to 1. These pairs were measured:
 
 Both fonts are free to use and to ship with the app under the SIL Open Font
 License.
+
+## Logo animation
+
+The blade rolls in from the left, turning once as it travels its own
+circumference, and the word is cut into view behind it as it comes to rest.
+Use it to open or close a video, a presentation or a launch post. Four seconds
+in all; the logo holds still from 2 seconds.
+
+| File | What it is |
+|---|---|
+| `motion/sawmill-logo-reveal-light.mp4` | On Paper |
+| `motion/sawmill-logo-reveal-dark.mp4` | On Ink 900 |
+| `motion/index.html` | The source: a [HyperFrames](https://hyperframes.heygen.com) composition |
+| `motion/themes.json` | The background and logo files for each version |
+
+`build.py` copies the logo files into `motion/assets/`. To render again, from
+`brand/motion`, once for each entry in `themes.json`:
+
+```sh
+npx hyperframes render --variables '<one entry of themes.json>' -o sawmill-logo-reveal-light.mp4
+```
 
 ## The spinning saw
 
@@ -267,8 +291,12 @@ To change the mark, change the measures at the top of `build.py` and run
 `python3 brand/build.py` from the repository root. It writes every SVG that
 shows the mark and `logoShapes.ts`. Then render the PNGs again: the files in
 `logo/png` at twice their size with a transparent background, and the
-pictures in `images/` (the WebKit of `playwright-core` does both). To render
-the icons, from `apps/desktop`:
+pictures in `images/` at twice their size from the pages in `images/source/`
+(`spinner.png` is `spinner/demo.html` with its animation stopped). Chromium
+from `playwright-core` does both. Render the logo animation again too
+([Logo animation](#logo-animation)). The wordmark is outlined from Fraunces
+with fontTools and HarfBuzz; change it only together with `WORD_WIDTH` in
+`build.py`. To render the icons, from `apps/desktop`:
 
 ```sh
 npx tauri icon ../../assets/icon.svg -o /tmp/icons      # or icon-dev.svg

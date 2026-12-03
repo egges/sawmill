@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Palette</title>
+<!-- Rendered to ../palette.png (900px wide, at 2x). -->
+<link rel="stylesheet" href="style.css">
+<style>
+  h2 { margin: 12px 4px 8px; font-size: 11px; font-weight: 600; }
+  .row { display: grid; gap: 7px; }
+  .swatch { height: 75px; border-radius: 6px; display: flex; align-items: flex-end; padding: 6px; font: 700 8px ui-monospace, Menlo, monospace; border: 1px solid #0000000a; }
+  .short .swatch { height: 48px; }
+  .name { margin-top: 6px; font-size: 9px; font-weight: 500; }
+  .use { font-size: 7px; color: #3b4865; }
+  .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 4px; }
+  .app { display: grid; grid-template-columns: 120px 1fr; height: 125px; border-radius: 8px; overflow: hidden; border: 1px solid #e4e4dd; }
+  .side { background: #f7f7f2; border-right: 1px solid #e4e4dd; padding: 10px 8px; }
+  .page { background: #fff; padding: 12px; }
+  .brand { display: flex; align-items: center; gap: 4px; margin-bottom: 10px; }
+  .item { display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 4px; font-size: 8px; font-weight: 500; margin-bottom: 3px; }
+  .dot { width: 6px; height: 6px; border-radius: 1.5px; background: #5f6b85; }
+  .item.on { background: #fff2d9; } .item.on .dot { background: #fca311; }
+  .title { font-size: 14px; font-weight: 700; }
+  .sub { font-size: 6.5px; color: #5f6b85; margin: 2px 0 8px; }
+  .task { display: flex; align-items: center; gap: 8px; border: 1px solid #e4e4dd; border-radius: 5px; padding: 6px 8px; font-size: 7.5px; font-weight: 600; }
+  .task small { display: block; font-weight: 400; color: #5f6b85; font-size: 6.5px; }
+  .pill { margin-left: auto; background: #e0f2e7; color: #1b6b43; border-radius: 8px; padding: 2px 5px; font-size: 6px; font-weight: 600; }
+  .buttons { display: flex; gap: 5px; margin-top: 7px; }
+  .button { border-radius: 4px; padding: 5px 8px; font-size: 7px; font-weight: 600; border: 1px solid #e4e4dd; }
+  .primary { background: #14213d; color: #fff; border-color: #14213d; }
+  .app.dark { border-color: #2e3b5a; color: #f1f1ea; }
+  .dark .side { background: #14213d; border-color: #2e3b5a; } .dark .page { background: #0c1426; }
+  .dark .item.on { background: #2a3350; } .dark .sub, .dark .task small { color: #9aa3b8; }
+  .dark .task { background: #14213d; border-color: #2e3b5a; } .dark .pill { background: #16352b; color: #5fd39a; }
+  .dark .button { border-color: #2e3b5a; } .dark .primary { background: #fca311; color: #14213d; border-color: #fca311; }
+</style>
+<div id="groups"></div>
+<h2>In the app: light and dark</h2>
+<div class="apps" id="apps"></div>
+<script>
+  const light = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+  const groups = [
+    ["Core colours", "", [["#14213D", "Ink", "Text, primary buttons, icon background"], ["#FCA311", "Amber", "Accent: the blade, highlights, agent activity"], ["#F7F7F2", "Paper", "App background, sidebar"], ["#FFFFFF", "White", "Cards, pages, inputs"]]],
+    ["Neutrals", "short", [["#0C1426", "Ink 900", "Dark mode background"], ["#25324F", "Ink 700", "Body text, dark surfaces"], ["#3B4865", "Ink 600", "Secondary text"], ["#5F6B85", "Slate 500", "Muted text, captions"], ["#8F98AD", "Slate 400", "Icons, placeholders"], ["#C3C8D4", "Slate 300", "Strong borders"], ["#E4E4DD", "Mist 200", "Borders, dividers"], ["#EEEEE7", "Mist 100", "Hover"]]],
+    ["Amber scale", "short", [["#9A5600", "Amber 700", "Amber as text or link on light"], ["#D98200", "Amber 600", "Pressed accent"], ["#FCA311", "Amber 500", "The brand amber"], ["#FFDD9E", "Amber 200", "Selection, focus ring"], ["#FFF2D9", "Amber 100", "Soft highlight background"]]],
+    ["Status colours", "short", [["#1B6B43", "Success", "Done, saved"], ["#E0F2E7", "Success soft", "Background"], ["#B42F25", "Danger", "Errors, delete"], ["#FBE6E3", "Danger soft", "Background"], ["#255F9C", "Info", "Links, notices"], ["#E3EDF8", "Info soft", "Background"]]],
+  ];
+  document.getElementById("groups").innerHTML = groups.map(([title, cls, colours]) =>
+    `<h2>${title}</h2><div class="row ${cls}" style="grid-template-columns: repeat(${colours.length}, 1fr)">` +
+    colours.map(([hex, name, use]) => `<div><div class="swatch" style="background:${hex};color:${light(hex) ? "#14213D" : "#fff"}">${hex}</div><div class="name">${name}</div><div class="use">${use}</div></div>`).join("") +
+    "</div>").join("");
+  const app = (dark) => `<div class="app${dark ? " dark" : ""}"><div class="side">
+      <div class="brand"><img src="../../logo/sawmill-logo-${dark ? "dark" : "light"}.svg" height="13"></div>
+      <div class="item on"><span class="dot"></span>Inbox</div><div class="item"><span class="dot"></span>Projects</div><div class="item"><span class="dot"></span>Agents</div></div>
+    <div class="page"><div class="title">Launch plan</div><div class="sub">Edited 14:32 by the research agent</div>
+      <div class="task"><img src="../../logo/sawmill-mark-${dark ? "dark" : "light"}.svg" width="11"><div>Agent is drafting the email<small>Step 2 of 4</small></div><span class="pill">On track</span></div>
+      <div class="buttons"><span class="button primary">New task</span><span class="button">Share</span></div></div></div>`;
+  document.getElementById("apps").innerHTML = app(false) + app(true);
+</script>

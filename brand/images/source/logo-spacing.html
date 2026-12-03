@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clear space and smallest sizes</title>
+<!-- Rendered to ../logo-spacing.png (900px wide, at 2x). The logo is 100px
+     high, so a quarter of its height is 25px. -->
+<link rel="stylesheet" href="style.css">
+<style>
+  .space { position: absolute; left: 2px; top: 25px; border: 1px dashed #e0766c; padding: 25px; }
+  .space img { display: block; height: 100px; }
+  .unit { position: absolute; width: 25px; height: 25px; background: #b42f2522; border: 1px solid #e0766c; }
+  .unit-text { position: absolute; left: 56px; top: 6px; color: #b42f25; font-weight: 500; }
+  .small { display: flex; gap: 30px; align-items: flex-start; }
+  .small div { display: flex; flex-direction: column; align-items: center; gap: 10px; font-weight: 500; }
+  .small div span { height: 24px; display: flex; align-items: center; }
+</style>
+<div class="grid" style="grid-template-columns: 479fr 383fr; grid-auto-rows: 190px">
+  <div class="card" style="justify-content: flex-start">
+    <span class="label">Clear space: a quarter of the logo's height on every side</span>
+    <div class="space">
+      <img src="../../logo/sawmill-logo-light.svg">
+      <span class="unit" style="left: 0; top: 25px"></span>
+      <span class="unit" style="left: 25px; top: 0"></span>
+      <span class="unit" style="right: 0; bottom: 25px"></span>
+      <span class="unit-text">¼ height</span>
+    </div>
+  </div>
+  <div class="card">
+    <span class="label">Smallest sizes</span>
+    <div class="small">
+      <div><span><img src="../../logo/sawmill-logo-light.svg" height="12"></span>Logo: 24px high</div>
+      <div><span><img src="../../logo/sawmill-mark-light.svg" height="10"></span>Mark: 20px high</div>
+    </div>
+  </div>
+</div>

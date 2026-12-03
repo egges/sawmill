@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Typography</title>
+<!-- Rendered to ../typography.png (900px wide, at 2x). -->
+<link rel="stylesheet" href="style.css">
+<style>
+  .card { display: block; padding: 18px 17px; }
+  h3 { margin: 0 0 16px; font-size: 9px; font-weight: 500; color: #5f6b85; }
+  .headline { font-size: 23px; line-height: 1.12; margin: 14px 0 12px; }
+  .spec { color: #3b4865; }
+  .rows { display: grid; grid-template-columns: 84px 1fr; row-gap: 6px; align-items: baseline; }
+  .rows > span:nth-child(odd) { color: #5f6b85; font-size: 7px; }
+  .button { display: inline-block; background: #14213d; color: #fff; font-weight: 600; font-size: 7px; border-radius: 5px; padding: 4px 8px; }
+</style>
+<div class="grid" style="grid-template-columns: 1fr 1fr; grid-auto-rows: 196px">
+  <div class="card">
+    <h3>Fraunces SemiBold: the wordmark and big headlines only</h3>
+    <img src="../../logo/sawmill-wordmark-light.svg" height="46">
+    <div class="display headline">Work that gets done<br>while you sleep</div>
+    <div class="spec">Weight 600 · optical size 72 · upright (WONK 0) · tracking −2.5%</div>
+  </div>
+  <div class="card">
+    <h3>Inter: everything in the app</h3>
+    <div class="rows">
+      <span>Title · 700 · 26px</span><span style="font-size: 13px; font-weight: 700">Launch plan for the spring campaign</span>
+      <span>Heading · 600 · 18px</span><span style="font-size: 9px; font-weight: 600">What the agents finished overnight</span>
+      <span>Body · 400 · 15px</span><span style="font-size: 7.5px">Chat with your team, keep notes together, and hand tasks to agents that do the work for you.</span>
+      <span>Label · 500 · 14px</span><span style="font-size: 7px; font-weight: 500; word-spacing: 3px">Inbox Projects Agents Settings</span>
+      <span>Button · 600 · 14px</span><span><span class="button">New task</span></span>
+      <span>Caption · 400 · 12px</span><span style="font-size: 6px; color: #5f6b85">Updated 14:32 · 3 agents running · 1,284 words</span>
+    </div>
+  </div>
+</div>
