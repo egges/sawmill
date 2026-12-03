@@ -22,6 +22,7 @@ import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
 import { type Linkable, usePageLinks } from "./pageLinks.tsx";
+import { Backlinks } from "./Backlinks.tsx";
 import { useLinkPreview } from "./LinkPreview.tsx";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
 import { iconPicture, useFindEmoji } from "./icons.ts";
@@ -419,6 +420,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         renderIconPicker={renderCalloutIconPicker}
         iconPicture={iconPicture}
       />
+      <Backlinks to={{ page: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>
   );
 }

@@ -4,8 +4,10 @@
 //! agent, `…/agents/<id>/skills/<skill>/SKILL.md` to a skill; what
 //! `links.ts` opens in the window.
 //!
-//! A plain scan of every text, like the search, until the link index on the
-//! roadmap replaces it.
+//! A plain scan of every text, like the search, until the local index on
+//! the roadmap replaces it.
+
+use std::ops::Range;
 
 use crate::Result;
 use crate::agent::Skill;
@@ -43,35 +45,75 @@ impl Target<'_> {
     }
 }
 
-/// A page that links to another, with the first line that does.
+/// A text of the space, as `Target` names one but owned: where a link is.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Backlink {
-    pub page: String,
-    pub line: String,
+pub enum Place {
+    Page(String),
+    /// An agent's notes.
+    Agent(String),
+    Skill(String, String),
 }
 
-/// The pages whose text links to page `id`, in page-id order.
-pub fn backlinks(ws: &Workspace, id: &str) -> Result<Vec<Backlink>> {
-    let mut found = Vec::new();
-    for page in ws.list_pages()? {
-        if page == id {
-            continue;
-        }
-        let Ok(body) = ws.read_body(&page) else { continue };
-        if let Some(line) = body.lines().find(|line| links_to(line, Target::Page(id))) {
-            found.push(Backlink {
-                page,
-                line: line.trim().to_string(),
-            });
+impl Place {
+    fn is(&self, target: Target) -> bool {
+        match (self, target) {
+            (Place::Page(a), Target::Page(b)) | (Place::Agent(a), Target::Agent(b)) => a == b,
+            (Place::Skill(a, s), Target::Skill(b, t)) => a == b && s == t,
+            _ => false,
         }
     }
-    Ok(found)
 }
 
-/// Whether a line of Markdown holds a link to `target`.
-fn links_to(line: &str, target: Target) -> bool {
-    line.match_indices("](")
-        .any(|(at, _)| address_is(&line[at + 2..], target))
+/// A text that links to another, with the first line that does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Backlink {
+    pub from: Place,
+    pub line: String,
+    /// Where the link is in `line`: "[text](address)".
+    pub link: Range<usize>,
+}
+
+/// The texts that link to `target`: pages in page-id order, then each
+/// agent's notes and its skills.
+pub fn backlinks(ws: &Workspace, target: Target) -> Result<Vec<Backlink>> {
+    let mut texts = Vec::new();
+    for page in ws.list_pages()? {
+        if let Ok(body) = ws.read_body(&page) {
+            texts.push((Place::Page(page), body));
+        }
+    }
+    for agent in ws.list_agents()? {
+        let skills = ws.list_skills(&agent)?;
+        texts.push((Place::Agent(agent.clone()), ws.read_notes(&agent)?));
+        for skill in skills {
+            texts.push((Place::Skill(agent.clone(), skill.id), skill.instructions));
+        }
+    }
+    Ok(texts
+        .into_iter()
+        .filter(|(from, _)| !from.is(target))
+        .filter_map(|(from, text)| {
+            text.lines().map(str::trim).find_map(|line| {
+                let link = link_in(line, target)?;
+                Some(Backlink {
+                    from: from.clone(),
+                    line: line.to_string(),
+                    link,
+                })
+            })
+        })
+        .collect())
+}
+
+/// Where the first link to `target` is in a line of Markdown:
+/// "[text](address)". Images and escaped brackets aren't links.
+fn link_in(line: &str, target: Target) -> Option<Range<usize>> {
+    line.match_indices("](").find_map(|(at, _)| {
+        let rest = &line[at + 2..];
+        let open = line[..at].rfind('[')?;
+        let is_link = !line[..open].ends_with(['!', '\\']) && address_is(rest, target);
+        is_link.then(|| open..at + 2 + rest.find(')').map_or(rest.len(), |end| end + 1))
+    })
 }
 
 /// Whether the link address at the start of `rest` (what follows "](")
@@ -232,15 +274,17 @@ mod tests {
             "[Plan](../abc123/page.md \"The plan\")",
             "[Plan](pages/abc123/page.md)",
         ] {
-            assert!(links_to(line, Target::Page("abc123")), "{line}");
+            assert!(link_in(line, Target::Page("abc123")).is_some(), "{line}");
         }
         for line in [
             "Just the id abc123 in the text.",
             "[Elsewhere](https://example.com/abc123/page.md)",
             "[Other](../abc1234/page.md)",
             "[abc123](../zzz/page.md)",
+            "![Plan](../abc123/page.md)",
+            "\\[Plan](../abc123/page.md)",
         ] {
-            assert!(!links_to(line, Target::Page("abc123")), "{line}");
+            assert_eq!(link_in(line, Target::Page("abc123")), None, "{line}");
         }
     }
 
@@ -269,14 +313,17 @@ mod tests {
     fn links_to_agents_and_skills_end_in_their_file() {
         let line =
             "[Mail](../../agents/mail/notes.md) [Reply](../../../../agents/mail/skills/reply/SKILL.md)";
-        assert!(links_to(line, Target::Agent("mail")));
-        assert!(links_to(line, Target::Skill("mail", "reply")));
-        assert!(!links_to(line, Target::Agent("reply")));
-        assert!(!links_to(line, Target::Skill("mail", "sort")));
-        assert!(!links_to(
-            "[Mail](../../agents/mail/assets/a.png)",
-            Target::Agent("mail")
-        ));
+        assert_eq!(link_in(line, Target::Agent("mail")), Some(0..34));
+        assert_eq!(
+            link_in(line, Target::Skill("mail", "reply")),
+            Some(35..line.len())
+        );
+        assert_eq!(link_in(line, Target::Agent("reply")), None);
+        assert_eq!(link_in(line, Target::Skill("mail", "sort")), None);
+        assert_eq!(
+            link_in("[Mail](../../agents/mail/assets/a.png)", Target::Agent("mail")),
+            None
+        );
     }
 
     fn skill(id: &str, title: &str, instructions: &str) -> Skill {
@@ -350,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn lists_the_pages_that_link_to_a_page() {
+    fn lists_the_texts_that_link_to_a_page_or_an_agent() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let plan = ws.create_page("Plan", None).unwrap();
@@ -364,13 +411,38 @@ mod tests {
         )
         .unwrap();
 
-        let found = backlinks(&ws, &plan).unwrap();
+        let agent = ws.create_agent("Mail", "").unwrap();
+        ws.write_notes(&agent, &format!("Follow [Plan](../../pages/{plan}/page.md)."))
+            .unwrap();
+        ws.write_skill(
+            &agent,
+            &skill(
+                "reply",
+                "Reply",
+                &format!("Ask [Mail](../../../../agents/{agent}/notes.md).\n"),
+            ),
+        )
+        .unwrap();
+
+        let found = backlinks(&ws, Target::Page(&plan)).unwrap();
+        let line = format!("As agreed in [Plan](../{plan}/page.md).");
+        assert_eq!(found.len(), 2);
         assert_eq!(
-            found,
-            [Backlink {
-                page: notes,
-                line: format!("As agreed in [Plan](../{plan}/page.md).")
-            }]
+            found[0],
+            Backlink {
+                from: Place::Page(notes),
+                link: 13..line.len() - 1,
+                line,
+            }
         );
+        assert_eq!(found[1].from, Place::Agent(agent.clone()));
+
+        // An agent's own skill linking to its notes is a backlink of the agent.
+        let found = backlinks(&ws, Target::Agent(&agent)).unwrap();
+        assert_eq!(
+            found.iter().map(|b| &b.from).collect::<Vec<_>>(),
+            [&Place::Skill(agent.clone(), "reply".into())]
+        );
+        assert_eq!(backlinks(&ws, Target::Skill(&agent, "reply")).unwrap(), []);
     }
 }

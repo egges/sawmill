@@ -9,6 +9,15 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-03: Backlinks before the link index
+
+The roadmap had backlinks come with a reverse link index in `.docsync/`,
+next to a search index that doesn't exist yet: that index is designed
+after the company-size measurement. Until then, backlinks scan every page,
+agent's notes and skill when one opens, as ⌘K's search does (#236), and the link index moved to
+"Local search". "Update N links after a rename" was dropped: links already
+follow a rename (#235). Unlinked mentions became an item of their own.
+
 ## 2026-12-02: Only database rows have properties
 
 Any page could have typed properties of its own. Few pages need them, and

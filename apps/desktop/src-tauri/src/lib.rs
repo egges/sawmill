@@ -175,6 +175,7 @@ pub fn run() {
             commands::read_page,
             commands::import_markdown,
             commands::search_text,
+            commands::backlinks,
             commands::write_page,
             commands::create_page,
             commands::rename_page,

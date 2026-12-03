@@ -403,7 +403,7 @@ callouts (`<aside>` blocks) become callouts on import.
 | Images | `packages/editor/src/images.ts` |
 | Conflict blocks | `packages/editor/src/conflicts.ts`; written by `crates/docsync` (`text_merge.rs`) |
 | Front matter → `meta.json`, Notion import | `crates/docsync/src/import.rs`, `import/callouts.rs` |
-| Page links | `apps/desktop/src/links.ts` (opening), `packages/editor/src/pageLinks.ts` (`[[`), `crates/docsync/src/links.rs` (renames, backlinks) |
+| Page links | `apps/desktop/src/links.ts` (opening), `packages/editor/src/pageLinks.ts` (`[[`), `crates/docsync/src/links.rs` (renames, backlinks), `apps/desktop/src/Backlinks.tsx` ("Linked from") |
 | Paragraphs, headings, quotes, dividers, tables, inline marks | Milkdown's CommonMark and GFM presets (`editor.ts`) |
 
 The example pages in `packages/editor/test/pages/` and their first-save

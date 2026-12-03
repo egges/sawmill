@@ -7,6 +7,7 @@
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { type AgentDetails, type WorkspaceInfo, failed } from "./api.ts";
+import { Backlinks } from "./Backlinks.tsx";
 import type { Linkable } from "./pageLinks.tsx";
 import { AgentTextEditor } from "./AgentDocView.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
@@ -97,6 +98,7 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
         onError={onError}
         linkable={linkable}
       />
+      <Backlinks to={{ agent: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>
   );
 }
