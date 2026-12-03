@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ChevronRight, FolderSearch, FolderSync, GitBranch, LogIn, Plus, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, FolderSearch, FolderSync, GitBranch, LogIn, Plus, Server, X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   type CloudFolder,
@@ -19,7 +19,7 @@ import { ask, message } from "./Dialogs.tsx";
 import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 import { SawSpinner, Wordmark } from "./Graphics.tsx";
 import { pickFolder } from "./menu.ts";
-import { folderOfRemote, isFolderRemote } from "./remotes.ts";
+import { folderOfRemote, isFolderRemote, isGitHubRemote } from "./remotes.ts";
 import { locateFolder, openFolder } from "./trust.ts";
 import { useLongWait } from "./Waiting.tsx";
 
@@ -41,6 +41,15 @@ export function joinableInCloud(found: FoundWorkspace[], known: WorkspaceEntry[]
 }
 
 /** Workspaces on GitHub that this device doesn't have yet. */
+/** A repository name GitHub accepts, from a workspace name: as `repo_name` in github/api.rs. */
+export function repoName(name: string): string {
+  const safe = name
+    .trim()
+    .replace(/[^A-Za-z0-9._]+/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "");
+  return safe || "notes";
+}
+
 export function joinable(remote: RemoteWorkspace[], known: WorkspaceEntry[]): RemoteWorkspace[] {
   const names = new Set(known.filter((k) => !k.missing).map((k) => k.name.toLowerCase()));
   return remote.filter((r) => !names.has(r.name.toLowerCase()));
@@ -54,8 +63,8 @@ type Intent = "new" | "join" | "change";
 
 type Step = { k: "start" } | { k: "new" } | { k: "join" } | { k: "change" };
 
-/** The two kinds of place a workspace is kept in. */
-type Kind = "folder" | "git";
+/** The kinds of place a workspace is kept in. */
+type Kind = "folder" | "github" | "git";
 
 /** Does `task`, saying what it's doing ("Joining it…") while it takes a while. */
 type Run = (task: () => Promise<WorkspaceInfo | null>, doing: string) => Promise<void>;
@@ -65,13 +74,14 @@ type Run = (task: () => Promise<WorkspaceInfo | null>, doing: string) => Promise
  * "Add workspace…" (with `onCancel`), and with `change` to choose where the
  * open workspace is kept.
  *
- * A workspace is kept in one of two kinds of place:
+ * A workspace is kept in one of these kinds of place:
  * - **A folder.** "On this device" by default. A folder the user picks
  *   gets a `<name>.docsync` folder that this device syncs through; in
  *   Dropbox, OneDrive or iCloud Drive that puts it on every device. By
  *   default there's no such folder at all, just this device's copy, which
  *   users don't need to know.
- * - **A Git repository:** GitHub, or any Git URL.
+ * - **A repository on GitHub.**
+ * - **A repository on another Git server,** by its URL.
  *
  * The pages themselves always live in the app's data folder, with their
  * whole history.
@@ -234,7 +244,7 @@ function Choice({
 }: {
   icon: ReactNode;
   /** The colour of the icon's badge. */
-  tint?: "accent" | "warm" | "green" | "blue";
+  tint?: "accent" | "warm";
   title: string;
   text: string;
   disabled?: boolean;
@@ -360,7 +370,7 @@ function StartStep({
 }
 
 /**
- * "Kept in  On this device  Change…": where a workspace is kept, as a
+ * "Folder  On this device  Change…": where a workspace is kept, as a
  * folder. `folder` null is this device only.
  */
 function KeptIn({
@@ -394,9 +404,9 @@ function KeptIn({
   };
 
   return (
-    <div className="kept-in">
+    <div className="fields">
+      <span className="muted">Folder</span>
       <div className="kept-in-row">
-        <span className="muted">Kept in</span>
         <span className="kept-in-place" title={folder ?? undefined}>
           {folder ? (place?.label ?? "…") : "On this device"}
         </span>
@@ -405,7 +415,7 @@ function KeptIn({
         </button>
       </div>
       {folder ? (
-        <p className="kept-in-note muted small">
+        <p className="field-note muted small">
           Sawmill adds a “{name}.docsync” folder there.{" "}
           {place && !place.cloud && "That only reaches devices that can open this folder too, like a network drive. "}
           <button type="button" className="link" disabled={busy} onClick={() => setFolder(null)}>
@@ -413,7 +423,7 @@ function KeptIn({
           </button>
         </p>
       ) : (
-        <p className="kept-in-note tip small">
+        <p className="field-note tip small">
           Tip: to have it on all your devices, choose a folder in{" "}
           {folders.length > 0
             ? folders.map((f, i) => (
@@ -433,47 +443,73 @@ function KeptIn({
 }
 
 /**
- * The two places a workspace can be kept, as blocks that are always both
- * visible. The chosen one opens to show what to do there.
+ * Where a workspace is kept, as one form: the rows in `children` (a new
+ * workspace's name), a switch between the kinds of place, then what to
+ * fill in for the chosen one.
  */
 function Places({
   kind,
   setKind,
+  intent,
   folderText,
   folder,
+  github,
   git,
+  children,
 }: {
   kind: Kind;
   setKind: (kind: Kind) => void;
+  intent: Intent;
   folderText: string;
   folder: ReactNode;
+  github: ReactNode;
   git: ReactNode;
+  children?: ReactNode;
 }) {
-  const block = (k: Kind, icon: ReactNode, title: string, text: string, body: ReactNode) => (
-    <section className={"place-option" + (kind === k ? " selected" : "")}>
-      <button
-        type="button"
-        className="place-head"
-        role="radio"
-        aria-checked={kind === k}
-        onClick={() => setKind(k)}
-      >
-        <span className="radio" aria-hidden />
-        <span className={`choice-icon tint-${k === "folder" ? "blue" : "green"}`} aria-hidden>
-          {icon}
-        </span>
-        <span className="choice-text">
-          <span className="choice-title">{title}</span>
-          <span className="muted small">{text}</span>
-        </span>
-      </button>
-      {kind === k && <div className="place-body">{body}</div>}
-    </section>
-  );
+  const join = intent === "join";
+  const places: { k: Kind; icon: ReactNode; label: string; text: string; body: ReactNode }[] = [
+    { k: "folder", icon: <FolderSync size={14} />, label: "Folder", text: folderText, body: folder },
+    {
+      k: "github",
+      icon: <GitBranch size={14} />,
+      label: "GitHub",
+      text: join ? "A workspace in a repository on GitHub." : "A private repository on your account or in an organization.",
+      body: github,
+    },
+    {
+      k: "git",
+      icon: <Server size={14} />,
+      label: "Other Git server",
+      text: join
+        ? "By its repository's URL, on GitLab or any other Git server."
+        : "An empty repository on GitLab or any other Git server.",
+      body: git,
+    },
+  ];
+  const chosen = places.find((p) => p.k === kind)!;
   return (
-    <div className="places" role="radiogroup" aria-label="Where it's kept">
-      {block("folder", <FolderSync size={18} />, "In a folder", folderText, folder)}
-      {block("git", <GitBranch size={18} />, "In a Git repository", "On GitHub, or any other Git server.", git)}
+    <div className="place-form">
+      <div className="fields">
+        {children}
+        <span className="muted">Where</span>
+        <div className="segmented places" role="radiogroup" aria-label="Where it's kept">
+          {places.map((p) => (
+            <button
+              key={p.k}
+              type="button"
+              role="radio"
+              aria-checked={kind === p.k}
+              className={"segment" + (kind === p.k ? " selected" : "")}
+              onClick={() => setKind(p.k)}
+            >
+              {p.icon}
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <p className="muted small field-note">{chosen.text}</p>
+      </div>
+      {chosen.body}
     </div>
   );
 }
@@ -486,20 +522,10 @@ function NewStep(props: StepProps & { rawName: string; setName: (name: string) =
   return (
     <>
       <h1>Start a new workspace</h1>
-      <label className="kept-in-row name-row">
-        <span className="muted">Name</span>
-        <input
-          className="input"
-          aria-label="Workspace name"
-          value={rawName}
-          autoFocus
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <h2 className="places-title">Where should it be kept?</h2>
       <Places
         kind={kind}
         setKind={setKind}
+        intent="new"
         folderText="On this device, or in a folder you choose."
         folder={
           <form
@@ -517,8 +543,20 @@ function NewStep(props: StepProps & { rawName: string; setName: (name: string) =
             </div>
           </form>
         }
-        git={<GitOptions {...props} intent="new" />}
-      />
+        github={<GitHubPanel {...props} intent="new" />}
+        git={<UrlForm {...props} intent="new" />}
+      >
+        <label className="muted" htmlFor="workspace-name">
+          Name
+        </label>
+        <input
+          id="workspace-name"
+          className="input"
+          value={rawName}
+          autoFocus
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Places>
     </>
   );
 }
@@ -536,9 +574,11 @@ function JoinStep(props: StepProps) {
       <Places
         kind={kind}
         setKind={setKind}
+        intent="join"
         folderText={`Its “.docsync” folder, for example in ${cloudNames(props.folders.map((f) => f.name)) || "Dropbox, OneDrive or iCloud Drive"}.`}
         folder={<JoinFolder {...props} />}
-        git={<GitOptions {...props} intent="join" />}
+        github={<GitHubPanel {...props} intent="join" />}
+        git={<UrlForm {...props} intent="join" />}
       />
     </>
   );
@@ -548,7 +588,9 @@ function JoinStep(props: StepProps) {
 function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
   const { name, folders, busy, run, setError, workspace } = props;
   const current = isFolderRemote(workspace.remote) ? folderOfRemote(workspace.remote!) : null;
-  const [kind, setKind] = useState<Kind>(workspace.remote && !current ? "git" : "folder");
+  const [kind, setKind] = useState<Kind>(
+    !workspace.remote || current ? "folder" : isGitHubRemote(workspace.remote) ? "github" : "git",
+  );
   const [folder, setFolder] = useState<string | null>(current);
   const unchanged = folder === current && (folder !== null || !workspace.remote);
   const save = () =>
@@ -572,6 +614,7 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
       <Places
         kind={kind}
         setKind={setKind}
+        intent="change"
         folderText="On this device, or in a folder you choose."
         folder={
           <>
@@ -583,7 +626,8 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
             </div>
           </>
         }
-        git={<GitOptions {...props} intent="change" />}
+        github={<GitHubPanel {...props} intent="change" />}
+        git={<UrlForm {...props} intent="change" />}
       />
     </>
   );
@@ -635,37 +679,27 @@ function JoinFolder({ known, cloud, folders, busy, run, setError }: StepProps) {
           </>
         )
       )}
-      <div className="row">
-        <button className="button" disabled={busy} onClick={() => void choose()}>
-          Choose folder…
-        </button>
+      <div className="fields">
+        <span className="muted">Folder</span>
+        <div className="row">
+          <button className="button" disabled={busy} onClick={() => void choose()}>
+            Choose folder…
+          </button>
+        </div>
+        {folders.length > 0 && (
+          <p className="muted small field-note">
+            Or look in{" "}
+            {folders.map((f, i) => (
+              <span key={f.path}>
+                {i > 0 && (i === folders.length - 1 ? " or " : ", ")}
+                <button type="button" className="link" disabled={busy} onClick={() => void choose(f.path)}>
+                  {f.name}
+                </button>
+              </span>
+            ))}
+          </p>
+        )}
       </div>
-      {folders.length > 0 && (
-        <p className="muted small">
-          Or look in{" "}
-          {folders.map((f, i) => (
-            <span key={f.path}>
-              {i > 0 && (i === folders.length - 1 ? " or " : ", ")}
-              <button type="button" className="link" disabled={busy} onClick={() => void choose(f.path)}>
-                {f.name}
-              </button>
-            </span>
-          ))}
-        </p>
-      )}
-    </>
-  );
-}
-
-/** A Git repository: GitHub, or any Git URL. */
-function GitOptions(props: StepProps & { intent: Intent }) {
-  return (
-    <>
-      <h3>GitHub</h3>
-      <GitHubPanel {...props} />
-      <hr className="divider" />
-      <h3>Another Git server</h3>
-      <UrlForm {...props} />
     </>
   );
 }
@@ -683,6 +717,9 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
   const [problem, setProblem] = useState<string | null>(null);
   /** Where a new repository goes: an organization's login, or null for the user's own account. */
   const [owner, setOwner] = useState<string | null>(null);
+  /** The repository's name as typed; null follows the workspace's name. */
+  const [repo, setRepo] = useState<string | null>(null);
+  const repoTyped = repo ?? repoName(name);
 
   useEffect(() => {
     setRemote(null);
@@ -711,9 +748,9 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
         <p className="muted">
           {intent === "join"
             ? "Sign in to see your workspaces on GitHub."
-            : `A private repository on your GitHub account or in an organization you own. Sawmill only gets the repositories you choose.`}
+            : "Sign in first. Sawmill only gets the repositories you choose."}
         </p>
-        <div className="row">
+        <div className="row end">
           <button className="button primary" disabled={busy} onClick={() => setSigningIn(true)}>
             Continue with GitHub
           </button>
@@ -735,27 +772,31 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
     );
   }
 
+  // A row of `.fields`.
   const account = (
-    <div className="github-account">
-      <img className="avatar" src={user.avatarUrl} alt="" width={20} height={20} />
-      <span className="github-name">
-        {user.name?.trim() || user.login} <span className="muted">@{user.login}</span>
-      </span>
-      <button type="button" className="link" onClick={() => void api.githubSignOut().then(() => setUser(null))}>
-        Sign out
-      </button>
-    </div>
+    <>
+      <span className="muted">Account</span>
+      <div className="github-account">
+        <img className="avatar" src={user.avatarUrl} alt="" width={20} height={20} />
+        <span className="github-name">
+          {user.name?.trim() || user.login} <span className="muted">@{user.login}</span>
+        </span>
+        <button type="button" className="link" onClick={() => void api.githubSignOut().then(() => setUser(null))}>
+          Sign out
+        </button>
+      </div>
+    </>
   );
 
   if (access && !access.installed && access.organizations.length === 0) {
     return (
       <>
-        {account}
+        <div className="fields">{account}</div>
         <p className="muted">
           Next, install Sawmill on your GitHub account or on an organization you own, and choose which repositories it
           may use. Come back here when you're done.
         </p>
-        <div className="row">
+        <div className="row end">
           <button className="button primary" onClick={() => void openUrl(access.manageUrl)}>
             Install on GitHub…
           </button>
@@ -777,7 +818,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
     const toJoin = remote && joinable(remote, known);
     return (
       <>
-        {account}
+        <div className="fields">{account}</div>
         {toJoin === null ? (
           <p className="muted">Looking for your workspaces on GitHub…</p>
         ) : toJoin.length === 0 ? (
@@ -813,7 +854,7 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
   const create = () =>
     run(async () => {
       if (intent === "new") {
-        const created = await api.createGitHubWorkspace(name, chosen);
+        const created = await api.createGitHubWorkspace(name, repoTyped, chosen);
         if (created.problem) {
           await message(`“${created.workspace.name}” is only on this device for now: ${created.problem}`, {
             title: "Couldn't create the GitHub repository",
@@ -823,20 +864,42 @@ function GitHubPanel({ name, known, busy, run, intent, change }: StepProps & { i
         }
         return created.workspace;
       }
-      const created = await spaceApi(change!.path).githubCreateRepo(chosen);
+      const created = await spaceApi(change!.path).githubCreateRepo(repoTyped, chosen);
       if (!created.reachable) await oneMoreStep(created.fullName, created.manageUrl);
       return created.workspace;
     }, intent === "new" ? `Making “${name}” on GitHub…` : `Moving “${name}” to GitHub…`);
 
+  const safe = repoName(repoTyped);
   return (
     <>
-      {account}
-      {access && <OwnerChoice user={user} access={access} owner={chosen} setOwner={setOwner} />}
-      <p className="muted">
-        A new private repository called “{name}” {chosen ? `in ${chosen}` : "on your account"}.
-      </p>
-      <div className="row">
-        <button className="button primary" disabled={busy} onClick={() => void create()}>
+      <div className="fields">
+        {account}
+        {access && (
+          <>
+            <span className="muted field-top">Owner</span>
+            <OwnerChoice user={user} access={access} owner={chosen} setOwner={setOwner} />
+          </>
+        )}
+        <label className="muted" htmlFor="repo-name">
+          Repository
+        </label>
+        <input
+          id="repo-name"
+          className="input"
+          value={repoTyped}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setRepo(e.target.value)}
+        />
+        {repoTyped.trim() && safe !== repoTyped && (
+          <p className="muted small field-note">
+            GitHub only takes letters, digits, “.”, “_” and “-”: it will be “{safe}”.
+          </p>
+        )}
+      </div>
+      <div className="row end">
+        <button className="button primary" disabled={busy || !repoTyped.trim()} onClick={() => void create()}>
           {intent === "new" ? "Create on GitHub" : "Move to GitHub"}
         </button>
       </div>
@@ -875,20 +938,14 @@ function OwnerChoice({
       </span>
     </button>
   );
-  const orgs = access.organizations;
   return (
-    <>
-      {orgs.length > 0 && (
-        <div className="owner-choices" role="radiogroup" aria-label="Where to create it">
-          {access.installed && row(null, user.login, "your account", user.avatarUrl)}
-          {orgs.map((o) => row(o.login, o.login, "organization", o.avatarUrl))}
-        </div>
-      )}
-      <InstallInOrganization
-        access={access}
-        lead={orgs.length > 0 ? "Another organization?" : "Or in an organization you own:"}
-      />
-    </>
+    <div>
+      <div className="owner-choices" role="radiogroup" aria-label="Owner">
+        {access.installed && row(null, user.login, "your account", user.avatarUrl)}
+        {access.organizations.map((o) => row(o.login, o.login, "organization", o.avatarUrl))}
+      </div>
+      <InstallInOrganization access={access} lead="Another organization?" />
+    </div>
   );
 }
 
@@ -931,30 +988,34 @@ function UrlForm({ name, busy, run, intent, change }: StepProps & { intent: Inte
       }
     }, intent === "join" ? "Downloading it…" : intent === "change" ? `Moving “${name}”…` : `Making “${name}”…`);
   return (
-    <>
-      <p className="muted">
-        {intent === "join" ? "The repository's URL" : "The URL of an empty repository"}, HTTPS or SSH, on GitLab or
-        any other Git server.
-      </p>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
+    <form
+      className="kept-in-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <div className="fields">
+        <label className="muted" htmlFor="git-url">
+          URL
+        </label>
         <input
+          id="git-url"
           className="input"
-          aria-label="Git URL"
           placeholder="https://gitlab.com/you/notes.git"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
+          autoComplete="off"
+          autoCorrect="off"
           spellCheck={false}
         />
-        <button className="button" disabled={busy || !url.trim()}>
+        <p className="muted small field-note">HTTPS or SSH.</p>
+      </div>
+      <div className="row end">
+        <button className="button primary" disabled={busy || !url.trim()}>
           {intent === "join" ? "Join" : intent === "new" ? "Create" : "Move here"}
         </button>
-      </form>
-    </>
+      </div>
+    </form>
   );
 }

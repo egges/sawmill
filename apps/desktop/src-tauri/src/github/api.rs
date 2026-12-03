@@ -273,17 +273,17 @@ fn is_login(owner: &str) -> bool {
     !owner.is_empty() && owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// Create a private repository for a workspace on the user's account, or
-/// in the organization `owner`, picking "Name-2" and so on if the name is
-/// taken.
-pub fn create_private_repo(workspace: &str, owner: Option<&str>) -> Result<Repo, String> {
+/// Create a private repository called `repo` (made safe for GitHub by
+/// `repo_name`) for a workspace on the user's account, or in the
+/// organization `owner`, picking "Name-2" and so on if the name is taken.
+pub fn create_private_repo(workspace: &str, repo: &str, owner: Option<&str>) -> Result<Repo, String> {
     let path = match owner {
         None => "/user/repos".to_string(),
         Some(o) if is_login(o) => format!("/orgs/{o}/repos"),
         Some(o) => return Err(format!("“{o}” isn't a GitHub organization.")),
     };
     let token = signed_in_token()?;
-    let base = repo_name(workspace);
+    let base = repo_name(repo);
     for n in 1..=20 {
         let name = if n == 1 {
             base.clone()
@@ -511,7 +511,7 @@ mod tests {
         assert!(!is_login(""));
         assert!(!is_login("acme/../user"));
         assert!(!is_login("acme?x=1"));
-        let refused = create_private_repo("Notes", Some("../user")).unwrap_err();
+        let refused = create_private_repo("Notes", "Notes", Some("../user")).unwrap_err();
         assert!(refused.contains("isn't a GitHub organization"), "{refused}");
     }
 

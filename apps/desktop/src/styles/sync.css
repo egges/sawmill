@@ -215,11 +215,6 @@
   background: var(--hover);
 }
 
-/* The card around it is `.selected` too (welcome.css's `.selected .radio`). */
-.owner-choice:not(.selected) .radio {
-  border: 1.5px solid var(--muted);
-}
-
 .dialog.sign-in {
   width: min(420px, calc(100vw - 32px));
   padding: 18px 20px;

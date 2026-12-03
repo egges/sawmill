@@ -54,75 +54,72 @@
   margin-top: 24px;
 }
 
-/* A new workspace: its name, then where it's kept. */
-.kept-in,
+/* Where a workspace is kept, as one form (Places in Welcome.tsx): a
+   new one's name, the switch between the kinds of place, then what to fill
+   in for the chosen one, all in one column of labels. */
+.place-form,
 .kept-in-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.kept-in-row {
-  display: grid;
-  grid-template-columns: 64px 1fr auto;
-  align-items: center;
-  gap: 10px;
+.place-form p {
+  margin: 0;
 }
 
-/* The name field spans the place and the button. */
-label.kept-in-row {
-  grid-template-columns: 64px 1fr;
+.place-form h3 {
+  margin: 4px 0 0;
+}
+
+.place-form .recent {
+  margin: 0 -8px;
+}
+
+/* Labelled rows: "Name", "Where", "Folder", "Account", "Repository"… */
+.fields {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+}
+
+/* Beside a list, the label lines up with its first row. */
+.fields .field-top {
+  align-self: start;
+  padding-top: 6px;
+}
+
+/* Under a field, past the labels. */
+.fields .field-note {
+  grid-column: 2;
+  margin-top: -4px;
+}
+
+/* The kinds of place, as segmented buttons with a word each. */
+.segmented.places {
+  justify-self: start;
+}
+
+.segmented.places .segment {
+  width: auto;
+  gap: 6px;
+  padding: 0 12px;
+  font-weight: 500;
+}
+
+/* "On this device  Change…" */
+.kept-in-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .kept-in-place {
   font-weight: 500;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Under the place, past the "Kept in" label. */
-.kept-in > p.kept-in-note {
-  margin: 0 0 0 74px;
-}
-
-.places-title {
-  margin: 24px 0 8px;
-}
-
-/* "In a folder" / "In a Git repository": both always visible, the chosen
-   one open. */
-.places {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.place-option {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.place-option.selected {
-  border-color: var(--accent);
-}
-
-.place-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.place-option:not(.selected) .place-head:hover {
-  background: var(--hover);
 }
 
 .radio {
@@ -135,32 +132,6 @@ label.kept-in-row {
 
 .selected .radio {
   border: 4px solid var(--accent);
-}
-
-.place-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 14px 14px;
-}
-
-.place-body h3 {
-  margin: 4px 0 0;
-}
-
-.place-body p {
-  margin: 0;
-}
-
-.place-body .recent {
-  margin: 0 -8px;
-}
-
-.divider {
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--border);
-  margin: 8px 0 4px;
 }
 
 /* The options on a step: one big button each. */
@@ -219,16 +190,6 @@ label.kept-in-row {
   background: var(--warm-soft);
 }
 
-.tint-green {
-  color: var(--green);
-  background: var(--green-soft);
-}
-
-.tint-blue {
-  color: var(--blue);
-  background: var(--blue-soft);
-}
-
 .choice-text {
   flex: 1;
   min-width: 0;
@@ -242,7 +203,7 @@ label.kept-in-row {
 }
 
 /* "Tip: to have it on all your devices, ..." */
-.kept-in > p.tip {
+.fields p.tip {
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--hover);
