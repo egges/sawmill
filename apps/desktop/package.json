@@ -23,7 +23,7 @@
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-opener": "2.7.3",
-    "lucide-react": "1.86.0",
+    "lucide-react": "1.87.0",
     "micromark": "4.0.3",
     "micromark-extension-gfm": "3.0.0",
     "react": "19.3.1",

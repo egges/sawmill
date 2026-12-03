@@ -21,7 +21,7 @@ export const NO_HISTORY: History = { places: [], at: -1 };
 /** As many places as are kept; the oldest go first. */
 const KEPT = 100;
 
-export function samePlace(a: Place | null, b: Place | null): boolean {
+function samePlace(a: Place | null, b: Place | null): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 

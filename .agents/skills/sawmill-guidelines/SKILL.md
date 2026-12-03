@@ -199,6 +199,10 @@ git worktree; nobody edits the main checkout directly.
   before anything runs Git there, and the window reaches it through
   `openFolder` / `locateFolder` (trust.ts), which ask first. Folders on
   the device's list need no question.
+- Git checks symlinks out as plain files in workspaces (`core.symlinks`
+  in `FIXED_CONFIG`, git/cli.rs), so a symlink someone pushed can't lead
+  a write outside the workspace. Anything that writes the working tree
+  goes through `CliGit`, which sets it; a raw `git` command must not.
 - After an update, macOS can take seconds to hand over the keychain (it may
   ask the user). Nothing on the way to the first page may wait for
   `github::user()` or `access_token()`: use `github::known_user()`, and
