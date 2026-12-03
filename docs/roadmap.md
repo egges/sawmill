@@ -258,7 +258,7 @@ an agent in one space uses what another makes
       of a page, agent or skill follows a rename, wherever it's made (#232,
       PR #235).
 - [x] **Backlinks.** "Linked from …" at the bottom of each page, agent
-      and skill, with the sentence around each link (#236).
+      and skill, with the sentence around each link (#236, PR #237).
 - [ ] **Unlinked mentions.** A page's title as plain text in other pages,
       with "link it", below the backlinks.
 - [ ] **CLI.** The same operations from the terminal and scripts, for
