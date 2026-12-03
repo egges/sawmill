@@ -176,6 +176,23 @@ pub fn delete_page_tree(ws: &Workspace, id: &str) -> docsync::Result<(Vec<String
     Ok((pages, databases))
 }
 
+/// Delete a page, to the Trash (see `docsync::trash`): a row from its
+/// database, any other page with what [`delete_page_tree`] takes along.
+/// Returns what went, for the log.
+pub fn delete(ws: &Workspace, id: &str) -> Result<String, String> {
+    let text = |e: docsync::Error| e.to_string();
+    if let crate::page_properties::Kind::Row { database } = crate::page_properties::kind(ws, id)? {
+        ws.delete_row(&database, id).map_err(text)?;
+        return Ok(format!("row {id} of database {database}"));
+    }
+    let (pages, databases) = delete_page_tree(ws, id).map_err(text)?;
+    Ok(format!(
+        "page {id} with {} pages inside it and {} databases",
+        pages.len() - 1,
+        databases.len()
+    ))
+}
+
 /// Move a page to the top level when its parent doesn't exist (deleted on
 /// another device while this page was edited: sync restores the page but not
 /// the parent) or when it's part of a cycle (a hand edit made pages each

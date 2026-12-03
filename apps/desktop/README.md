@@ -281,9 +281,10 @@ of Sawmill Dev, so name the folder unless it's the one that app had open.)
 The tools: `list_pages`, `search`, `read_page`, `create_page`,
 `update_page`, `show_page`, `list_databases`, `create_database`, `add_rows`,
 `update_row`, `query_database` and `list_backlinks`
-(`src-tauri/src/mcp/tools.rs`). Columns go by name and values are checked
-against their column's type, as in the window. Nothing deletes yet: that
-waits for the Trash.
+(`src-tauri/src/mcp/tools.rs`), with more beside it in `tools/`: among
+them `delete_page`, `list_trash` and `restore_from_trash` (`tools/trash.rs`),
+and for an agent `delete_skill` on its own skills. Columns go by name and values are checked against their
+column's type, as in the window.
 
 It speaks MCP over stdin and stdout (`src-tauri/src/mcp.rs`), opens no
 window, and runs beside the app on the same folder. Each change takes the
@@ -321,8 +322,8 @@ as JSON lines (`src-tauri/src/ai/claude_code.rs`). Claude reaches the
 workspace only through the [MCP server](#mcp-server) above: its own tools
 for files, the shell and the web are off, and so are your Claude Code
 settings, plugins and other MCP servers, so it answers the same way whatever
-you set up for coding. Nothing is asked for along the way, since those tools
-can't delete. The developer log records that a question was asked, the tools
+you set up for coding. Nothing is asked for along the way: what those tools
+delete goes to the Trash. The developer log records that a question was asked, the tools
 it used and how long it took, never the question or the answer.
 
 Claude Code is looked for on the `PATH` and where its installers put it

@@ -12,8 +12,6 @@ import {
   errorText,
   failed,
 } from "./api.ts";
-import { ask } from "./Dialogs.tsx";
-import { insideText, pagesInside } from "./pageTree.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
 import { log } from "./devlog.ts";
@@ -313,21 +311,14 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
     }
   };
 
+  // To the Trash, without asking: it can be restored from there, with what was typed last.
   const remove = async () => {
-    const question = initial.row
-      ? `Delete “${title || "Untitled"}” from “${initial.row.name || "Untitled"}”?`
-      : `Delete “${title || "Untitled"}”${insideText(pagesInside(await api.listPages(), id).length)}?`;
-    const confirmed = await ask(question, {
-      title: "Delete page",
-      okLabel: "Delete",
-      danger: true,
-    });
-    if (!confirmed) return;
     try {
+      await Promise.all([saver.flush(), saveTitle()]);
       await api.deletePage(id);
       onDeleted();
     } catch (e) {
-      onError(failed("delete the page", e));
+      onError(failed("move the page to the Trash", e));
     }
   };
 

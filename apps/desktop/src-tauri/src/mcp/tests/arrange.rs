@@ -128,3 +128,48 @@ fn an_agent_renames_the_space_and_sets_its_icon() {
     assert!(agent.call("update_space", json!({ "name": " " })).is_err());
     assert!(agent.call("update_space", json!({})).is_err());
 }
+
+#[test]
+fn an_agent_moves_a_page_to_the_trash_with_the_pages_under_it() {
+    let mut agent = Agent::new();
+    let plan = page(&mut agent, "Plan", None);
+    let step = page(&mut agent, "Step", Some(&plan));
+    let keep = page(&mut agent, "Keep", None);
+
+    let deleted = agent.ask("delete_page", json!({ "id": plan }));
+    assert_eq!(deleted["title"], "Plan");
+    assert!(!agent.ws().page_exists(&plan) && !agent.ws().page_exists(&step));
+    assert_eq!(titles(&agent.ask("list_pages", json!({}))), ["Keep"]);
+    assert_eq!(
+        agent.history()[0],
+        "Claude Code <claude-code@agents.invalid> | Move page “Plan” to the Trash"
+    );
+
+    // In the Trash, as one item, in the agent's name; and it comes back.
+    let trash = agent.server.tools.engine().trash().unwrap();
+    assert_eq!(trash.len(), 1);
+    assert_eq!(
+        (trash[0].title.as_str(), trash[0].by.as_str()),
+        ("Plan", "Claude Code")
+    );
+    agent
+        .server
+        .tools
+        .engine()
+        .restore_deleted(&trash[0].key)
+        .unwrap();
+    assert!(agent.ws().page_exists(&plan) && agent.ws().page_exists(&step));
+
+    // A row leaves its database; a page that isn't there is refused.
+    let made = agent.ask("create_database", json!({ "name": "Tasks" }));
+    let db = made["database"].as_str().unwrap().to_string();
+    let rows = agent.ask(
+        "add_rows",
+        json!({ "database": db, "rows": [{ "Name": "Call" }] }),
+    );
+    let row = rows["rows"][0].as_str().unwrap().to_string();
+    agent.ask("delete_page", json!({ "id": row }));
+    assert!(agent.ws().list_rows(&db).unwrap().is_empty());
+    assert!(agent.call("delete_page", json!({ "id": "gone" })).is_err());
+    assert!(agent.ws().page_exists(&keep));
+}

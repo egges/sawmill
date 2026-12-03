@@ -21,6 +21,7 @@ mod person;
 mod search;
 mod session;
 mod show;
+mod trash;
 mod tree;
 mod updater;
 mod util;
@@ -183,6 +184,9 @@ pub fn run() {
             commands::set_page_display,
             commands::set_page_icon,
             commands::delete_page,
+            trash::trash_list,
+            trash::trash_restore,
+            trash::trash_forget,
             commands::resolve_conflict,
             page_assets::add_page_asset,
             page_assets::save_page_asset,
@@ -224,6 +228,8 @@ pub fn run() {
             agents::agent_set,
             agents::agent_set_skill_title,
             agents::agent_new_skill,
+            agents::agent_delete_skill,
+            agents::agent_delete,
             agents::agent_write_skill,
             agents::agent_write_notes,
             agents::summary::agent_summarize,

@@ -24,6 +24,7 @@ pub mod layout;
 pub mod links;
 mod merge;
 pub mod text_merge;
+pub mod trash;
 pub mod workspace;
 
 pub use clock::{Clock, ManualClock, SystemClock};

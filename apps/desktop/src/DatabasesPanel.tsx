@@ -59,8 +59,8 @@ export function DatabasesPanel() {
 
   const remove = async (target: Database) => {
     const sure = await ask(
-      `Delete “${target.name || "Untitled"}” with its ${target.rows.length} rows? It's deleted on every device that syncs this workspace.`,
-      { title: "Delete database", okLabel: "Delete", danger: true },
+      `Move “${target.name || "Untitled"}” with its ${target.rows.length} rows to the Trash? It goes on every device that syncs this workspace.`,
+      { title: "Delete database", okLabel: "Move to Trash", danger: true },
     );
     if (!sure) return;
     await edit(null, () => dbApi.remove(target.id));

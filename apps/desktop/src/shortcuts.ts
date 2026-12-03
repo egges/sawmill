@@ -12,7 +12,7 @@ export const SHORTCUTS = {
   nextPage: { keys: "mod+alt+arrowdown", label: "Next page" },
   back: { keys: "mod+[", label: "Back" },
   forward: { keys: "mod+]", label: "Forward" },
-  deletePage: { keys: "mod+shift+backspace", label: "Delete page" },
+  deletePage: { keys: "mod+shift+backspace", label: "Move page to Trash" },
   togglePeek: { keys: "mod+shift+enter", label: "Database row: side peek or full page" },
   syncNow: { keys: "mod+s", label: "Save and sync now" },
   showShortcuts: { keys: "mod+/", label: "Keyboard shortcuts" },

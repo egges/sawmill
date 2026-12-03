@@ -1,5 +1,5 @@
 //! The tools an agent has for changing itself: its name and what it does,
-//! its skills and its notes (`docs/agents-design.md`). Only a server started
+//! its skills (to the Trash too) and its notes (`docs/agents-design.md`). Only a server started
 //! for an agent has them, and only for that agent; one started to make a
 //! new agent can make one, and then has them for it.
 
@@ -83,6 +83,16 @@ pub fn definitions(who: &For) -> Vec<Value> {
             },
         }),
         json!({
+            "name": "delete_skill",
+            "description": "Move one of the agent's skills to the Trash, when the user asks for \
+                            it. It can be restored with restore_from_trash.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "id": { "type": "string", "description": "The skill's id." } },
+                "required": ["id"],
+            },
+        }),
+        json!({
             "name": "update_notes",
             "description": "The agent's notes: feedback on how it works, which it reads before \
                             everything it does. Give “add” for one more note, or “text” for all \
@@ -110,6 +120,7 @@ impl Tools {
             "create_agent" => Err("The agent is made already: change it with update_agent.".into()),
             "update_agent" => self.update_agent(args),
             "write_skill" => self.write_skill(args),
+            "delete_skill" => self.delete_skill(args),
             "update_notes" => self.update_notes(args),
             _ => return None,
         })
@@ -185,6 +196,19 @@ impl Tools {
             edit.workspace().write_skill(&agent, &skill).map_err(text)
         })?;
         Ok(json!({ "id": id, "new": new }))
+    }
+
+    fn delete_skill(&mut self, args: &Value) -> CmdResult<Value> {
+        let agent = self.agent()?;
+        let id = required(args, "id")?.trim();
+        let skill = self
+            .ws()
+            .read_skill(&agent, id)
+            .map_err(|_| format!("The agent has no skill “{id}”."))?;
+        self.edit(&format!("Move skill “{}” to the Trash", skill.title), |edit| {
+            edit.workspace().delete_skill(&agent, id).map_err(text)
+        })?;
+        Ok(json!({ "id": id, "title": skill.title }))
     }
 
     fn update_notes(&mut self, args: &Value) -> CmdResult<Value> {

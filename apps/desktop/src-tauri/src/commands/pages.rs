@@ -8,10 +8,10 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::database_pages::{self, DatabasePageInfo};
-use crate::devlog;
 use crate::page_properties::{self, Kind, RowOf};
 use crate::search::{self, Backlink, Place, TextMatch};
 use crate::tree::{self, PageSummary};
+use crate::{devlog, trash};
 
 use super::*;
 
@@ -449,28 +449,14 @@ pub(crate) fn check_icon(icon: &str) -> CmdResult<()> {
     }
 }
 
-/// Delete a page with the pages inside it. A database page takes its
-/// database with it, unless a page that stays shows it too.
+/// Delete a page with the pages inside it, to the Trash. A database page
+/// takes its database with it, unless a page that stays shows it too.
 #[tauri::command]
 pub async fn delete_page(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_page", move || {
-        let ws = Workspace::new(engine.root());
-        if let Kind::Row { database } = page_properties::kind(&ws, &id)? {
-            ws.delete_row(&database, &id).map_err(text)?;
-            devlog::info("app", format!("Deleted row {id} of database {database}"));
-            edited();
-            return Ok(());
-        }
-        let (pages, databases) = tree::delete_page_tree(&ws, &id).map_err(text)?;
-        devlog::info(
-            "app",
-            format!(
-                "Deleted page {id} with {} pages inside it and {} databases",
-                pages.len() - 1,
-                databases.len()
-            ),
-        );
+        let what = trash::move_to_trash(&engine, "Move a page to the Trash", |ws| tree::delete(ws, &id))?;
+        devlog::info("app", format!("Moved {what} to the Trash"));
         edited();
         Ok(())
     })

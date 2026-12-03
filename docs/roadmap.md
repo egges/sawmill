@@ -69,9 +69,9 @@ another device, and the chat lists each page it touched, so they're easy to
 check. Drafts with review and apply come in step 5.
 
 - [x] **MCP server** (#79), which can also show a page in the app's
-      window (#85), and does what the window does but delete: icons,
-      moving pages, files, columns and properties, views (#78, #170, #210,
-      #211, #212).
+      window (#85), and does what the window does: icons, moving pages,
+      files, columns and properties, views, deleting and restoring from
+      the Trash (#78, #170, #210, #211, #212, #241).
 - [x] **Connecting an AI** (#81): Claude, through Claude Code, in
       Settings › AI ([apps/desktop/README.md](../apps/desktop/README.md#ai)).
 - [x] **Harness adapter: Claude Code** (#81, #85): questions that
@@ -455,14 +455,15 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       images as blocks; pasted Markdown becomes blocks too, and ⌘⇧V pastes
       plain text. Pasting a link over selected text makes it a link.
 - [x] **Side peek.** (#162, PR #164)
-- [ ] **Trash.** Deleting a page (or a database page with its rows) puts
-      it in a Trash at the bottom of the sidebar instead of removing it for
-      good, with "Restore" and "Delete forever". The AI chat can't delete
-      pages until this exists (step 4). Git
-      already keeps the deleted files, so the Trash can list deletions from
-      the history and restore a page from the last version before it was
-      deleted, with its subpages and `assets/`, back under its old parent
-      (or at the top level if that's gone too).
+- [x] **Trash.** (#241, PR #242)
+- [ ] **Navigation rules.** Decide, in one place, where the window goes when
+      what it shows goes away: a page, skill or agent deleted here, by an
+      agent or on another device, a workspace closed, an Inbox item
+      answered, something restored from the Trash (open it, or stay?). Today
+      each case has its own answer (a deleted page shows nothing, a deleted
+      agent shows the next agent or the Inbox, `navigation.ts`), and some
+      show an error first. Back and forward skip what's gone; check they
+      agree with the rules.
 - [ ] **Page history.** A timeline for each page, read from the history:
       who changed it (person, device, later agent) and when, what changed,
       and "Restore this version", which is an ordinary edit that syncs and

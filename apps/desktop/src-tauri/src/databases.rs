@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use tauri::State;
 
 use crate::commands::{AppState, CmdResult, blocking, text};
-use crate::devlog;
+use crate::{devlog, trash};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -283,8 +283,10 @@ pub async fn rename_database(
 pub async fn delete_database(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_database", move || {
-        Workspace::new(engine.root()).delete_database(&id).map_err(text)?;
-        devlog::info("app", format!("Deleted database {id}"));
+        trash::move_to_trash(&engine, "Move a database to the Trash", |ws| {
+            ws.delete_database(&id).map_err(text)
+        })?;
+        devlog::info("app", format!("Moved database {id} to the Trash"));
         edited();
         Ok(())
     })
@@ -456,10 +458,10 @@ pub async fn delete_row(
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_row", move || {
-        Workspace::new(engine.root())
-            .delete_row(&db, &row)
-            .map_err(text)?;
-        devlog::debug("app", format!("Database {db}: deleted row {row}"));
+        trash::move_to_trash(&engine, "Move a row to the Trash", |ws| {
+            ws.delete_row(&db, &row).map_err(text)
+        })?;
+        devlog::debug("app", format!("Database {db}: moved row {row} to the Trash"));
         edited();
         Ok(())
     })

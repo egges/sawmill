@@ -29,7 +29,7 @@ export function displayOrder(pages: PageSummary[]): PageSummary[] {
   return out;
 }
 
-/** The ids of the pages inside a page, at any depth: what deleting it deletes too. Rows aren't included. */
+/** The ids of the pages inside a page, at any depth: what moving or deleting it takes along. Rows aren't included. */
 export function pagesInside(pages: PageSummary[], id: string): string[] {
   const children = childrenOf(pages.filter((p) => p.kind !== "row"));
   const seen = new Set([id]);
@@ -44,12 +44,6 @@ export function pagesInside(pages: PageSummary[], id: string): string[] {
   };
   visit(id);
   return out;
-}
-
-/** What deleting a page takes with it, for the question before deleting: " and the 3 pages inside it". */
-export function insideText(count: number): string {
-  if (count === 0) return "";
-  return count === 1 ? " and the page inside it" : ` and the ${count} pages inside it`;
 }
 
 /** Titles of a page's ancestors, outermost first. */

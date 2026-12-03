@@ -308,6 +308,12 @@ from now on changes itself wherever it is (decided on 2026-12-01).
   the agent's page. Under Agents, each agent lists its skills as pages
   under it, with "+" for a new one (decided on 2026-12-01,
   [agents-design.md](agents-design.md#skills)).
+- **The Trash is the last row,** under the spaces: one list of what was
+  deleted in every space, by a person or an agent, to restore or delete
+  forever, or "Empty Trash" for all of it
+  ([sync-design.md](sync-design.md#the-trash)). Deleting a page or a skill
+  doesn't ask first, as it can be restored; an agent, with all it holds,
+  does.
 - **The sync status stays one calm line.** A space with a problem gets a
   mark on its own row.
 - **Later:** Tasks joins Inbox and Agents when people do (step 7), and each

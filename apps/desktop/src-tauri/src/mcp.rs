@@ -222,8 +222,9 @@ fn instructions(workspace: &str) -> String {
     format!(
         "This is the Sawmill workspace “{workspace}”: pages of Markdown in a tree, and databases \
          whose rows are pages too. Find pages with search or list_pages, and read a page before \
-         changing it. Changes show in the app right away, with yours recorded as yours. Nothing \
-         can be deleted through these tools.\n\
+         changing it. Changes show in the app right away, with yours recorded as yours. \
+         delete_page moves a page to the Trash, and restore_from_trash brings it back: only \
+         delete or restore what the user asks you to.\n\
          \n\
          A page's text is GitHub Flavored Markdown, with these rules:\n\
          - The page's name goes in its title, not in a heading or front matter at the top of its \

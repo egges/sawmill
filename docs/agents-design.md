@@ -473,8 +473,10 @@ developer mode only.
   now; as suggestions to accept, as [Skills](#skills) has it, once drafts
   exist.
 - **Removing one.** Pause (its schedules stop), Duplicate and Delete are in
-  the `...` menu. Delete asks first, and the history keeps the files; it
-  goes to the Trash once there is one.
+  the `...` menu. Delete asks first, and moves the agent to the Trash with
+  its skills, notes, runs, Inbox items and its own databases, to restore
+  from there. For now Delete is the title bar's Trash button on its page;
+  the `...` menu is still to come.
 
 ### Runs and the Inbox
 

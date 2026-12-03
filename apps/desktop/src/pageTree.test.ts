@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ancestry, displayOrder, insideText, pagesInside, search, trail } from "./pageTree.ts";
+import { ancestry, displayOrder, pagesInside, search, trail } from "./pageTree.ts";
 
 const pages = [
   { id: "a", title: "Alpha", parent: null, kind: "page" as const, database: null, position: null, icon: null },
@@ -12,9 +12,6 @@ test("pages inside a page are counted at any depth, without rows", () => {
   const withRow = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null, icon: null }];
   expect(pagesInside(withRow, "a")).toEqual(["a1", "a1x"]);
   expect(pagesInside(withRow, "a1x")).toEqual([]);
-  expect(insideText(0)).toBe("");
-  expect(insideText(1)).toBe(" and the page inside it");
-  expect(insideText(2)).toBe(" and the 2 pages inside it");
 });
 
 test("display order is depth first, like the sidebar", () => {
