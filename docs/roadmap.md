@@ -242,7 +242,8 @@ an agent in one space uses what another makes
       shapes the index below and any change to the workspace format.
 - [ ] **Local search.** A SQLite full-text index stored in `.docsync/`, which
       is never synced, to replace the plain scan ⌘K uses now. It covers
-      every space on the device once there are several (step 5).
+      every space on the device once there are several (step 5). A reverse
+      link index beside it replaces the scan the backlinks use.
 - [ ] **Answers with sources.** "What's our policy on X?" answered from
       the pages, with links to the pages the answer came from, across every
       space the person can open. Running the AI over the whole workspace
@@ -256,10 +257,10 @@ an agent in one space uses what another makes
       makes a linked page and opens it, and a link that reads the old name
       of a page, agent or skill follows a rename, wherever it's made (#232,
       PR #235).
-- [ ] **Backlinks.** "Linked from N pages" at the bottom of each page, with
-      the sentence around each link. A reverse link index next to the search
-      index in `.docsync/`. Later: unlinked mentions (the title as plain text,
-      with "link it"), and "update N links to the new title" after a rename.
+- [x] **Backlinks.** "Linked from …" at the bottom of each page, agent
+      and skill, with the sentence around each link (#236).
+- [ ] **Unlinked mentions.** A page's title as plain text in other pages,
+      with "link it", below the backlinks.
 - [ ] **CLI.** The same operations from the terminal and scripts, for
       developers and for the scripts in step 9.
 

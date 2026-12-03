@@ -513,11 +513,14 @@ impl Tools {
         let ws = self.ws();
         page_kind(&ws, id)?;
         let pages = tree::list_pages(&ws).map_err(text)?;
-        let found = links::backlinks(&ws, id).map_err(text)?;
+        let found = links::backlinks(&ws, links::Target::Page(id)).map_err(text)?;
         Ok(found
             .into_iter()
             .filter_map(|link| {
-                let mut entry = page_json(pages.iter().find(|p| p.id == link.page)?);
+                let links::Place::Page(page) = link.from else {
+                    return None;
+                };
+                let mut entry = page_json(pages.iter().find(|p| p.id == page)?);
                 entry["text"] = link.line.into();
                 Some(entry)
             })

@@ -10,7 +10,7 @@ use tauri::State;
 use crate::database_pages::{self, DatabasePageInfo};
 use crate::devlog;
 use crate::page_properties::{self, Kind, RowOf};
-use crate::search::{self, TextMatch};
+use crate::search::{self, Backlink, Place, TextMatch};
 use crate::tree::{self, PageSummary};
 
 use super::*;
@@ -236,6 +236,20 @@ pub async fn search_text(
     let (engine, _) = state.engine(&workspace)?;
     blocking("search_text", move || {
         search::search_text(&Workspace::new(engine.root()), &query, 50).map_err(text)
+    })
+    .await
+}
+
+/// The texts that link to a page, an agent or a skill, for its bottom.
+#[tauri::command]
+pub async fn backlinks(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    to: Place,
+) -> CmdResult<Vec<Backlink>> {
+    let (engine, _) = state.engine(&workspace)?;
+    blocking("backlinks", move || {
+        search::backlinks(&Workspace::new(engine.root()), &to).map_err(text)
     })
     .await
 }

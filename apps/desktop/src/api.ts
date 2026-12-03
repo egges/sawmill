@@ -1,6 +1,7 @@
 // Typed wrappers for the Rust commands in src-tauri/src/commands.rs.
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { Place } from "./links.ts";
 
 export interface WorkspaceInfo {
   path: string;
@@ -101,6 +102,14 @@ export interface TextMatch {
   after: string;
   /** How many times the query appears in the page. */
   count: number;
+}
+
+/** A text that links to another, with the sentence around its link: the text before it, the link's own, and after. */
+export interface Backlink {
+  from: Place;
+  before: string;
+  linked: string;
+  after: string;
 }
 
 export interface ConflictVersion {
@@ -408,6 +417,8 @@ function makeSpaceApi(workspace: string) {
     listPages: () => call<PageSummary[]>("list_pages"),
     readPage: (id: string) => call<Page>("read_page", { id }),
     searchText: (query: string) => call<TextMatch[]>("search_text", { query }),
+    /** The pages, agents' notes and skills that link to `to`. */
+    backlinks: (to: Place) => call<Backlink[]>("backlinks", { to }),
     writePage: (id: string, base: string, body: string) => call<WriteResult>("write_page", { id, base, body }),
     /** Save a pasted or dropped file in the page's `assets/`; returns the link to it for the page's text. */
     addPageAsset: (page: string, file: File) => addAsset(file, { page }),

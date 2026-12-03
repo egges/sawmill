@@ -1,9 +1,10 @@
-//! Search in page text, for the search palette (⌘K). A plain scan of every
-//! page body: fast enough for thousands of pages, until the full-text index
-//! on the roadmap replaces it.
+//! Search in page text, for the search palette (⌘K), and the texts that
+//! link to a page, an agent or a skill, shown at its bottom. A plain scan:
+//! fast enough for thousands of pages, until the full-text index on the
+//! roadmap replaces it.
 
-use docsync::Workspace;
-use serde::Serialize;
+use docsync::{Workspace, links};
+use serde::{Deserialize, Serialize};
 
 /// Characters of context shown on each side of a match.
 const CONTEXT: usize = 40;
@@ -44,6 +45,110 @@ pub fn search_text(ws: &Workspace, query: &str, limit: usize) -> docsync::Result
         }
     }
     Ok(out)
+}
+
+/// A text of the space as the window names it (`Place` in links.ts): a
+/// page, an agent's notes, or one of its skills.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Place {
+    Page {
+        page: String,
+    },
+    Agent {
+        agent: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        skill: Option<String>,
+    },
+}
+
+impl Place {
+    fn target(&self) -> links::Target<'_> {
+        match self {
+            Place::Page { page } => links::Target::Page(page),
+            Place::Agent { agent, skill: None } => links::Target::Agent(agent),
+            Place::Agent {
+                agent,
+                skill: Some(skill),
+            } => links::Target::Skill(agent, skill),
+        }
+    }
+}
+
+impl From<links::Place> for Place {
+    fn from(place: links::Place) -> Self {
+        match place {
+            links::Place::Page(page) => Place::Page { page },
+            links::Place::Agent(agent) => Place::Agent { agent, skill: None },
+            links::Place::Skill(agent, skill) => Place::Agent {
+                agent,
+                skill: Some(skill),
+            },
+        }
+    }
+}
+
+/// A text that links to another, with the sentence around its link as the
+/// editor shows it: the text before the link, the link's text, and after.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Backlink {
+    pub from: Place,
+    pub before: String,
+    pub linked: String,
+    pub after: String,
+}
+
+/// The texts that link to `to`: pages in page-id order, then agents' notes
+/// and skills.
+pub fn backlinks(ws: &Workspace, to: &Place) -> docsync::Result<Vec<Backlink>> {
+    Ok(links::backlinks(ws, to.target())?
+        .into_iter()
+        .map(around_link)
+        .collect())
+}
+
+/// Characters of the sentence shown on each side of a link.
+const SENTENCE: usize = 80;
+
+fn around_link(link: links::Backlink) -> Backlink {
+    let line = &link.line;
+    let before = &line[..link.link.start];
+    let mut after = line[link.link.end..].to_string();
+    if line.starts_with('|') {
+        after = after.replace('|', " "); // a table's bars aren't text
+    }
+    // The spaces next to the link, which `plain_text` drops.
+    let mut before_text = plain_text(&without_marker(before));
+    if !before_text.is_empty() && before.ends_with(char::is_whitespace) {
+        before_text.push(' ');
+    }
+    let mut after_text = plain_text(&after);
+    if !after_text.is_empty() && after.starts_with(char::is_whitespace) {
+        after_text.insert(0, ' ');
+    }
+    Backlink {
+        from: link.from.into(),
+        before: tail(sentence_start(&before_text), SENTENCE),
+        linked: plain_text(&line[link.link]),
+        after: head(sentence_end(&after_text), SENTENCE),
+    }
+}
+
+/// The end of `text` from the start of its last sentence.
+fn sentence_start(text: &str) -> &str {
+    let mut ends = text
+        .trim_end()
+        .rmatch_indices(['.', '!', '?'])
+        .map(|(at, _)| at + 1);
+    let start = ends.find(|&at| text[at..].starts_with(' '));
+    start.map_or(text, |at| text[at..].trim_start())
+}
+
+/// The start of `text` up to the end of its first sentence.
+fn sentence_end(text: &str) -> &str {
+    let mut ends = text.match_indices(['.', '!', '?']).map(|(at, _)| at + 1);
+    let end = ends.find(|&at| at == text.len() || text[at..].starts_with(' '));
+    end.map_or(text, |at| &text[..at])
 }
 
 /// The first match of `needle` (lowercase) in the text of `body` as the
@@ -137,8 +242,7 @@ fn visible_lines(body: &str) -> Vec<String> {
         if is_reference_definition(trimmed) || is_table_rule(trimmed) {
             continue;
         }
-        let text = inline_text(&without_marker(trimmed));
-        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let text = plain_text(&without_marker(trimmed));
         if !text.is_empty() {
             out.push(text);
         }
@@ -167,6 +271,14 @@ fn without_marker(line: &str) -> String {
             .replace('|', " ");
     }
     line.to_string()
+}
+
+/// Inline Markdown as the editor shows it, on one line with single spaces.
+fn plain_text(markdown: &str) -> String {
+    inline_text(markdown)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// "[id]: https://…"
@@ -380,6 +492,63 @@ mod tests {
         let m = match_in(&line, &lower("needle")).unwrap();
         assert!(m.before.starts_with('…') && m.before.chars().count() <= CONTEXT + 1);
         assert!(m.after.ends_with('…') && m.after.chars().count() <= CONTEXT + 1);
+    }
+
+    fn around(line: &str, link: &str) -> (String, String, String) {
+        let start = line.find(link).unwrap();
+        let found = around_link(links::Backlink {
+            from: links::Place::Page("p".into()),
+            line: line.into(),
+            link: start..start + link.len(),
+        });
+        (found.before, found.linked, found.after)
+    }
+
+    #[test]
+    fn a_backlink_shows_the_sentence_around_the_link() {
+        let link = "[**Plan**](../p1/page.md)";
+        assert_eq!(
+            around(
+                &format!("- First this. Then, as agreed in {link}, we go! And more."),
+                link
+            ),
+            ("Then, as agreed in ".into(), "Plan".into(), ", we go!".into())
+        );
+        assert_eq!(
+            around(&format!("{link}. Next sentence."), link),
+            ("".into(), "Plan".into(), ".".into())
+        );
+        assert_eq!(
+            around(&format!("| Row | see {link} |"), link),
+            ("Row see ".into(), "Plan".into(), "".into())
+        );
+        let (before, _, after) = around(&format!("{} {link} {}", "a ".repeat(60), "b ".repeat(60)), link);
+        assert!(before.starts_with('…') && before.chars().count() <= SENTENCE + 2);
+        assert!(after.ends_with('…') && after.chars().count() <= SENTENCE + 1);
+    }
+
+    #[test]
+    fn places_read_and_write_as_the_window_names_them() {
+        for (json, place) in [
+            (r#"{"page":"p1"}"#, Place::Page { page: "p1".into() }),
+            (
+                r#"{"agent":"mail"}"#,
+                Place::Agent {
+                    agent: "mail".into(),
+                    skill: None,
+                },
+            ),
+            (
+                r#"{"agent":"mail","skill":"reply"}"#,
+                Place::Agent {
+                    agent: "mail".into(),
+                    skill: Some("reply".into()),
+                },
+            ),
+        ] {
+            assert_eq!(serde_json::from_str::<Place>(json).unwrap(), place);
+            assert_eq!(serde_json::to_string(&place).unwrap(), json);
+        }
     }
 
     #[test]

@@ -342,3 +342,80 @@
   font-size: 13px;
   color: var(--muted);
 }
+
+/* ---- "Linked from …", below the text ------------------------------------- */
+
+.backlinks {
+  margin-top: 48px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.backlinks-heading {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.backlinks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backlink {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(100% + 16px);
+  margin-left: -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.backlink:hover {
+  background: var(--hover);
+}
+
+.backlink-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.backlink-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backlink-detail {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.backlink-title .untitled {
+  color: var(--muted);
+}
+
+.backlink-sentence {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.backlink-sentence mark {
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+}

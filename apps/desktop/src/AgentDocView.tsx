@@ -11,6 +11,7 @@ import type { PageEditor, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
 import { ChevronLeft, FileText } from "lucide-react";
 import { type AgentDetails, aiApi, errorText, failed } from "./api.ts";
+import { Backlinks } from "./Backlinks.tsx";
 import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
@@ -80,6 +81,7 @@ function LoadedDoc({
   doc,
   details,
   initial,
+  diskVersion,
   onBack,
   onChanged,
   onOpenLink,
@@ -130,6 +132,7 @@ function LoadedDoc({
           ))}
         </section>
       )}
+      <Backlinks to={{ agent, skill: doc.id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>
   );
 }
