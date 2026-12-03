@@ -172,6 +172,14 @@ git worktree; nobody edits the main checkout directly.
   name. Writing through `Workspace` alone leaves the files for the app to
   commit as the person's.
 
+- The Trash is read from the history (`docsync::trash`): deleting is just
+  removing the folder. From the window, delete through
+  `trash::move_to_trash` (src-tauri/src/trash.rs), which commits what's
+  waiting first, so the Trash keeps the last version, and the deletion
+  right away, so it's listed at once. Something new that can be deleted
+  needs its marker file in the pathspecs of `trash::list` and a place in
+  its `group`.
+
 - Every space on the device is open at once (`AppState::sessions`). A
   command about one takes `workspace: PathBuf` (its folder, as
   `WorkspaceInfo.path` has it) and finds it with `state.engine(&workspace)`

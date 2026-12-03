@@ -1,6 +1,6 @@
-/* Dialogs (search, shortcuts, sync setup) and the page font menu. */
+/* Dialogs (search, the Trash, shortcuts, sync setup) and the page font menu. */
 
-/* ---- dialogs: search, shortcuts --------------------------------------- */
+/* ---- dialogs: search, the Trash, shortcuts ----------------------------- */
 
 .overlay {
   position: fixed;
@@ -178,6 +178,42 @@
   padding: 6px 10px;
   color: var(--muted);
   cursor: default;
+}
+
+/* The Trash: the search dialog's list, with Restore and "Delete forever" on each item. */
+.trash-item {
+  align-items: center;
+  cursor: default;
+}
+
+.trash-item:hover {
+  background: var(--hover);
+}
+
+.trash-icon {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: 16px;
+}
+
+.search-result.trash-item svg {
+  margin-top: 0;
+}
+
+.trash-actions {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.trash-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
 }
 
 .shortcuts {

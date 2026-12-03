@@ -9,6 +9,7 @@ use crate::error::IoContext;
 use crate::git::{GitBackend, Oid, PushResult, Signature, TreeEdit};
 use crate::merge::{self, ResolvedConflict};
 use crate::text_merge::{VersionLabel, Writer};
+use crate::trash::{self, Deleted};
 use crate::{Clock, Error, Result, Workspace, conflicts, json_merge, layout, text_merge};
 
 /// Label for the on-disk side when [`SyncEngine::write_page_body`] merges.
@@ -104,6 +105,11 @@ pub struct Editing<'a> {
 impl Editing<'_> {
     pub fn workspace(&self) -> &Workspace {
         &self.workspace
+    }
+
+    /// [`SyncEngine::restore_deleted`], inside the edit.
+    pub fn restore_deleted(&self, key: &str) -> Result<Deleted> {
+        self.engine.restore_deleted_locked(key)
     }
 
     /// [`SyncEngine::write_page_body`], inside the edit.
@@ -587,6 +593,31 @@ impl SyncEngine {
             self.commit_change(&before, &after, message)?;
         }
         result
+    }
+
+    /// What's in the Trash, the last deleted first (see [`crate::trash`]).
+    pub fn trash(&self) -> Result<Vec<Deleted>> {
+        match self.head()? {
+            Some(head) => trash::list(&*self.git, &self.root, &head),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Bring back the Trash's item `key` (a [`Deleted::key`]) and return
+    /// it. Doesn't commit: call [`SyncEngine::commit_local`] shortly after.
+    pub fn restore_deleted(&self, key: &str) -> Result<Deleted> {
+        let _lock = self.lock()?;
+        self.restore_deleted_locked(key)
+    }
+
+    fn restore_deleted_locked(&self, key: &str) -> Result<Deleted> {
+        let item = self
+            .trash()?
+            .into_iter()
+            .find(|item| item.key == key)
+            .ok_or_else(|| Error::InvalidState("it's no longer in the Trash".into()))?;
+        trash::restore(&*self.git, &self.root, &item)?;
+        Ok(item)
     }
 
     /// The working tree as a tree object, staged on the way.

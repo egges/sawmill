@@ -249,6 +249,21 @@ pub trait GitBackend: Send + Sync {
         until: &Oid,
         path: &str,
     ) -> Result<Vec<CommitInfo>>;
+    /// Non-merge commits reachable from `until` that delete files matching
+    /// one of `pathspecs` (git's, `:(glob)` ones too), newest first, with
+    /// those files and the last version of each. Renames count as
+    /// deletions. A commit's `person_id` is left out.
+    fn deletions(&self, repo: &Path, until: &Oid, pathspecs: &[&str]) -> Result<Vec<Deletion>>;
+    /// Several blobs at once, in the order asked for.
+    fn read_blobs(&self, repo: &Path, oids: &[Oid]) -> Result<Vec<Vec<u8>>>;
+}
+
+/// A commit that deleted files (see [`GitBackend::deletions`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Deletion {
+    pub commit: CommitInfo,
+    /// Each file it deleted, with its last version.
+    pub files: Vec<(String, Oid)>,
 }
 
 #[cfg(test)]

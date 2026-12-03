@@ -134,7 +134,7 @@ export function PageTitleBar({
       )}
       {trail.length > 0 && <PageStyleMenu display={display} onChange={onDisplayChange} />}
       {onDelete && (
-        <button className="icon-button danger" title={tip("Delete page", "deletePage")} aria-label="Delete page" onClick={onDelete}>
+        <button className="icon-button danger" title={tip("Move to Trash", "deletePage")} aria-label="Move to Trash" onClick={onDelete}>
           <Trash2 size={15} />
         </button>
       )}

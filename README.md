@@ -59,8 +59,9 @@ If something goes wrong, the log is in Settings › About › Log file.
   Sawmill ships no AI of its own). Then open the chat with ⌘L and ask about
   what's in your pages, or have it write a page, build a database or fill
   in rows. Its changes go straight into the pages, in its own name, like an
-  edit from another device, and the chat lists every page it touched. It
-  can't delete anything.
+  edit from another device, and the chat lists every page it touched. A
+  page it deletes goes to the Trash, as yours do, and it can restore what's
+  there when you ask.
 - **Rewrite selected text with AI**: improve it, fix spelling and grammar,
   shorten, lengthen, change the tone, or give an instruction of your own.
   The result shows in place as a suggestion to accept or discard.

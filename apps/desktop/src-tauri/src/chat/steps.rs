@@ -80,6 +80,20 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
         "update_page" => about_page("Changed", &input["id"], true),
         "show_page" => about_page("Opened", &input["id"], false),
         "move_page" => about_page("Moved", &input["id"], true),
+        // Gone by now: its title is in the result.
+        "delete_page" | "delete_skill" => Step {
+            what: result["title"].as_str().and_then(titled),
+            changed: true,
+            ..only("Moved to the Trash")
+        },
+        "list_trash" => only("Looked in the Trash"),
+        "restore_from_trash" => Step {
+            what: result["title"].as_str().and_then(titled),
+            // A page (or a row) to open once it's back.
+            page: page(&result["id"]).map(|page| page.id.clone()),
+            changed: true,
+            ..only("Restored")
+        },
         "add_file" => about_page("Added a file to", &input["page"], true),
         "update_space" => Step {
             what: input["name"].as_str().map(str::to_string),
@@ -384,8 +398,8 @@ mod tests {
         let space = Space::new();
         let ws = Workspace::new(space.dir.path());
         assert_eq!(
-            step(&ws, "delete_page", &json!({}), "", false),
-            did("delete_page", None)
+            step(&ws, "delete_everything", &json!({}), "", false),
+            did("delete_everything", None)
         );
     }
 
@@ -409,6 +423,20 @@ mod tests {
         assert_eq!(
             space.call("write_skill", skill).0,
             changed("Changed the skill", Some("Check the hook"))
+        );
+        assert_eq!(
+            space.call("delete_skill", json!({"id": "check-hook"})).0,
+            changed("Moved to the Trash", Some("Check the hook"))
+        );
+        assert_eq!(
+            space.call("list_trash", json!({})).0,
+            did("Looked in the Trash", None)
+        );
+        let (_, trash) = space.call("list_trash", json!({}));
+        let key = trash["items"][0]["key"].clone();
+        assert_eq!(
+            space.call("restore_from_trash", json!({"key": key})).0,
+            changed("Restored", Some("Check the hook"))
         );
         assert_eq!(
             space.call("update_agent", json!({"name": "Coach"})).0,
@@ -461,6 +489,20 @@ mod tests {
         assert_eq!(
             space.call("move_page", json!({"id": notes, "parent": plan})).0,
             on_page("Moved", "Notes", &notes)
+        );
+        let old = space.call("create_page", json!({"title": "Old"})).1["id"].clone();
+        assert_eq!(
+            space.call("delete_page", json!({"id": old})).0,
+            Step {
+                changed: true,
+                ..did("Moved to the Trash", Some("Old"))
+            }
+        );
+        let (_, trash) = space.call("list_trash", json!({}));
+        let key = trash["items"][0]["key"].clone();
+        assert_eq!(
+            space.call("restore_from_trash", json!({"key": key})).0,
+            on_page("Restored", "Old", old.as_str().unwrap())
         );
 
         let (_, result) = space.call(

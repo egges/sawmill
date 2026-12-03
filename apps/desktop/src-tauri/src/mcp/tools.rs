@@ -1,11 +1,10 @@
 //! The tools an agent has: search, read pages, create and update pages,
 //! show a page in the app's window, create databases, add and change rows,
 //! query databases and list backlinks; moving pages and naming the space
-//! (`arrange.rs`); adding files to pages (`files.rs`); changing columns
-//! (`columns.rs`) and views (`views.rs`). Nothing
-//! deletes: that waits for the Trash. A server started for an agent also
-//! has the tools to change that agent itself (`itself.rs`) and for its
-//! Inbox items (`inbox.rs`).
+//! (`arrange.rs`); the Trash (`trash.rs`); adding files to pages (`files.rs`);
+//! changing columns (`columns.rs`) and views (`views.rs`). A server started
+//! for an agent also has the tools to change that agent itself
+//! (`itself.rs`) and for its Inbox items (`inbox.rs`).
 //!
 //! Each change runs in one `SyncEngine::edit`, so it's committed whole, in
 //! the agent's name. Columns are named as the user sees them, never by id,
@@ -16,6 +15,7 @@ mod columns;
 mod files;
 mod inbox;
 mod itself;
+mod trash;
 mod views;
 
 use std::cmp::Ordering;
@@ -50,6 +50,7 @@ pub fn definitions(who: &For) -> Value {
     let mut tools = workspace_definitions();
     if let Value::Array(tools) = &mut tools {
         tools.extend(arrange::definitions());
+        tools.extend(trash::definitions());
         tools.extend(files::definitions());
         tools.extend(columns::definitions());
         tools.extend(views::definitions());
@@ -285,6 +286,7 @@ impl Tools {
             "list_backlinks" => self.list_backlinks(args).map(one),
             _ => {
                 let own = self.call_arrange(name, args);
+                let own = own.or_else(|| self.call_trash(name, args));
                 let own = own.or_else(|| self.call_files(name, args));
                 let own = own.or_else(|| self.call_columns(name, args));
                 let own = own.or_else(|| self.call_views(name, args));

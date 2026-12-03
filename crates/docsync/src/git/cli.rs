@@ -5,8 +5,8 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::{
-    BlobRef, CommitInfo, ConflictEntry, GitBackend, MergeTreeResult, Oid, PushResult, Signature, TextMerge,
-    TreeEdit, TreeEntry,
+    BlobRef, CommitInfo, ConflictEntry, Deletion, GitBackend, MergeTreeResult, Oid, PushResult, Signature,
+    TextMerge, TreeEdit, TreeEntry,
 };
 use crate::error::IoContext;
 use crate::{Error, Result};
@@ -894,6 +894,81 @@ impl GitBackend for CliGit {
                 })
             })
             .collect())
+    }
+
+    fn deletions(&self, repo: &Path, until: &Oid, pathspecs: &[&str]) -> Result<Vec<Deletion>> {
+        let mut args = vec![
+            "log",
+            "--no-merges",
+            "--no-renames",
+            "--diff-filter=D",
+            "--raw",
+            "--no-abbrev",
+            "-z",
+            // A record separator first, then the fields; git ends them with
+            // a NUL, and the files follow.
+            "--format=%x1e%H%x00%ct%x00%an%x00%ae%x00%cn%x00%ce",
+            until.as_str(),
+            "--",
+        ];
+        args.extend_from_slice(pathspecs);
+        let out = self.run(Some(repo), &args, None, &[])?;
+        let text = String::from_utf8_lossy(&out);
+        Ok(text
+            .split('\x1e')
+            .filter_map(|record| {
+                let mut parts = record.split('\0');
+                let oid = parts.next()?;
+                let time = parts.next()?.parse().ok()?;
+                let mut name = || parts.next().unwrap_or("").to_string();
+                let commit = CommitInfo {
+                    oid: Oid::new(oid),
+                    time,
+                    author: name(),
+                    author_email: name(),
+                    committer: name(),
+                    committer_email: name(),
+                    person_id: None,
+                };
+                // ":<mode> <mode> <old> <new> D", then the path.
+                let mut files = Vec::new();
+                while let (Some(raw), Some(path)) = (parts.next(), parts.next()) {
+                    let old = raw.trim_start().split(' ').nth(2);
+                    if let Some(old) = old.filter(|_| !path.is_empty()) {
+                        files.push((path.to_string(), Oid::new(old)));
+                    }
+                }
+                Some(Deletion { commit, files })
+            })
+            .collect())
+    }
+
+    fn read_blobs(&self, repo: &Path, oids: &[Oid]) -> Result<Vec<Vec<u8>>> {
+        if oids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let input: String = oids.iter().map(|oid| format!("{oid}\n")).collect();
+        let out = self.run(Some(repo), &["cat-file", "--batch"], Some(input.as_bytes()), &[])?;
+        // Each: "<oid> blob <size>\n<bytes>\n", or "<oid> missing\n".
+        let mut blobs = Vec::with_capacity(oids.len());
+        let mut rest = &out[..];
+        for oid in oids {
+            let line_end = rest.iter().position(|b| *b == b'\n').unwrap_or(rest.len());
+            let header = String::from_utf8_lossy(&rest[..line_end]).into_owned();
+            rest = rest.get(line_end + 1..).unwrap_or_default();
+            let size = header
+                .split(' ')
+                .nth(2)
+                .and_then(|size| size.parse::<usize>().ok())
+                .filter(|_| header.split(' ').nth(1) == Some("blob"))
+                .ok_or_else(|| Error::InvalidState(format!("git has no blob {oid}: {header}")))?;
+            let blob = rest
+                .get(..size)
+                .ok_or_else(|| Error::InvalidState(format!("blob {oid} was cut short")))?;
+            blobs.push(blob.to_vec());
+            rest = rest.get(size + 1..).unwrap_or_default();
+        }
+        Ok(blobs)
     }
 }
 

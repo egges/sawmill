@@ -10,7 +10,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use docsync::git::{
-    CommitInfo, GitBackend, MergeTreeResult, Oid, PushResult, Signature, TextMerge, TreeEdit, TreeEntry,
+    CommitInfo, Deletion, GitBackend, MergeTreeResult, Oid, PushResult, Signature, TextMerge, TreeEdit,
+    TreeEntry,
 };
 use docsync::text_merge::has_git_conflict_markers;
 use docsync::{
@@ -62,6 +63,8 @@ pub enum Op {
     ChangedPaths,
     EditTree,
     PathHistory,
+    Deletions,
+    ReadBlobs,
     InitFolderRemote,
     RemoteUrl,
     RemoteRefs,
@@ -293,6 +296,12 @@ impl GitBackend for FaultyGit {
             Op::PathHistory,
             self.inner.path_history(repo, since, until, path)
         )
+    }
+    fn deletions(&self, repo: &Path, until: &Oid, pathspecs: &[&str]) -> Result<Vec<Deletion>> {
+        wrap!(self, Op::Deletions, self.inner.deletions(repo, until, pathspecs))
+    }
+    fn read_blobs(&self, repo: &Path, oids: &[Oid]) -> Result<Vec<Vec<u8>>> {
+        wrap!(self, Op::ReadBlobs, self.inner.read_blobs(repo, oids))
     }
 }
 

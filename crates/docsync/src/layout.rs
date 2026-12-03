@@ -13,6 +13,7 @@
 //! agents/<agent-id>/runs/<run-id>.json
 //! agents/<agent-id>/inbox/<item-id>.json    what it has for a person (see [`crate::inbox`])
 //! people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
+//! trash.json                          what was deleted forever: {"forgotten": {"<key>": <when, ms>}} (see [`crate::trash`])
 //! .docsync/                           this device's own state, never synced
 //! ```
 //!
@@ -38,6 +39,8 @@ pub const PERSON_FAVORITES: &str = "favorites.json";
 /// downloads). Ignored by git, so it never syncs.
 pub const DEVICE_DIR: &str = ".docsync";
 pub const WORKSPACE_FILE: &str = "workspace.json";
+/// What was taken out of the Trash for good (see [`crate::trash`]).
+pub const TRASH_FILE: &str = "trash.json";
 /// The field of [`WORKSPACE_FILE`] that holds the workspace's id.
 pub const WORKSPACE_ID: &str = "id";
 pub const PAGE_META: &str = "meta.json";

@@ -20,6 +20,7 @@ pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}, "agent"?}
 agents/<agent-id>/agent.json        an agent's manifest, with skills/, notes.md and runs/ beside it
 people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
+trash.json                          what was deleted forever: {"forgotten": {"<commit>:<folder>": <when, ms>}}
 .docsync/                           per-device state (where it syncs, AI chats, caches), git-ignored
 ```
 
@@ -281,6 +282,44 @@ Code (Laptop)".
 The MCP server never syncs. The app's file watcher sees the change, shows
 it, and the next sync publishes the commit. With the app closed, it goes
 out when the app next opens the workspace.
+
+## The Trash
+
+Deleting a page, a database or a skill removes its folder, and nothing more:
+the history keeps the files. The Trash is read from the history
+(`docsync::trash`, `SyncEngine::trash`): the commits that deleted a page's
+`meta.json`, a database's `schema.json`, an agent's `agent.json` or a
+skill's `SKILL.md`, newest first, one `git log` with the deleted files' last versions, read in one
+`git cat-file --batch`. A folder counts once, at its last deletion, and
+only while it's still gone, so what was restored, or kept by a merge with an
+edit from another device (a change beats a deletion), isn't listed. Whatever
+deleted it, the app, an agent, another program or another device, it's
+there, with who did it and when.
+
+What one commit deleted together is one item: a page with the pages inside
+it, the databases they showed and those databases' rows. An agent is one
+with its folder (skills, notes, runs, Inbox items) and its own databases. A
+database deleted on its own is an item with its rows, a row deleted from its
+database one, and so is each skill of an agent that's still there. An item's key is
+the commit and its first folder, `<commit>:<folder>`. The window commits
+what's waiting before it deletes, then the deletion on its own
+(`trash::move_to_trash` in the app), so the Trash has the last version and
+lists it at once.
+
+**Restore** (`SyncEngine::restore_deleted`) writes the item's folders back as
+they were in the deleting commit's parent, all but those that are back
+already, under the sync lock; the app commits it as any edit. A page whose
+parent is gone comes back at the top level. **Delete forever** can't take
+anything out of the history (see "Clearing history" in the roadmap), so it
+only takes the item out of the Trash, on every device: `trash.json` lists
+the keys, and merges field by field like any JSON. "Empty Trash" does that
+for every item.
+
+Agents have the Trash too (`mcp/tools/trash.rs`): `delete_page`,
+`list_trash` and `restore_from_trash`, and `delete_skill` for their own
+skills. An agent restores pages, databases, rows and its own skills, never
+another agent or its skills; the chat, working for nobody in particular,
+restores anything.
 
 ## Git binary
 

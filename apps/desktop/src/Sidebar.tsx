@@ -1,4 +1,4 @@
-import { CircleArrowUp, Inbox, Plus, Search, Settings, Sparkles, SquareTerminal } from "lucide-react";
+import { CircleArrowUp, Inbox, Plus, Search, Settings, Sparkles, SquareTerminal, Trash2 } from "lucide-react";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
@@ -64,6 +64,8 @@ interface SidebarProps {
   /** Settings, on a space's section when one is given. */
   onOpenSettings: (space?: string) => void;
   onSearch: () => void;
+  /** What was deleted, to restore or delete forever. */
+  onOpenTrash: () => void;
   width: number;
   hidden: boolean;
   onResize: (width: number) => void;
@@ -77,7 +79,7 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
-/** Search, the Inbox, the favorites, the agents, then every space one below the other with its page tree, and the sync line at the bottom. */
+/** Search, the Inbox, the favorites, the agents, then every space one below the other with its page tree, the Trash, and the sync line at the bottom. */
 export function Sidebar(props: SidebarProps) {
   const { spaces, pages, statuses, selected } = props;
   const order = useSpaceDrag(
@@ -187,6 +189,10 @@ export function Sidebar(props: SidebarProps) {
               <span>Add workspace…</span>
             </button>
           </nav>
+          <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
+            <Trash2 size={14} aria-hidden />
+            <span>Trash</span>
+          </button>
           <div className="sidebar-footer">
             {open.length > 0 && (
               <SyncStatusBar

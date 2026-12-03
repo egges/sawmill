@@ -94,6 +94,25 @@ export interface PageSummary {
   icon: string | null;
 }
 
+/** Something deleted, in a space's Trash (src-tauri/src/trash.rs). */
+export interface TrashItem {
+  /** What names it, to restore it or delete it forever. */
+  key: string;
+  /** "database": a page that showed one; "table": a database deleted on its own, with its rows; "agent": with its skills and own databases. */
+  kind: "page" | "database" | "row" | "table" | "skill" | "agent";
+  id: string;
+  title: string;
+  /** An emoji or `fluent:<name>`. */
+  icon: string | null;
+  /** What it was in, when that's still there: a page's parent, a row's database, a skill's agent. */
+  parent: string | null;
+  parentTitle: string | null;
+  /** When it was deleted, in seconds since the epoch. */
+  time: number;
+  /** Who deleted it: a person, an agent, or a device. */
+  by: string;
+}
+
 /** A place in a page's text where a search query appears. */
 export interface TextMatch {
   page: string;
@@ -464,8 +483,17 @@ function makeSpaceApi(workspace: string) {
     setPageIcon: (id: string, icon: string | null) => call<void>("set_page_icon", { id, icon }),
     setPageDisplay: <K extends PageDisplayKey>(id: string, key: K, value: PageDisplay[K]) =>
       call<void>("set_page_display", { id, key, value }),
-    /** A database page takes its database along, unless another page shows it too. A row is deleted from its database. */
+    /**
+     * Move a page to the Trash, with the pages inside it. A database page takes its database along,
+     * unless another page shows it too. A row is taken out of its database.
+     */
     deletePage: (id: string) => call<void>("delete_page", { id }),
+    /** What's in the Trash, the last deleted first. */
+    trash: () => call<TrashItem[]>("trash_list"),
+    /** Bring back an item from the Trash: a page with what was deleted with it, under its old parent if that's there. */
+    restore: (key: string) => call<TrashItem>("trash_restore", { key }),
+    /** Take items out of the Trash for good, on every device. */
+    deleteForever: (keys: string[]) => call<void>("trash_forget", { keys }),
     resolveConflict: (id: string, index: number, keep: number) => call<Page>("resolve_conflict", { id, index, keep }),
   };
   const dbApi = {
@@ -539,6 +567,10 @@ function makeSpaceApi(workspace: string) {
       call<void>("agent_set_skill_title", { id, skill, title }),
     /** Make a skill titled `title`, with no instructions yet; returns its id, which comes from the title. */
     newSkill: (id: string, title: string) => call<string>("agent_new_skill", { id, title }),
+    /** Move it to the Trash, with its skills, notes, runs, Inbox items and own databases. */
+    remove: (id: string) => call<void>("agent_delete", { id }),
+    /** Move one of its skills to the Trash. */
+    deleteSkill: (id: string, skill: string) => call<void>("agent_delete_skill", { id, skill }),
     /** Save a skill's instructions edited from `base`; merged with a change on disk, as a page is. */
     writeSkill: (id: string, skill: string, base: string, body: string) =>
       call<TextWrite>("agent_write_skill", { id, skill, base, body }),

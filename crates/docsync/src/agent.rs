@@ -93,7 +93,7 @@ pub struct Skill {
 }
 
 impl Skill {
-    fn from_markdown(id: &str, markdown: &str) -> Skill {
+    pub(crate) fn from_markdown(id: &str, markdown: &str) -> Skill {
         let (properties, instructions) = match front_matter::parse(markdown) {
             Some(fm) => (fm.properties, fm.body),
             None => (Map::new(), markdown.to_string()),
@@ -420,6 +420,31 @@ impl Workspace {
             crate::links::retitle_links(self, target, &old, &new)?;
         }
         Ok(())
+    }
+
+    /// Delete an agent, to the Trash (see [`crate::trash`]): its folder,
+    /// with its skills, notes, runs and Inbox items, and the databases that
+    /// are its own, with their rows. What it keeps on this device
+    /// ([`Workspace::agent_device_dir`]) stays, for when it's restored.
+    pub fn delete_agent(&self, id: &str) -> Result<()> {
+        if !self.agent_exists(id) {
+            return Err(Error::InvalidData {
+                path: self.agent_dir(id).display().to_string(),
+                message: format!("there's no agent {id:?}"),
+            });
+        }
+        for db in self.agent_databases(id)? {
+            self.delete_database(&db)?;
+        }
+        let dir = self.agent_dir(id);
+        fs::remove_dir_all(&dir).at(&dir)
+    }
+
+    /// Delete a skill with its folder, to the Trash (see [`crate::trash`]).
+    pub fn delete_skill(&self, agent: &str, id: &str) -> Result<()> {
+        let path = self.checked_skill_path(agent, id)?;
+        let dir = path.parent().expect("a skill's file is in its folder");
+        fs::remove_dir_all(dir).at(dir)
     }
 
     /// The files in a skill's folder besides its `SKILL.md`, by path, with

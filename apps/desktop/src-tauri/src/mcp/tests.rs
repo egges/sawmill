@@ -167,6 +167,9 @@ fn speaks_the_protocol() {
             "list_backlinks",
             "move_page",
             "update_space",
+            "delete_page",
+            "list_trash",
+            "restore_from_trash",
             "add_file",
             "add_column",
             "update_column",
@@ -182,13 +185,15 @@ fn speaks_the_protocol() {
         let name = tool["name"].as_str().unwrap();
         assert!(agent.server.tools.call(name, &json!({})).is_some(), "{name}");
     }
-    assert!(!names.iter().any(|name| name.contains("delete")));
 
     assert_eq!(
         agent.request("resources/list", json!({}))["error"]["code"],
         -32601
     );
-    let unknown = agent.request("tools/call", json!({ "name": "delete_page", "arguments": {} }));
+    let unknown = agent.request(
+        "tools/call",
+        json!({ "name": "delete_everything", "arguments": {} }),
+    );
     assert_eq!(unknown["error"]["code"], -32602);
     let garbage = agent.server.handle("{not json").unwrap();
     assert_eq!(garbage["error"]["code"], -32700);
@@ -701,6 +706,7 @@ fn only_an_agent_can_change_itself() {
         "create_agent",
         "update_agent",
         "write_skill",
+        "delete_skill",
         "update_notes",
         "report",
         "list_reports",
@@ -729,6 +735,7 @@ fn a_new_agent_is_made_then_changed() {
         "create_agent",
         "update_agent",
         "write_skill",
+        "delete_skill",
         "update_notes",
         "report",
         "list_reports",
@@ -849,6 +856,86 @@ fn an_agent_changes_only_itself() {
     assert_eq!(ws.read_agent(&other).unwrap().name, "Email");
     assert_eq!(ws.read_notes(&other).unwrap(), "");
     assert_eq!(ws.list_agents().unwrap().len(), 2);
+}
+
+#[test]
+fn an_agent_deletes_and_restores_only_its_own_skills() {
+    let mut other = None;
+    let mut agent = Agent::working_for(|ws| {
+        other = Some(ws.create_agent("Email", "").unwrap());
+        For::Agent(ws.create_agent("Script coach", "").unwrap())
+    });
+    let other = other.unwrap();
+    let skill = |id: &str| json!({ "id": id, "title": id, "description": "", "instructions": "Do it." });
+    agent.ask("write_skill", skill("check-hook"));
+    // Another agent's skill, deleted by the person.
+    let ws = agent.ws();
+    let theirs = docsync::agent::Skill {
+        id: "reply".into(),
+        title: "Reply".into(),
+        description: String::new(),
+        instructions: String::new(),
+    };
+    let engine = agent.server.tools.engine();
+    engine
+        .edit("Their skill", |edit| {
+            edit.workspace().write_skill(&other, &theirs)
+        })
+        .unwrap();
+    engine
+        .edit("Delete it", |edit| edit.workspace().delete_skill(&other, "reply"))
+        .unwrap();
+
+    assert!(agent.call("delete_skill", json!({ "id": "reply" })).is_err());
+    let deleted = agent.ask("delete_skill", json!({ "id": "check-hook" }));
+    assert_eq!(deleted["title"], "check-hook");
+    assert!(ws.list_skills(&agent_id(&agent)).unwrap().is_empty());
+    assert_eq!(
+        agent.history()[0],
+        "Claude Code <claude-code@agents.invalid> | Move skill “check-hook” to the Trash"
+    );
+
+    let trash = agent.ask("list_trash", json!({}))["items"].clone();
+    let key = |title: &str| {
+        trash
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["title"] == title)
+            .unwrap()["key"]
+            .clone()
+    };
+    assert!(
+        agent
+            .call("restore_from_trash", json!({ "key": key("Reply") }))
+            .is_err()
+    );
+    assert_eq!(
+        agent.ask("list_trash", json!({ "query": "REP" }))["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let restored = agent.ask("restore_from_trash", json!({ "key": key("check-hook") }));
+    assert_eq!(
+        (restored["kind"].as_str(), restored["parent_title"].as_str()),
+        (Some("skill"), Some("Script coach"))
+    );
+    assert_eq!(ws.list_skills(&agent_id(&agent)).unwrap().len(), 1);
+    assert!(ws.read_skill(&other, "reply").is_err());
+    assert!(
+        agent
+            .call("restore_from_trash", json!({ "key": "nothing" }))
+            .is_err()
+    );
+}
+
+fn agent_id(agent: &Agent) -> String {
+    match agent.server.tools.who() {
+        For::Agent(id) => id.clone(),
+        _ => panic!("not an agent's server"),
+    }
 }
 
 #[test]

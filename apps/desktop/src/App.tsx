@@ -30,6 +30,8 @@ import { type Place, NO_HISTORY, step as stepHistory, visit } from "./history.ts
 import { importNotice } from "./importing.ts";
 import { type ItemAnswer, type ItemRef, Held, allItems, byAgent, chatAbout, sameItem } from "./inbox.ts";
 import { InboxView } from "./InboxView.tsx";
+import { TrashView } from "./TrashView.tsx";
+import { agentInstead } from "./navigation.ts";
 import { log } from "./devlog.ts";
 import { PagePeek } from "./PagePeek.tsx";
 import type { Linkable } from "./pageLinks.tsx";
@@ -181,7 +183,7 @@ function WorkspaceView({
   const [reveal, setReveal] = useState<string | null>(null);
   const sidebar = useSidebarLayout();
   const [error, setErrorState] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | "trash" | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
   // The space Settings shows: the current one unless it was opened from another's menu.
   const [settingsSpace, setSettingsSpace] = useState<string | null>(null);
@@ -611,6 +613,54 @@ function WorkspaceView({
     reloadCurrent();
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
+  // The skill that's open, to the Trash; its agent's page shows in its place,
+  // first, so nothing reads the skill once it's gone.
+  const openSkill = openAgent && openAgent.space === current.path && openAgent.doc?.kind === "skill" ? openAgent : null;
+  const deleteSkill = async () => {
+    if (!openSkill || openSkill.doc?.kind !== "skill") return;
+    const { space, agent, doc } = openSkill;
+    await selectAgent(space, agent);
+    try {
+      await spaceApi(space).agents.deleteSkill(agent, doc.id);
+      agentChanged();
+    } catch (e) {
+      void selectAgent(space, agent, doc);
+      setError(failed("move the skill to the Trash", e));
+    }
+  };
+  // The agent whose page is open, to the Trash, with its skills and its own
+  // databases: asked first. Another agent shows in its place (the Inbox when
+  // there's none), first, so its page doesn't try to read it once it's gone.
+  const shownAgent = openAgent && openAgent.space === current.path && !openAgent.doc ? openAgent : null;
+  const deleteAgent = async () => {
+    if (!shownAgent) return;
+    const { space, agent } = shownAgent;
+    const name = agents[space]?.find((a) => a.id === agent)?.name || "Untitled agent";
+    const confirmed = await ask(
+      `Move “${name}” to the Trash, with its skills, notes and its own databases? It can be restored from there.`,
+      { title: "Delete agent", okLabel: "Move to Trash", danger: true },
+    );
+    if (!confirmed) return;
+    const instead = agentInstead(agents, [space, ...open.map((w) => w.path)], space, agent);
+    if (instead) await selectAgent(instead.space, instead.agent);
+    else await openInbox();
+    try {
+      await spaceApi(space).agents.remove(agent);
+      // Its space may not be the one shown now.
+      void reload(space);
+    } catch (e) {
+      void selectAgent(space, agent);
+      setError(failed("move the agent to the Trash", e));
+    }
+  };
+  // What the title bar's Trash button and ⌘⇧⌫ move to the Trash: the open page, skill or agent.
+  const removeShown = selectedPage
+    ? () => void page.current?.remove()
+    : openSkill
+      ? () => void deleteSkill()
+      : shownAgent
+        ? () => void deleteAgent()
+        : undefined;
   // A database's row open beside its database page (a side peek), shown
   // only while that page is: opening another page puts it away.
   const [peek, setPeek] = useState<{ space: string; host: string; row: string } | null>(null);
@@ -752,7 +802,7 @@ function WorkspaceView({
     nextPage: () => step(1),
     back: dialog ? undefined : () => goTo(backTo),
     forward: dialog ? undefined : () => goTo(forwardTo),
-    deletePage: selectedPage ? () => void page.current?.remove() : undefined,
+    deletePage: removeShown,
     syncNow: () => {
       log("info", "ui", "Save and sync requested from the keyboard");
       void page.current?.flush().then(() => open.forEach((w) => void spaceApi(w.path).syncNow()));
@@ -818,6 +868,7 @@ function WorkspaceView({
           onError={setError}
           onOpenSettings={(space) => openSettings(space ? "workspace" : undefined, space)}
           onSearch={() => setDialog("search")}
+          onOpenTrash={() => void Promise.resolve(page.current?.flush()).then(() => setDialog("trash"))}
           width={sidebar.width}
           hidden={sidebar.hidden}
           onResize={sidebar.setWidth}
@@ -836,7 +887,7 @@ function WorkspaceView({
             sidebarHidden={sidebar.hidden}
             onSearch={() => setDialog("search")}
             onSelect={(id) => id !== selectedPage && void select(current.path, id)}
-            onDelete={selectedPage ? () => void page.current?.remove() : undefined}
+            onDelete={removeShown}
             favorite={!!selectedPage && current.favorites.includes(selectedPage)}
             onFavorite={(favorite) => selectedPage && setFavorite(current.path, selectedPage, favorite)}
             display={openDisplay}
@@ -989,6 +1040,9 @@ function WorkspaceView({
           <Search spaces={searchSpaces} onAction={runSearch} onClose={() => setDialog(null)} />
         )}
         {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
+        {dialog === "trash" && (
+          <TrashView spaces={open} onRestored={(space) => void reload(space)} onError={setError} onClose={() => setDialog(null)} />
+        )}
         {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
         {dialog === "settings" && (
           <SpaceContext.Provider value={settingsWorkspace.path}>

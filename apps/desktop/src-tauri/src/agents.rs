@@ -472,6 +472,42 @@ pub async fn agent_new_skill(
     .await
 }
 
+/// Delete agent `id`, to the Trash, with its skills, notes, runs, Inbox
+/// items and its own databases.
+#[tauri::command]
+pub async fn agent_delete(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_delete", move || {
+        crate::trash::move_to_trash(&engine, "Move an agent to the Trash", |ws| {
+            ws.delete_agent(&id).map_err(text)
+        })?;
+        devlog::info("app", format!("Moved agent {id} to the Trash"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
+/// Delete skill `skill` of agent `id`, to the Trash.
+#[tauri::command]
+pub async fn agent_delete_skill(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    skill: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_delete_skill", move || {
+        crate::trash::move_to_trash(&engine, "Move a skill to the Trash", |ws| {
+            ws.delete_skill(&id, &skill).map_err(text)
+        })?;
+        devlog::info("app", format!("Agent {id}: moved skill {skill} to the Trash"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
