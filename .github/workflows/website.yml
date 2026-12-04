@@ -1,0 +1,40 @@
+name: Website
+
+# Cloudflare Pages deploys the `production` branch to sawmill.so. A release
+# (pushing a `v*` tag, as release.yml does) points that branch at the tagged
+# commit, and Cloudflare builds and deploys it. `main` deploys to the
+# development site, www-dev.sawmill.so, on every merge. website/README.md
+# has the Cloudflare setup.
+#
+# To ship a website change without a new app release, or to roll back, run
+# this workflow by hand and pick a release tag under "Use workflow from".
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: website-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse a ref that is not a tag
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::Production deploys only a release tag. Start this workflow from a tag, not $GITHUB_REF."
+          exit 1
+
+      # Forced, so that running this for an older tag rolls production back.
+      - name: Point the production branch at the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/production" \
+            -f sha="$GITHUB_SHA" -F force=true

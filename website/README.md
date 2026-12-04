@@ -60,7 +60,8 @@ the text in the HTML, and the short links (`/download`, `/install`) are a
 
 1. **Workers & Pages › Create › Pages › Connect to Git**, and pick `sawmillhq/sawmill`.
 2. Build settings:
-   - Production branch: `main`
+   - Production branch: `production` (`.github/workflows/website.yml` moves
+     it to each release; `main` deploys as a preview, the development site)
    - Framework preset: Astro
    - Build command: `npm run build`
    - Build output directory: `dist`
@@ -84,11 +85,36 @@ the text in the HTML, and the short links (`/download`, `/install`) are a
      records for `sawmill.team` and `www` (an `AAAA` to `100::` is enough,
      as nothing behind them answers).
 
-7. **Email › Email Routing** on the `sawmill.so` zone: forward
+7. **The development site:** under Custom domains, add `www-dev.sawmill.so`.
+   Then edit its DNS record on the `sawmill.so` zone: CNAME to
+   `main.<project>.pages.dev` (proxied), so it serves the `main` branch.
+   Without that it serves production.
+
+8. **Email › Email Routing** on the `sawmill.so` zone: forward
    `privacy@sawmill.so` (named in the privacy policy) to a real inbox.
 
 Pull requests get a preview at their own `*.pages.dev` address, and the
 build shows as a check on the PR.
+
+## Deploying
+
+- **Development site:** every merge to `main` deploys to
+  [www-dev.sawmill.so](https://www-dev.sawmill.so). It can't be crawled or
+  indexed: `robots.txt` disallows everything, every page has
+  `<meta name="robots" content="noindex, nofollow">`, and every response has
+  an `X-Robots-Tag: noindex, nofollow` header. Pull request previews get the
+  same.
+- **Production:** every app release (a `v*` tag) also deploys the website:
+  `.github/workflows/website.yml` points the `production` branch at the
+  tagged commit, and Cloudflare deploys it to sawmill.so. Don't push to
+  `production` by hand.
+- **Website change without an app release, or a rollback:** run the
+  "Website" workflow in GitHub Actions and pick a release tag under "Use
+  workflow from".
+
+Whether a build may be indexed follows `CF_PAGES_BRANCH`, which Cloudflare
+sets during its build (`src/indexing.mjs`). A local build counts as
+production.
 
 ## The privacy policy
 

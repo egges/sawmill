@@ -106,3 +106,7 @@ Next to the housekeeping short pass:
 
 Cloudflare Pages builds every PR and links a preview from it: look at the
 preview for visible changes before merging.
+
+A merge to `main` deploys www-dev.sawmill.so (never indexed); sawmill.so
+changes only with a release, or when the "Website" workflow is run on a
+release tag (website/README.md, "Deploying"). Never push to `production`.

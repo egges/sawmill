@@ -23,7 +23,9 @@ that works (signing, update keys, secrets): `apps/desktop/README.md`,
   <tag>..HEAD --merges --format='%s%n%b'` lists the PRs since.
 - Before 1.0: **minor** (0.3.0 → 0.4.0) when any new feature or change in
   behaviour went in, **patch** (0.3.0 → 0.3.1) for fixes and upkeep only.
-- Nothing users would notice (docs, chores only)? Don't release.
+- Nothing users would notice (docs, chores only)? Don't release. Only a
+  website change? Don't release either: run the "Website" workflow on the
+  latest tag (website/README.md, "Deploying").
 
 ## 3. Write the release notes
 
@@ -66,6 +68,9 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 
 ## 5. Check the release
 
+- The tag also deploys the website: `gh run list --workflow website.yml -L 1`
+  should be green, and a minute later sawmill.so shows what `main` showed
+  on www-dev.sawmill.so.
 - `gh run list --workflow release.yml -L 1`, then `gh run watch <id>
   --exit-status` (about 10–15 minutes).
 - `gh release view vX.Y.Z --json isDraft,assets,body`: not a draft; the
