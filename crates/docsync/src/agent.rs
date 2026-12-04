@@ -9,7 +9,7 @@
 //! agents/<agent>/runs/<run>.json              what one run did
 //! agents/<agent>/inbox/<item>.json            what it has for a person ([`crate::inbox`])
 //! agents/<agent>/assets/                     its uploaded icon, and the agent's own files
-//! agents/<agent>/scripts/, ui/                the agent's own, as it likes
+//! agents/<agent>/scripts/, views/             the agent's own, as it likes
 //! databases/<db>/schema.json                  with "agent": "<agent>": its own tables
 //! .docsync/agents/<agent>/                    this device's own: downloads, caches
 //! ```
