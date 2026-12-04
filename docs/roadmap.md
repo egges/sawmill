@@ -10,8 +10,8 @@ of step 5, for the email agent and the video pipeline.
 
 Finished items are kept to one line, with the PRs where the details are.
 How things work is in the design notes: [sync-design.md](sync-design.md),
-[product-design.md](product-design.md), [agents-design.md](agents-design.md)
-and [markdown.md](markdown.md).
+[product-design.md](product-design.md), [agents-design.md](agents-design.md),
+[views-design.md](views-design.md) and [markdown.md](markdown.md).
 
 ## 1. Harden what we have — done
 
@@ -181,6 +181,10 @@ Right after step 4 and in this order, so both can be used daily.
       an ordinary folder outside the workspace, set per device. The
       large-file store below replaces that folder later, when other spaces
       need the output (thumbnails for marketing).
+- [ ] **The video draft viewer.** The first view an agent builds: a
+      local folder in the window, and a player for a draft with its
+      subtitles, chapters, description and thumbnails, saved back to
+      the files beside it ([views-design.md](views-design.md#order)).
 
 ### More than one space
 
@@ -228,10 +232,10 @@ an agent in one space uses what another makes
       tables, as blocks in an Inbox item and as views on the agent's page,
       next to the queue from the Inbox above. They need the database table
       view from step 3.
-- [ ] **Custom views.** For what the blocks can't show: HTML in the
-      agent's `ui/` folder, built once and given data by a report, closed
-      off from the network and the app
-      ([agents-design.md](agents-design.md#custom-views)).
+- [ ] **Views over tools.** After the video draft viewer: YouTube
+      analytics (tool calls, the agent's own scripts, composed views),
+      then Stripe invoices (the app's own confirmation), then social media
+      scheduling ([views-design.md](views-design.md#order)).
 - [ ] **Workflows.** A database whose Status options are the steps, each
       with a skill attached or a person's to do: the board shows where
       every row is, and a row's page gets a step bar with the current
@@ -561,9 +565,6 @@ Ideas we want, in roughly this order, once the steps above are done.
 
 - **Runnable code blocks.** A run button on shell code blocks, with the
   output shown in the page, for runbooks.
-- **AI-built blocks.** Now part of agents: an agent's optional `ui/`, which
-  runs in a sandboxed iframe and reaches data only through a narrow API
-  ([agents-design.md](agents-design.md)).
 - **More AI providers.** Open-weight models that run on the device or on
   a server of your own, and image generation models, each as one more
   provider in Settings › AI

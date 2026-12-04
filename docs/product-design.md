@@ -489,6 +489,8 @@ The real costs are elsewhere:
   the bytes go in a file store, fetched when someone opens the file. Not
   designed yet. GitHub's large-file storage follows repository access with
   nothing extra to build; a storage bucket is cheaper for video.
+  Until then, a folder can sit outside the space, in a place set per
+  device, and views show it ([views-design.md](views-design.md#views-over-content)).
 - **Credentials.** In the system keychain, per person and device
   ([agents-design.md](agents-design.md#decided-so-far)).
 - **Device-only state:** caches, run logs and the search index, in

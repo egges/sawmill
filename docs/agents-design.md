@@ -26,7 +26,8 @@ files in a space, that bundles
 - what it asks first: the actions that wait for a person, enforced by the
   app;
 - connections to outside services;
-- a UI, mostly built from standard components the app supplies;
+- views: interfaces built for its work, mostly from standard components
+  the app supplies ([views-design.md](views-design.md));
 - a folder with the code, settings and assets it needs.
 
 A harness (the user's own Claude Code or Codex) runs the agent and develops
@@ -119,7 +120,7 @@ different.
 
 None of the four needs a custom UI. Between them they need an approval queue,
 a table or board, a chart, metric tiles, a recommendation list and a report.
-So standard components come first, and a custom `ui/` is the exception.
+So standard components come first, and a custom view is the exception.
 
 The first one to build is **email**: it forces connections, an action that
 needs approval, device-only data and a standard view early. The others mostly
@@ -140,9 +141,9 @@ agents/<agent-id>/
   runs/<run-id>.json             what each run did, one file per run
   inbox/<item-id>.json           what it has for a person, one file per
                                  item, updated by later runs
-  scripts/  assets/  ui/         the agent's own; ui/ is an optional custom
-                                 UI, HTML/JS in a sandboxed iframe; an
-                                 uploaded icon goes in assets/
+  views/<view-id>/               its views (views-design.md)
+  scripts/  assets/              the agent's own; an uploaded icon goes in
+                                 assets/
 databases/<db-id>/schema.json    its own tables: "agent": "<agent-id>"
 .docsync/agents/<agent-id>/      this device's own, never synced
 ```
@@ -238,7 +239,7 @@ What the parts are for:
 | `keep_finished` | How long finished items are kept: run records and the finished rows of its queue tables. `7d`, `30d`, `90d`, `1y` or `always` ([Keeping the data small](#keeping-the-data-small)) |
 | `schedule` | When it starts by itself: a skill by its id, days and times, and the device that runs it. Shown on the skill's page ([Schedules](#schedules)) |
 | `works_on` | The pages and databases where its skills show as buttons, in its own space or one it reads. Not used by this one |
-| `views` | Standard components bound to the agent's databases; `ui/` for anything custom ([Custom views](#custom-views)) |
+| `views` | Standard components bound to the agent's databases. Its own views are in `views/` ([views-design.md](views-design.md)) |
 
 `harness`, `changes` and `reads` were added on 2026-11-25 with the
 profile, the rules and the reading list, and `schedule` and `works_on` on
@@ -788,18 +789,11 @@ newer.
 
 ### Custom views
 
-For what the blocks can't show, such as choosing between thumbnails, an
-agent has a view of its own: HTML in its `ui/` folder, built once, when a
-person asks for it. A run's report passes it data, as it does a block.
-
-- **It runs closed off:** no network and no access to the app. It gets the
-  data and the app's colours, and can only send back an answer, or ask for
-  an action the agent declared, which the app confirms itself.
-- **Never new HTML with every run.** That would be code going to every
-  device with each run, looking different each time, and growing the
-  history.
-- **After the blocks.** It needs the rule for
-  [running synced code](#open-issues) first.
+Moved to [views-design.md](views-design.md) on 2026-12-04, where it grew
+from HTML in a closed-off `ui/` folder into views over files, the space
+and outside services, which an agent builds and keeps working. What
+holds from the first sketch: a view's code changes only when a person
+asks for it, never with every run, and the app confirms an action itself.
 
 ### Asks first
 
@@ -1103,8 +1097,8 @@ work as they are. What assumes notes:
   through; a report as a page makes it something to read and share.
 - **Standard components.** The blocks of an Inbox item are the first
   ([Inbox items](#inbox-items)). Still open: how the table, board and
-  chart bind to databases, on an agent's page as well as in an item, and
-  what a custom view may ask of the app ([Custom views](#custom-views)).
+  chart bind to databases, on an agent's page as well as in an item
+  ([views-design.md](views-design.md#open-issues)).
 - **Large and binary files** stay out of Git: a pointer in the repo and the
   bytes in a file store
   ([product-design.md](product-design.md#what-stays-out-of-git)). Not

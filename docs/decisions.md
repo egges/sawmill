@@ -4,10 +4,28 @@ Decisions that shaped the [roadmap](roadmap.md) or the product, newest
 first, with the reason for each. Decisions about how something works go in
 the design notes ([sync-design.md](sync-design.md),
 [product-design.md](product-design.md), [agents-design.md](agents-design.md),
-[markdown.md](markdown.md)); this file is for the order of the work and the
+[views-design.md](views-design.md), [markdown.md](markdown.md)); this file is for the order of the work and the
 choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
+
+## 2026-12-04: Views over tools, starting with the video draft viewer
+
+Custom views were HTML in an agent's `ui/` folder, closed off and given
+data by a report: for the odd thumbnail choice. The examples that came
+up (a player for video drafts, a YouTube dashboard to explore, Stripe
+invoices, a social media calendar) need much more: files in a local
+folder, outside services and code that answers at once. So a view became
+a frontend over tools, built on MCP Apps
+([views-design.md](views-design.md)): it calls the same tools the agent
+does, under the same permissions, with no network of its own and the
+app's own confirmation for what asks first. It shows as a block or a
+page, and opens on the content it matches.
+
+The video draft viewer moved into step 5's "First", right after the video
+pipeline, since it's used every day and proves the most at once. The
+rest replaced "Custom views" in "Drafts, review and the rest", in the
+order YouTube, Stripe, social media. "AI-built blocks" left "Later".
 
 ## 2026-12-03: Tools, files and a full-width chat before running agents
 
