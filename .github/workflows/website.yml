@@ -62,6 +62,9 @@ jobs:
         id: upload
         uses: cloudflare/wrangler-action@v4
         with:
+          # Newer versions hand `pages deploy` over to Workers, which this
+          # Pages project and its token aren't set up for.
+          wranglerVersion: "4.169.1"
           workingDirectory: website
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
