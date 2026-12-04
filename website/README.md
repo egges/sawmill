@@ -58,20 +58,16 @@ the text in the HTML, and the short links (`/download`, `/install`) are a
 
 ## Setting up Cloudflare Pages (once)
 
-1. **Workers & Pages › Create › Pages › Connect to Git**, and pick `sawmillhq/sawmill`.
-2. Build settings:
-   - Production branch: `production` (`.github/workflows/website.yml` moves
-     it to each release; `main` deploys as a preview, the development site)
-   - Framework preset: Astro
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Root directory (under Advanced): `website`
+GitHub Actions builds and uploads the site (`.github/workflows/website.yml`),
+so the Pages project isn't connected to Git.
 
-   Pages installs the packages itself, with the Node version in
-   `.node-version`.
-3. Save and deploy. The site is then at `<project>.pages.dev`.
-4. **Settings › Build › Build watch paths**: include `website/*`, so other
-   changes to the repo don't redeploy the site.
+1. Create the project once, with its production branch `main`:
+   `npx wrangler pages project create sawmill-website --production-branch main`.
+2. In the repository's Actions secrets, add `CLOUDFLARE_API_TOKEN` (a token
+   with Account › Cloudflare Pages › Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+3. Run the "Website" workflow on the latest release tag: the site is then at
+   `sawmill-website.pages.dev`.
+4. Nothing else: the workflow only runs for changes in `website/`.
 5. **Custom domains › Set up a custom domain**: `sawmill.so`. As the domain's
    DNS is on Cloudflare, it adds the record and the certificate itself. Add
    `www.sawmill.so` the same way.
@@ -87,14 +83,14 @@ the text in the HTML, and the short links (`/download`, `/install`) are a
 
 7. **The development site:** under Custom domains, add `www-dev.sawmill.so`.
    Then edit its DNS record on the `sawmill.so` zone: CNAME to
-   `main.<project>.pages.dev` (proxied), so it serves the `main` branch.
-   Without that it serves production.
+   `dev.sawmill-website.pages.dev` (proxied), so it serves the Pages branch
+   `dev`. Without that it serves production.
 
 8. **Email › Email Routing** on the `sawmill.so` zone: forward
    `privacy@sawmill.so` (named in the privacy policy) to a real inbox.
 
-Pull requests get a preview at their own `*.pages.dev` address, and the
-build shows as a check on the PR.
+Pull requests that change the website get a preview at
+`<branch>.sawmill-website.pages.dev`, linked from the workflow run's summary.
 
 ## Deploying
 
@@ -104,17 +100,14 @@ build shows as a check on the PR.
   `<meta name="robots" content="noindex, nofollow">`, and every response has
   an `X-Robots-Tag: noindex, nofollow` header. Pull request previews get the
   same.
-- **Production:** every app release (a `v*` tag) also deploys the website:
-  `.github/workflows/website.yml` points the `production` branch at the
-  tagged commit, and Cloudflare deploys it to sawmill.so. Don't push to
-  `production` by hand.
+- **Production:** every app release (a `v*` tag) also deploys the website
+  to sawmill.so (`.github/workflows/website.yml`).
 - **Website change without an app release, or a rollback:** run the
   "Website" workflow in GitHub Actions and pick a release tag under "Use
   workflow from".
 
-Whether a build may be indexed follows `CF_PAGES_BRANCH`, which Cloudflare
-sets during its build (`src/indexing.mjs`). A local build counts as
-production.
+The workflow builds everything except production with `NOINDEX=true`
+(`src/indexing.mjs`). A local build counts as production.
 
 ## The privacy policy
 

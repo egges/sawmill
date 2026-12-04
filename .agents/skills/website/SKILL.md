@@ -104,9 +104,11 @@ Next to the housekeeping short pass:
 5. For a change to the layout, head, fonts or images, or before announcing
    the site, run the `site-audit` skill.
 
-Cloudflare Pages builds every PR and links a preview from it: look at the
-preview for visible changes before merging.
+The "Website" workflow uploads every PR that changes `website/` to a
+preview (its address is in the run's summary): look at it for visible
+changes before merging.
 
 A merge to `main` deploys www-dev.sawmill.so (never indexed); sawmill.so
 changes only with a release, or when the "Website" workflow is run on a
-release tag (website/README.md, "Deploying"). Never push to `production`.
+release tag (website/README.md, "Deploying"). Never deploy by hand with
+`wrangler`.
