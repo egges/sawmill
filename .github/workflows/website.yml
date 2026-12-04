@@ -1,40 +1,73 @@
 name: Website
 
-# Cloudflare Pages deploys the `production` branch to sawmill.so. A release
-# (pushing a `v*` tag, as release.yml does) points that branch at the tagged
-# commit, and Cloudflare builds and deploys it. `main` deploys to the
-# development site, www-dev.sawmill.so, on every merge. website/README.md
-# has the Cloudflare setup.
-#
+# Builds the website (website/) and uploads it to Cloudflare Pages (project
+# sawmill-website), the same way the other projects deploy:
+# - a pull request that changes the website: a preview at
+#   <branch>.sawmill-website.pages.dev,
+# - a merge to main that changes it: the development site, www-dev.sawmill.so
+#   (the Pages branch `dev`),
+# - a release (a `v*` tag, as release.yml uses): production, sawmill.so (the
+#   Pages branch `main`, the project's production branch).
 # To ship a website change without a new app release, or to roll back, run
 # this workflow by hand and pick a release tag under "Use workflow from".
+# Everything except production is built with NOINDEX=true, so search engines
+# never index it.
 on:
+  pull_request:
+    paths: ["website/**", ".github/workflows/website.yml"]
   push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/website.yml"]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: website-production
-  cancel-in-progress: false
+  group: website-${{ (github.ref_type == 'tag') && 'production' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   deploy:
-    name: Deploy to production
+    name: Build and deploy
+    # Dependabot and forks get no repository secrets.
+    if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    env:
+      PRODUCTION: ${{ github.ref_type == 'tag' }}
     steps:
-      - name: Refuse a ref that is not a tag
-        if: github.ref_type != 'tag'
+      - name: Refuse a manual run that is not on a tag
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag'
         run: |
           echo "::error::Production deploys only a release tag. Start this workflow from a tag, not $GITHUB_REF."
           exit 1
 
-      # Forced, so that running this for an older tag rolls production back.
-      - name: Point the production branch at the release
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: website/.node-version
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run build
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/production" \
-            -f sha="$GITHUB_SHA" -F force=true
+          NOINDEX: ${{ env.PRODUCTION != 'true' }}
+
+      # Run from website/, so wrangler also uploads functions/.
+      - name: Upload to Cloudflare Pages
+        id: upload
+        uses: cloudflare/wrangler-action@v4
+        with:
+          workingDirectory: website
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=sawmill-website --branch=${{ env.PRODUCTION == 'true' && 'main' || github.event_name == 'pull_request' && github.head_ref || 'dev' }}
+
+      - name: Show the address
+        env:
+          URL: ${{ steps.upload.outputs.pages-deployment-alias-url || steps.upload.outputs.deployment-url }}
+        run: echo "Deployed to $URL" >> "$GITHUB_STEP_SUMMARY"
