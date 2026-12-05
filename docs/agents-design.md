@@ -909,12 +909,31 @@ panel.
   requests, which the panel shows as a conversation with the steps folded
   away. Claude Code's was checked against version 2.1 and is in use for
   the chat (`apps/desktop/src-tauri/src/ai/claude_code.rs`): each question
-  starts `claude --print --output-format stream-json` and resumes the
-  session of the one before, so nothing runs between questions. Its
-  permission requests aren't handled yet: the chat has only the workspace's
-  tools, which never ask, and a writing command has no tools at all. They need the two-way form (`--input-format
-  stream-json`), which comes with running agents. Codex's protocol still
-  needs checking.
+  starts `claude --print` with stream-json both ways and resumes the
+  session of the one before, so nothing runs between questions. The
+  question goes in as a JSON line, and stdin stays open until the result,
+  so the app can answer what Claude Code asks meanwhile: with
+  `--permission-prompt-tool stdio`, a permission request comes as a
+  `control_request` (`can_use_tool`), and the person's yes or no goes back
+  as a `control_response` (since 2026-12-04, for an agent's tools on the
+  device, [roadmap](roadmap.md)). Sawyer has only the workspace's tools,
+  which never ask, and a writing command has no tools at all. Codex's
+  protocol still needs checking.
+- **Tools on the device are the device's** (2026-12-04). Sawyer and
+  every agent read and write files in a folder of their own. Which folders
+  outside the spaces they may work in too, and whether they may use
+  commands and the web, is set on the agent's page (Sawyer's in Settings ›
+  AI) and kept on the device, never synced: the folders are paths on one
+  device, and trusting the AI with the shell there is that device's
+  decision. Each of commands and the web is "Block", "Ask first" or
+  "Allow", and each folder asks before a file is changed or doesn't; "Allow"
+  becomes a Claude Code permission rule (`Bash`, `WebFetch`,
+  `Edit(//<folder>/**)`). It works in its own folder, not in a space, so
+  pages still change only through the MCP server, which commits them.
+  What isn't allowed always is asked in the conversation, one request at a
+  time, and so is what Claude Code asks of its own accord (a file outside
+  the folders), until [Asks first](#asks-first) covers actions with side
+  effects.
 - **An adapter is a provider** (since 2026-11-29): one entry in the list
   that Settings › AI shows, which says whether it's on this device and
   signed in, and which the person connects before the app uses it
@@ -930,8 +949,9 @@ panel.
   spaces, with tools that read for those on the list and tools that write
   only for the space the agent lives in.
 - **Sawyer, the built-in assistant, is the chat as it was:** the
-  workspace's tools and nothing else, with no folder, skills or notes. It
-  belongs to no space and works in the space of the open page.
+  workspace's tools, with no skills or notes, and what it was given on the
+  device (above). It belongs to no space and works in the space of the
+  open page.
 - **Several runs at once.** Agents need runs side by side: a scheduled run
   while the person asks Sawyer something, a run that carries on
   while they open another page. The agent panel has it for chats: each

@@ -551,6 +551,8 @@ function makeSpaceApi(workspace: string) {
     },
     /** Stop the answer being written in `chat`. */
     stop: (chat: string) => call<void>("chat_stop", { chat }),
+    /** Say whether the answer being written in `chat` may do what it asked (`ChatAsking`). */
+    answer: (chat: string, asking: string, yes: boolean) => call<void>("chat_answer", { chat, asking, yes }),
     /** Forget a chat on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
   };
@@ -578,6 +580,10 @@ function makeSpaceApi(workspace: string) {
     writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
     /** Have the AI write the skill's line and the agent's again, after the skill was changed by hand. */
     summarize: (id: string, skill: string) => call<void>("agent_summarize", { id, skill }),
+    /** What it may use on this device besides the pages (src-tauri/src/agents/device.rs). */
+    device: (id: string) => call<DeviceAccess>("agent_device", { id }),
+    /** Set what it may use on this device; returns it as kept. */
+    setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
   };
@@ -757,6 +763,10 @@ export const aiApi = {
   signInCancel: () => invoke<void>("ai_sign_in_cancel"),
   /** Stop the answer being written here or for a writing command. A chat's has `chat.stop`. */
   stop: () => invoke<void>("ai_stop"),
+  /** What Sawyer may use on this device, besides the pages. */
+  sawyerDevice: () => invoke<DeviceAccess>("sawyer_device"),
+  /** Set what Sawyer may use on this device; returns it as kept. */
+  setSawyerDevice: (access: DeviceAccess) => invoke<DeviceAccess>("sawyer_set_device", { access }),
 };
 
 /** Something the AI did in the workspace for an answer (src-tauri/src/chat/steps.rs). */
@@ -787,8 +797,42 @@ export interface ChatTurn {
   stopped: boolean;
 }
 
-/** What happens while an answer is written: the next piece of text, or a step that's done. */
-export type ChatProgress = { type: "text"; text: string } | { type: "step"; step: ChatStep };
+/** Something an agent asks to do on this device, waiting for the person's yes (src-tauri/src/chat/steps.rs). */
+export interface ChatAsking {
+  /** What the answer goes to. */
+  id: string;
+  /** What it wants to do, read before `what`: "Run the command". */
+  does: string;
+  /** What to, whole: the command, the file, the address. */
+  what?: string | null;
+  /** Why, as it says it. */
+  why?: string | null;
+}
+
+/**
+ * What happens while an answer is written: the next piece of text, a step
+ * that's done, or something it asks the person first.
+ */
+export type ChatProgress =
+  | { type: "text"; text: string }
+  | { type: "step"; step: ChatStep }
+  | { type: "asking"; asking: ChatAsking };
+
+/** Whether the AI may use something on this device, and whether it asks first (src-tauri/src/ai/device.rs). */
+export type Allow = "off" | "ask" | "always";
+
+/** A folder outside the spaces the AI may work in: it reads there freely, and changes files asking first unless `always`. */
+export interface DeviceFolder {
+  path: string;
+  always: boolean;
+}
+
+/** What Sawyer or an agent may use on this device, besides the pages. Files in a folder of its own it always has. */
+export interface DeviceAccess {
+  commands: Allow;
+  web: Allow;
+  folders: DeviceFolder[];
+}
 
 /** A chat in the list of earlier ones. */
 export interface ChatSummary {

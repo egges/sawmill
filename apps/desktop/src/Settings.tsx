@@ -13,6 +13,7 @@ import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 import { WorkspaceAvatar, Wordmark } from "./Graphics.tsx";
 import { IconPicker } from "./IconPicker.tsx";
 import { pickFolder, useDismiss } from "./menu.ts";
+import { Row } from "./SettingsRow.tsx";
 import { pageFont } from "./pageFont.ts";
 import { devLog, spellcheck } from "./preferences.ts";
 import { keysLabel, SHORTCUTS } from "./shortcuts.ts";
@@ -98,19 +99,6 @@ export function Settings(props: SettingsProps) {
           {section === "about" && <About onShowShortcuts={props.onShowShortcuts} />}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** A setting: its name and what it does on the left, the control on the right (or below, with `wide`). */
-function Row({ label, hint, wide, children }: { label: string; hint?: ReactNode; wide?: boolean; children: ReactNode }) {
-  return (
-    <div className={"settings-row" + (wide ? " wide" : "")}>
-      <div className="settings-row-text">
-        <div className="settings-row-label">{label}</div>
-        {hint && <div className="settings-row-hint">{hint}</div>}
-      </div>
-      <div className="settings-row-control">{children}</div>
     </div>
   );
 }

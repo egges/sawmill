@@ -309,6 +309,18 @@ git worktree; nobody edits the main checkout directly.
   let `claude_code.rs` take the server's path from an environment variable
   (the built `target/debug/sawmill`) and call `chat::ask` from a throwaway
   test on a copy of a workspace. Put both files back afterwards.
+- The adapter talks stream-json both ways: the question is one JSON line
+  on stdin, which stays open until the `result` line (Claude Code waits
+  for another question until then). A stand-in `claude` script must
+  `read -r` a line, never `cat` stdin, or it waits for an end that comes
+  after its own answer. To watch a permission request by hand, run it with
+  `--permission-prompt-tool stdio` from a small script that answers each
+  `control_request` (`can_use_tool`) with a `control_response`. It never
+  asks for commands that only look (`date`, `ls`): try one that writes
+  (`echo x > file`), nor for reading in its folders (`--add-dir`). A
+  folder's writes go without asking by the rule `Edit(//<abs path>/**)`
+  (`//` starts an absolute path); pass each rule as its own argument after
+  `--allowedTools`, as a folder's name may hold a space.
 - `claude --print --resume <session>` continues a session under the same
   id. One it doesn't have prints "No conversation found" and fails; the
   adapter then starts a new one.

@@ -61,6 +61,7 @@ fn write(
         tools: false,
         agent: None,
         workspace: workspace.to_path_buf(),
+        device: None,
         conversation: Conversation::Once,
         // The person sees both the text and what came of it, in the page.
         record: None,

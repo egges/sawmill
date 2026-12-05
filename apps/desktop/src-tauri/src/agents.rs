@@ -13,6 +13,7 @@ use tauri::State;
 use crate::commands::{self, AppState, CmdResult, Conflict, text};
 use crate::{ai, devlog, inbox};
 
+pub mod device;
 pub mod summary;
 
 /// An agent in the sidebar and the panel's picker.
@@ -242,6 +243,10 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
         "\n\n{}\n\n{IMPROVING}\n\n{}",
         ai::RULES,
         inbox::REPORTING
+    ));
+    text.push_str(&format!(
+        "\n\n{}",
+        ai::device::instructions(&device::on_device(ws, id))
     ));
     let skills = ws.list_skills(id).unwrap_or_default();
     if !skills.is_empty() {

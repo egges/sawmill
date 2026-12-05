@@ -108,7 +108,7 @@ Right after step 4 and in this order, so both can be used daily.
 - [x] **Agent settings.** (#174, #178) The agent's page as an overview:
       name and icon by hand, skills and notes edited in the page editor,
       the lines on what they do always the AI's.
-- [ ] **Tools and files on the device.** Today an agent's chat has only
+- [ ] **Tools and files on the device.** (#253) Today an agent's chat has only
       the space's tools: Claude Code's own (files, shell, web) are off.
       Let an agent use them, and other tools on the device, and read and
       write files outside the space, in folders it is given. Which tools

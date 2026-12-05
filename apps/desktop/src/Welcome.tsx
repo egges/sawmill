@@ -508,7 +508,7 @@ function Places({
       <div className="fields">
         {children}
         <span className="muted">Where</span>
-        <div className="segmented places" role="radiogroup" aria-label="Where it's kept">
+        <div className="segmented words places" role="radiogroup" aria-label="Where it's kept">
           {places.map((p) => (
             <button
               key={p.k}

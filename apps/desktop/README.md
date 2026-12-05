@@ -317,13 +317,14 @@ Connecting is per device, kept in the app's `settings.json`; "Disconnect"
 only stops Sawmill using it. The sign-in stays Claude Code's own: Sawmill
 never sees or stores it.
 
-A question starts `claude --print` with the answer streamed back
-as JSON lines (`src-tauri/src/ai/claude_code.rs`). Claude reaches the
+A question starts `claude --print`, with the question and the answer as
+JSON lines both ways (`src-tauri/src/ai/claude_code.rs`). Claude reaches the
 workspace only through the [MCP server](#mcp-server) above: its own tools
-for files, the shell and the web are off, and so are your Claude Code
+for files, the shell and the web are off, but for a chat, which has what
+was allowed on this device (see [AI chat](#ai-chat)), and so are your Claude Code
 settings, plugins and other MCP servers, so it answers the same way whatever
-you set up for coding. Nothing is asked for along the way: what those tools
-delete goes to the Trash. The developer log records that a question was asked, the tools
+you set up for coding. The workspace's tools never ask along the way: what
+they delete goes to the Trash. The developer log records that a question was asked, the tools
 it used and how long it took, never the question or the answer.
 
 Claude Code is looked for on the `PATH` and where its installers put it
@@ -373,7 +374,29 @@ agent. With an agent chosen, the picker also leads to its page
 hand, and "Edit" opens a skill or its notes in the page editor
 (`src/AgentDocView.tsx`). The lines on what it and each skill do are
 always the AI's: written again when a skill is left changed. What an agent
-has for you later goes in the Inbox (below). Running it, with its run
+has for you later goes in the Inbox (below).
+
+In a chat, Sawyer and each agent also work on this device: Claude Code gets
+its own file tools and works in a folder of its own (an agent's
+`.docsync/agents/<id>/work/`, Sawyer's `sawyer/` in the app's data
+folder), where it changes files without asking. "On this device"
+(`src/DeviceSettings.tsx`, `src-tauri/src/ai/device.rs`), on an agent's
+page and for Sawyer in Settings › AI (also "Sawyer settings" in the
+picker), adds commands (and so the programs installed, such as ffmpeg) and
+the web, each "Block", "Ask first" or "Allow", and folders outside the
+spaces, where it reads freely and changes files with "Ask first" or
+"Allow". They
+become Claude Code's permission rules (`--allowedTools`). That's kept on
+this device only, an agent's in `.docsync/agents/<id>/device.json`
+(`src-tauri/src/agents/device.rs`), Sawyer's in `settings.json`: another
+device has its own folders and its own trust. What it asks permission for
+(a command that changes something, a file elsewhere, a web page) shows in
+the answer being written, with "Allow" and "Don't allow"; the answer goes
+back to Claude Code, which waits for it (`Event::Permission`,
+`chat_answer`). The list of chats and the corner button say when an answer
+waits for you. Pages and databases still go through the workspace's tools
+only. "New agent", "Try it" in Settings and the writing commands get none
+of this. Running it, with its run
 records and its own folder, comes next
 ([roadmap](../../docs/roadmap.md)). The line above
 the message box says what the conversation is about: the open page, or the
