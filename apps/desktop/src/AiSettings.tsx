@@ -1,12 +1,15 @@
 // Settings › AI: the AI the app can work with, and connecting it on this
 // device. The list comes from the Rust side (src-tauri/src/ai.rs), so a new
 // provider shows up here without changes; what each state offers is in ai.ts.
+// Below them, what Sawyer may use on this device besides the pages
+// (DeviceSettings.tsx), as an agent's page has it for that agent.
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Sparkles } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type AiAction, aiCard, TRY_PROMPT } from "./ai.ts";
 import { type AiProvider, aiApi, errorText } from "./api.ts";
 import { useSpace } from "./space.ts";
+import { DeviceSettings } from "./DeviceSettings.tsx";
 import { SawSpinner } from "./Graphics.tsx";
 
 export function AiSettings() {
@@ -48,6 +51,11 @@ export function AiSettings() {
           {problem}
         </p>
       )}
+      <h3 className="settings-subtitle">Sawyer on this device</h3>
+      <p className="settings-row-hint">
+        What Sawyer, the built-in assistant, may use here besides your pages. Each agent has its own, on its page.
+      </p>
+      <DeviceSettings name="Sawyer" load={aiApi.sawyerDevice} save={aiApi.setSawyerDevice} onError={setProblem} />
     </>
   );
 }

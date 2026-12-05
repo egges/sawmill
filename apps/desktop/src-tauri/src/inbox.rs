@@ -280,6 +280,7 @@ fn relay(
         root,
         chat,
         Some(agent),
+        None,
         said,
         With::Prompt(prompt),
         stop,

@@ -6,7 +6,10 @@
 // (ChatButton), as a window floating over the page or a panel beside it,
 // whichever the person chose. Chats are kept on this device by the Rust
 // side (src-tauri/src/chat.rs); the earlier ones are a click away, and
-// several can be answering at once (`answers`). The logic is in chat.ts.
+// several can be answering at once (`answers`). Sawyer and each agent have
+// tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
+// the answer being written shows that, with Allow and Don't allow. The logic
+// is in chat.ts.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowUp,
@@ -25,7 +28,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type AgentSummary, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import { type AgentSummary, type ChatAsking, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
 import { ask as confirm } from "./Dialogs.tsx";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -62,7 +65,10 @@ function useAnswers() {
 
 /** The round button in the window's bottom right corner that opens the chat, with a mark while an answer is written. */
 export function ChatButton({ onOpen }: { onOpen: () => void }) {
-  const working = useAnswers().length > 0;
+  const writing = useAnswers();
+  const working = writing.length > 0;
+  // An answer waits for the person's yes.
+  const asking = writing.some((a) => a.asking.length > 0);
   // An answer that came while the chat was closed: a check for a moment, where the dot was.
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -78,12 +84,13 @@ export function ChatButton({ onOpen }: { onOpen: () => void }) {
       clearTimeout(timer);
     };
   }, []);
-  const state = working ? " working" : done ? " done" : "";
+  const state = asking ? " working asking" : working ? " working" : done ? " done" : "";
+  const now = asking ? "waiting for you" : working ? "answering" : done ? "answered" : null;
   return (
     <button
       className={"chat-button" + state}
-      title={tip(working ? "Ask AI (answering)" : done ? "Ask AI (answered)" : "Ask AI", "toggleChat")}
-      aria-label={working ? "Ask AI, answering" : done ? "Ask AI, answered" : "Ask AI"}
+      title={tip(now ? `Ask AI (${now})` : "Ask AI", "toggleChat")}
+      aria-label={now ? `Ask AI, ${now}` : "Ask AI"}
       onClick={onOpen}
     >
       <Sparkles size={20} />
@@ -151,7 +158,8 @@ export function ChatPanel(props: ChatPanelProps) {
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
   // The answer being written in it, if any.
   const allWriting = useAnswers();
-  const writing = chat ? answers.in(workspace, chat)?.turn : undefined;
+  const inChat = chat ? answers.in(workspace, chat) : undefined;
+  const writing = inChat?.turn;
   // The list of chats, in place of the one that's showing.
   const [listing, setListing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -380,7 +388,7 @@ export function ChatPanel(props: ChatPanelProps) {
                           close();
                         }}
                       />
-                      {agent && agent !== NEW_AGENT && (
+                      {agent !== NEW_AGENT && (
                         <>
                           <div className="menu-separator" role="separator" />
                           <button
@@ -388,13 +396,15 @@ export function ChatPanel(props: ChatPanelProps) {
                             className="menu-item"
                             onClick={() => {
                               close();
-                              props.onOpenAgent(agent);
+                              // Sawyer's are in Settings › AI.
+                              if (agent) props.onOpenAgent(agent);
+                              else props.onConnect();
                             }}
                           >
                             <span className="menu-check">
                               <Settings2 size={14} />
                             </span>
-                            <span className="menu-label">Agent settings</span>
+                            <span className="menu-label">{agent ? "Agent settings" : `${ASSISTANT} settings`}</span>
                           </button>
                         </>
                       )}
@@ -449,7 +459,10 @@ export function ChatPanel(props: ChatPanelProps) {
                     <span className="chat-list-title">{c.title}</span>
                     <span className="chat-list-line muted small">
                       {c.answering && <SawSpinner size={12} />}
-                      {[c.agent ? agentName(c.agent) : ASSISTANT, c.answering ? "Answering" : chatWhen(c.asked)].join(" · ")}
+                      {[
+                        c.agent ? agentName(c.agent) : ASSISTANT,
+                        c.asking ? "Waiting for you" : c.answering ? "Answering" : chatWhen(c.asked),
+                      ].join(" · ")}
                     </span>
                   </button>
                   <button
@@ -521,7 +534,16 @@ export function ChatPanel(props: ChatPanelProps) {
                 </div>
               )}
               {shown.map((turn) => (
-                <Turn key={turn.asked} turn={turn} writing={turn === writing} {...props} />
+                <Turn
+                  key={turn.asked}
+                  turn={turn}
+                  writing={turn === writing}
+                  asking={turn === writing ? inChat!.asking : []}
+                  onAnswer={(id, yes) =>
+                    void answers.answer({ workspace, chat: chat!, agent }, id, yes, chatApi.answer)
+                  }
+                  {...props}
+                />
               ))}
             </div>
           )}
@@ -607,14 +629,24 @@ function PickerItem({
   );
 }
 
-/** A question, its answer, the pages it changed and, folded away, what it did. */
+/**
+ * A question, its answer, the pages it changed and, folded away, what it did.
+ * While it's written, what it asks to do on this device, for the person's yes.
+ */
 function Turn({
   turn,
   writing,
+  asking,
+  onAnswer,
   pages,
   onOpenLink,
   onOpenPage,
-}: { turn: ChatTurn; writing: boolean } & Pick<ChatPanelProps, "pages" | "onOpenLink" | "onOpenPage">) {
+}: {
+  turn: ChatTurn;
+  writing: boolean;
+  asking: ChatAsking[];
+  onAnswer: (id: string, yes: boolean) => void;
+} & Pick<ChatPanelProps, "pages" | "onOpenLink" | "onOpenPage">) {
   const html = useMemo(() => answerHtml(turn.answer), [turn.answer]);
   const changed = changedPages(turn.steps, pages);
 
@@ -633,7 +665,10 @@ function Turn({
       {turn.answer.trim() && (
         <div className="chat-answer" onClick={openLink} dangerouslySetInnerHTML={{ __html: html }} />
       )}
-      {writing && (
+      {asking.map((one) => (
+        <AskingCard key={one.id} asking={one} onAnswer={(yes) => onAnswer(one.id, yes)} />
+      ))}
+      {writing && !asking.length && (
         <div className="chat-working muted">
           <SawSpinner size={14} />
           {!turn.answer.trim() && (turn.steps.length ? `${stepLabel(turn.steps[turn.steps.length - 1])}…` : "Thinking…")}
@@ -674,6 +709,25 @@ function Turn({
           </ul>
         </details>
       )}
+    </div>
+  );
+}
+
+/** Something the agent asks to do on this device: what exactly, why, and the person's answer. */
+function AskingCard({ asking, onAnswer }: { asking: ChatAsking; onAnswer: (yes: boolean) => void }) {
+  return (
+    <div className="chat-asking" role="group" aria-label="It asks first">
+      <p className="chat-asking-does">{asking.does}{asking.what ? ":" : "?"}</p>
+      {asking.what && <pre className="chat-asking-what">{asking.what}</pre>}
+      {asking.why && <p className="muted small chat-asking-why">{asking.why}</p>}
+      <div className="chat-asking-buttons">
+        <button className="button" onClick={() => onAnswer(false)}>
+          Don't allow
+        </button>
+        <button className="button primary" onClick={() => onAnswer(true)}>
+          Allow
+        </button>
+      </div>
     </div>
   );
 }

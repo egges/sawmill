@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use docsync::{Workspace, layout};
 use serde::{Deserialize, Serialize};
 
+use crate::ai::device::Access;
 use crate::locations;
 use crate::session::WorkspaceInfo;
 
@@ -39,6 +40,9 @@ pub struct AppSettings {
     /// to prefer first (see `ai.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ai: Vec<String>,
+    /// What Sawyer may use on this device besides the workspace's tools.
+    #[serde(default, skip_serializing_if = "Access::is_default")]
+    pub sawyer: Access,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

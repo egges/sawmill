@@ -9,6 +9,28 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-04: Tools on the device are per device, and "Asks first" waits
+
+What Sawyer and an agent may use on the device (commands, the web) and the
+folders they're given are kept on that device, not in the agent's
+manifest: folders are local paths, and allowing the shell is a decision for
+each device. Files need no switch: each has a folder of its own to work in,
+and the folders it's given are where else it may write. Sawyer has the same
+settings as an agent, in Settings › AI.
+
+"Allow" is chosen beforehand, on the agent's page, for commands, the web
+and each folder, rather than on a request in the conversation: a run is
+one Claude Code process per question, so a rule given for the session
+would be gone at the next one. The rest is asked in the conversation, one
+request at a time.
+
+"Asks first" stays a separate item. It is about the app's own actions with
+side effects (sending an email), which come with connections and their
+tools, and needs an approval that lasts (an Inbox item, "Always allow", a
+list on the agent's page). None of those actions exists yet, and Claude
+Code's permission requests, which this item answers, are a different
+thing: its own tools on the device, asked while it runs.
+
 ## 2026-12-04: Views over tools, starting with the video draft viewer
 
 Custom views were HTML in an agent's `ui/` folder, closed off and given

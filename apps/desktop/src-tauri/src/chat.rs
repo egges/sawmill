@@ -30,13 +30,14 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
 use crate::agents;
+use crate::ai::device::{self, OnDevice};
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
 use crate::mcp::NEW_AGENT;
 use crate::tree;
 use crate::util::now_ms;
 
-pub use steps::Step;
+pub use steps::{Asking, Step};
 
 const CHATS_DIR: &str = "chats";
 const RUNS_DIR: &str = "ai-runs";
@@ -176,6 +177,11 @@ pub enum Progress {
     Step {
         step: Step,
     },
+    /// It asks to do something on this device, and waits for the person's
+    /// answer (`chat_answer`).
+    Asking {
+        asking: Asking,
+    },
 }
 
 /// What a question is asked with, besides its words.
@@ -229,7 +235,8 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 /// Ask `provider` the next question of `chat`, or the first of a new one
 /// with `agent` (`None`: Sawyer), and keep what came of it. A chat
 /// stays with the agent it started with; one that's gone from the space
-/// isn't asked.
+/// isn't asked. `sawyer` is what Sawyer may use on this device, for a chat
+/// with Sawyer; an agent's is beside it in the space.
 // Each is something else the question needs.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn ask(
@@ -237,6 +244,7 @@ pub(crate) fn ask(
     root: &Path,
     chat_id: &str,
     agent: Option<&str>,
+    sawyer: Option<OnDevice>,
     question: String,
     with: With,
     stop: &Stop,
@@ -251,8 +259,16 @@ pub(crate) fn ask(
     } else {
         chat.agent
     };
+    let device = match agent.as_deref() {
+        None => sawyer,
+        Some(NEW_AGENT) => None,
+        Some(agent) => Some(agents::device::on_device(&ws, agent)),
+    };
     let instructions = match agent.as_deref() {
-        None => ai::INSTRUCTIONS.into(),
+        None => match &device {
+            Some(device) => format!("{}\n\n{}", ai::INSTRUCTIONS, device::instructions(device)).into(),
+            None => ai::INSTRUCTIONS.into(),
+        },
         Some(NEW_AGENT) => agents::MAKING.into(),
         Some(agent) => agents::instructions(&ws, agent)
             .ok_or("This agent isn't in the space any more.")?
@@ -281,6 +297,7 @@ pub(crate) fn ask(
         tools: true,
         agent: agent.clone(),
         workspace: root.to_path_buf(),
+        device,
         // Another provider knows nothing of what was said to this one.
         conversation: match chat.conversation {
             Some(conversation) if chat.provider.as_deref() == Some(id) => {
@@ -314,6 +331,14 @@ pub(crate) fn ask(
                 on_progress(Progress::Step { step });
             }
         }
+        Event::Permission {
+            id,
+            tool,
+            input,
+            description,
+        } => on_progress(Progress::Asking {
+            asking: steps::asking(id, &tool, &input, description),
+        }),
     });
     match ended {
         // A provider that didn't write its answer in pieces.
@@ -414,6 +439,7 @@ pub async fn chat_ask(
             &root,
             &chat,
             agent.as_deref(),
+            device::sawyer(&app),
             question,
             With::Page(page.as_deref()),
             &answering.stop,
@@ -435,6 +461,22 @@ pub async fn chat_stop(
 ) -> CmdResult<()> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     ai.stop(&answering(&root, &chat));
+    Ok(())
+}
+
+/// The person's answer to what the answer being written in `chat` asked
+/// (`Progress::Asking`): whether it may.
+#[tauri::command]
+pub async fn chat_answer(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    ai: State<'_, AiState>,
+    chat: String,
+    asking: String,
+    yes: bool,
+) -> CmdResult<()> {
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
+    ai.answer(&answering(&root, &chat), &asking, yes);
     Ok(())
 }
 
@@ -537,6 +579,7 @@ mod tests {
             provider,
             root,
             chat,
+            None,
             None,
             question.to_string(),
             With::Page(page),
@@ -707,6 +750,7 @@ mod tests {
                 root,
                 chat,
                 agent,
+                None,
                 "Hi".into(),
                 With::Page(None),
                 &Stop::default(),
@@ -766,6 +810,7 @@ mod tests {
                 root,
                 chat,
                 agent,
+                None,
                 "Hi".into(),
                 With::Page(None),
                 &Stop::default(),
@@ -787,6 +832,28 @@ mod tests {
         ask_in(&provider, "100", None);
         let asked = provider.asked.lock().unwrap();
         assert_eq!(asked[1].3, agents::instructions(&ws, &coach).unwrap());
+    }
+
+    #[test]
+    fn sawyer_is_told_what_it_has_on_this_device() {
+        let dir = workspace();
+        let provider = Scripted::default();
+        let sawyer = device::Access::default().on_device("/sawyer-work".into());
+        ask(
+            &provider,
+            dir.path(),
+            "100",
+            None,
+            Some(sawyer),
+            "Hi".into(),
+            With::Page(None),
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap();
+        let instructions = &provider.asked.lock().unwrap()[0].3;
+        assert!(instructions.starts_with(ai::INSTRUCTIONS));
+        assert!(instructions.contains("/sawyer-work"), "{instructions}");
     }
 
     #[test]
@@ -847,6 +914,7 @@ mod tests {
             &provider,
             dir.path(),
             "100",
+            None,
             None,
             "Go on".into(),
             With::Page(None),

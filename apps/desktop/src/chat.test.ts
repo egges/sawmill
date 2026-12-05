@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { ChatProgress, ChatStep, ChatTurn, PageSummary } from "./api.ts";
 import {
   type Answered,
+  type Answering,
   Answers,
   answerHtml,
   asked,
@@ -17,12 +18,15 @@ import {
 const step = (did: string, more: Partial<ChatStep> = {}): ChatStep => ({ did, changed: false, failed: false, ...more });
 const page = (id: string, title: string): PageSummary => ({ id, title, parent: null, kind: "page", database: null, position: null, icon: null });
 
-test("an answer grows by text and steps, in the order they come", () => {
-  let turn = asked("How many pages?", 1);
-  turn = withProgress(turn, { type: "text", text: "Let me " });
-  turn = withProgress(turn, { type: "text", text: "look." });
-  turn = withProgress(turn, { type: "step", step: step("Looked through the pages") });
-  expect(turn).toEqual({
+test("an answer grows by text and steps, in the order they come, and what it asks waits beside it", () => {
+  let writing: Answering = { workspace: "/a", chat: "1", agent: "coach", turn: asked("How many pages?", 1), asking: [] };
+  writing = withProgress(writing, { type: "text", text: "Let me " });
+  writing = withProgress(writing, { type: "text", text: "look." });
+  writing = withProgress(writing, { type: "step", step: step("Looked through the pages") });
+  const asking = { id: "r1", does: "Run the command", what: "ls", why: "See the files" };
+  writing = withProgress(writing, { type: "asking", asking });
+  expect(writing.asking).toEqual([asking]);
+  expect(writing.turn).toEqual({
     question: "How many pages?",
     asked: 1,
     answer: "Let me look.",
@@ -126,14 +130,46 @@ test("several chats answer at once, each on its own", async () => {
 
 test("chats being written are in the list, new ones first", () => {
   const kept = [{ id: "100", title: "About the roadmap", asked: 100, agent: null }];
+  const waits = { id: "r1", does: "Run the command" };
   const writing = [
-    { workspace: "/a", chat: "100", agent: null, turn: asked("More?", 300) },
-    { workspace: "/a", chat: "200", agent: "coach", turn: asked("Check the hook\nplease", 200) },
-    { workspace: "/b", chat: "900", agent: null, turn: asked("Elsewhere", 900) },
+    { workspace: "/a", chat: "100", agent: null, turn: asked("More?", 300), asking: [] },
+    { workspace: "/a", chat: "200", agent: "coach", turn: asked("Check the hook\nplease", 200), asking: [waits] },
+    { workspace: "/b", chat: "900", agent: null, turn: asked("Elsewhere", 900), asking: [] },
   ];
   expect(chatsWithAnswers(kept, writing, "/a")).toEqual([
-    { id: "200", title: "Check the hook", asked: 200, agent: "coach", answering: true },
-    { id: "100", title: "About the roadmap", asked: 100, agent: null, answering: true },
+    { id: "200", title: "Check the hook", asked: 200, agent: "coach", answering: true, asking: true },
+    { id: "100", title: "About the roadmap", asked: 100, agent: null, answering: true, asking: false },
   ]);
   expect(chatsWithAnswers(kept, [], "/a")[0].answering).toBe(false);
+});
+
+test("what an answer asked goes once it's answered, and comes back when that fails", async () => {
+  const answers = new Answers();
+  let progress: (progress: ChatProgress) => void = () => {};
+  let done: (turn: ChatTurn) => void = () => {};
+  const ask = (_c: string, _a: string | null, _q: string, _p: string | null, onProgress: (p: ChatProgress) => void) =>
+    new Promise<ChatTurn>((resolve) => {
+      progress = onProgress;
+      done = resolve;
+    });
+  const where = { workspace: "/a", chat: "1", agent: "coach" };
+  const answering = answers.ask(ask, where, "Cut the video", null);
+  await Promise.resolve();
+  progress({ type: "asking", asking: { id: "r1", does: "Run the command", what: "ffmpeg" } });
+  progress({ type: "asking", asking: { id: "r2", does: "Write the file" } });
+
+  const sent: [string, string, boolean][] = [];
+  await answers.answer(where, "r1", true, async (chat, id, yes) => void sent.push([chat, id, yes]));
+  expect(sent).toEqual([["1", "r1", true]]);
+  expect(answers.in("/a", "1")!.asking.map((a) => a.id)).toEqual(["r2"]);
+
+  await answers.answer(where, "r2", false, () => Promise.reject(new Error("gone")));
+  expect(answers.in("/a", "1")!.asking.map((a) => a.id)).toEqual(["r2"]);
+  // Nothing asked by that id: nothing sent.
+  await answers.answer(where, "r9", true, async (chat, id, yes) => void sent.push([chat, id, yes]));
+  expect(sent).toHaveLength(1);
+
+  done(asked("Cut the video", 2));
+  await answering;
+  expect(answers.all()).toEqual([]);
 });

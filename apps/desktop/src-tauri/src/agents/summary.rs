@@ -74,6 +74,7 @@ fn summarize(
         tools: false,
         agent: None,
         workspace: ws.root().to_path_buf(),
+        device: None,
         conversation: Conversation::Once,
         record: None,
     };

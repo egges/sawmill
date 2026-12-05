@@ -14,6 +14,7 @@
 //! never sees or stores it.
 
 mod claude_code;
+pub mod device;
 mod process;
 pub mod writing;
 
@@ -92,6 +93,9 @@ pub struct Request {
     pub agent: Option<String>,
     /// The workspace it works in.
     pub workspace: PathBuf,
+    /// What it may use on this device besides the workspace's tools, as
+    /// set for Sawyer or an agent. Without it, nothing.
+    pub device: Option<device::OnDevice>,
     pub conversation: Conversation,
     /// A file to keep everything the provider says in, as it says it, for
     /// whoever looks into a run that went wrong. It holds page text, so it
@@ -128,6 +132,16 @@ pub enum Event {
         id: String,
         failed: bool,
         result: String,
+    },
+    /// It wants to use the tool `tool` with `input` on this device, and
+    /// waits for the person's answer to `id` ([`Stop::answer`]). Only with
+    /// [`Request::device`].
+    Permission {
+        id: String,
+        tool: String,
+        input: Value,
+        /// What it says it's for.
+        description: Option<String>,
     },
 }
 
@@ -263,6 +277,14 @@ impl AiState {
     pub(crate) fn stop(&self, what: &str) {
         if let Some(stop) = self.answering.lock().unwrap().get(what) {
             stop.stop();
+        }
+    }
+
+    /// Pass the person's answer to the request `id` of the answer in the
+    /// making for `what`, if it's still going.
+    pub(crate) fn answer(&self, what: &str, id: &str, yes: bool) {
+        if let Some(stop) = self.answering.lock().unwrap().get(what) {
+            stop.answer(id, yes);
         }
     }
 }
@@ -442,6 +464,7 @@ pub async fn ai_ask(
         tools: true,
         agent: None,
         workspace,
+        device: None,
         conversation: Conversation::Once,
         record: None,
     };

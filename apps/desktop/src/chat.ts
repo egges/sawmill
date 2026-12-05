@@ -3,18 +3,32 @@
 // what it did in words.
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
-import { type ChatProgress, type ChatStep, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import {
+  type ChatAsking,
+  type ChatProgress,
+  type ChatStep,
+  type ChatSummary,
+  type ChatTurn,
+  type PageSummary,
+  errorText,
+} from "./api.ts";
 
 /** The turn for a question that was just asked, before anything came back. */
 export function asked(question: string, now = Date.now()): ChatTurn {
   return { question, asked: now, answer: "", steps: [], stopped: false };
 }
 
-/** `turn` with the next thing that happened. */
-export function withProgress(turn: ChatTurn, progress: ChatProgress): ChatTurn {
-  return progress.type === "text"
-    ? { ...turn, answer: turn.answer + progress.text }
-    : { ...turn, steps: [...turn.steps, progress.step] };
+/** The answer being written with the next thing that happened. */
+export function withProgress(answering: Answering, progress: ChatProgress): Answering {
+  const turn = answering.turn;
+  switch (progress.type) {
+    case "text":
+      return { ...answering, turn: { ...turn, answer: turn.answer + progress.text } };
+    case "step":
+      return { ...answering, turn: { ...turn, steps: [...turn.steps, progress.step] } };
+    case "asking":
+      return { ...answering, asking: [...answering.asking, progress.asking] };
+  }
 }
 
 /**
@@ -84,10 +98,15 @@ export interface Answering {
   /** The agent the chat is with; null: Sawyer. */
   agent: string | null;
   turn: ChatTurn;
+  /** What it asks to do on this device, waiting for the person's yes. */
+  asking: ChatAsking[];
 }
 
+/** Where an answer is written. */
+type Where = Omit<Answering, "turn" | "asking">;
+
 /** How an answer ended: its turn, or why it was never asked. */
-export type Answered = Omit<Answering, "turn"> & ({ turn: ChatTurn } | { question: string; problem: string });
+export type Answered = Where & ({ turn: ChatTurn } | { question: string; problem: string });
 
 type ChatAsker = (
   chat: string,
@@ -129,20 +148,20 @@ export class Answers {
   /** Ask `question` in `chat` with `ask`, one answer per chat at a time. */
   async ask(
     ask: ChatAsker,
-    where: Omit<Answering, "turn">,
+    where: Where,
     question: string,
     page: string | null,
     before?: () => Promise<void>,
   ): Promise<void> {
     if (this.in(where.workspace, where.chat)) return;
-    const mine: Answering = { ...where, turn: asked(question) };
+    const mine: Answering = { ...where, turn: asked(question), asking: [] };
     this.set([...this.writing, mine]);
     let answered: Answered;
     try {
       await before?.();
       const turn = await ask(where.chat, where.agent, question, page, (progress) => {
         const now = this.writing.find((a) => a.workspace === where.workspace && a.chat === where.chat);
-        if (now) this.set(this.writing.map((a) => (a === now ? { ...a, turn: withProgress(a.turn, progress) } : a)));
+        if (now) this.set(this.writing.map((a) => (a === now ? withProgress(a, progress) : a)));
       });
       answered = { ...where, turn };
     } catch (e) {
@@ -150,6 +169,25 @@ export class Answers {
     }
     this.set(this.writing.filter((a) => !(a.workspace === where.workspace && a.chat === where.chat)));
     this.ended.forEach((listener) => listener(answered));
+  }
+
+  /**
+   * Answer what the answer in `chat` asked (`id`) with `send`. It's no
+   * longer asked meanwhile; if the answer doesn't get through, it's asked
+   * again.
+   */
+  async answer(where: Where, id: string, yes: boolean, send: (chat: string, id: string, yes: boolean) => Promise<void>) {
+    const now = this.in(where.workspace, where.chat);
+    const asking = now?.asking.find((a) => a.id === id);
+    if (!now || !asking) return;
+    const without = (a: Answering) => ({ ...a, asking: a.asking.filter((one) => one.id !== id) });
+    this.set(this.writing.map((a) => (a === now ? without(a) : a)));
+    try {
+      await send(where.chat, id, yes);
+    } catch {
+      const still = this.in(where.workspace, where.chat);
+      if (still) this.set(this.writing.map((a) => (a === still ? { ...a, asking: [...a.asking, asking] } : a)));
+    }
   }
 
   private set(writing: Answering[]) {
@@ -167,10 +205,13 @@ export function chatsWithAnswers(
   chats: ChatSummary[],
   writing: Answering[],
   workspace: string,
-): (ChatSummary & { answering: boolean })[] {
+): (ChatSummary & { answering: boolean; asking: boolean })[] {
   const here = writing.filter((a) => a.workspace === workspace);
   const started = here
     .filter((a) => !chats.some((c) => c.id === a.chat))
     .map((a) => ({ id: a.chat, title: a.turn.question.split("\n")[0].trim(), asked: a.turn.asked, agent: a.agent }));
-  return [...started.reverse(), ...chats].map((c) => ({ ...c, answering: here.some((a) => a.chat === c.id) }));
+  return [...started.reverse(), ...chats].map((c) => {
+    const writing = here.find((a) => a.chat === c.id);
+    return { ...c, answering: !!writing, asking: !!writing?.asking.length };
+  });
 }

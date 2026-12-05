@@ -4,8 +4,11 @@
 //! Agent SDK does, so no Node runtime is needed.
 //!
 //! Claude reaches the workspace only through the app's own MCP server
-//! (`mcp.rs`): its built-in tools (files, shell, web) are off, and so are
-//! the user's own Claude Code settings, plugins and MCP servers, so an
+//! (`mcp.rs`). Its built-in tools (files, shell, web) are off, but for a
+//! chat, with what was allowed on this device ([`OnDevice`]): what it
+//! does with those may need the person's yes, which Claude Code asks for
+//! on stdout and the app answers on stdin, as the Agent SDK does. The user's
+//! own Claude Code settings, plugins and MCP servers are off too, so an
 //! answer here doesn't depend on how they set Claude Code up for coding.
 //! Checked against Claude Code 2.1.
 
@@ -17,6 +20,7 @@ use std::process::Command;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::device::{Allow, OnDevice};
 use super::process::{self, Finished};
 use super::{About, Answer, Conversation, Event, Provider, Request, Status, Stop, Use};
 
@@ -170,7 +174,7 @@ impl Provider for ClaudeCode {
         let found = self.find().ok_or(NOT_FOUND)?;
         let mut command = command(&found.program);
         command.args(["auth", "login"]);
-        let finished = process::run(command, None, stop, |_| {})?;
+        let finished = process::run(command, None, stop, |_, _| {})?;
         if finished.success || stop.asked() {
             return Ok(());
         }
@@ -212,20 +216,18 @@ impl ClaudeCode {
         on_event: &mut dyn FnMut(Event),
     ) -> Result<Run, String> {
         let mut command = command(&found.program);
-        command.current_dir(&request.workspace).args([
-            // The question comes on stdin; the answer leaves as JSON lines,
-            // with the text in pieces as it's written.
+        command.args([
+            // The question comes on stdin and the answer leaves on stdout,
+            // both as JSON lines, with the text in pieces as it's written.
             "--print",
+            "--input-format",
+            "stream-json",
             "--output-format",
             "stream-json",
             "--verbose",
             "--include-partial-messages",
-            // None of its own tools, and no servers but the ones given here.
-            "--tools",
-            "",
+            // No servers but the ones given here.
             "--strict-mcp-config",
-            "--permission-mode",
-            "dontAsk",
             // Nothing of the user's own Claude Code setup.
             "--setting-sources",
             "",
@@ -233,6 +235,17 @@ impl ClaudeCode {
             "--system-prompt",
             &request.instructions,
         ]);
+        // What it may do without asking, as Claude Code's permission rules.
+        let mut allowed = Vec::new();
+        match &request.device {
+            Some(device) => allowed = on_device(&mut command, device)?,
+            // None of its own tools, and nothing that would ask.
+            None => {
+                command
+                    .current_dir(&request.workspace)
+                    .args(["--tools", "", "--permission-mode", "dontAsk"]);
+            }
+        }
         // The workspace's tools, and those without asking.
         if request.tools {
             let server = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -241,12 +254,12 @@ impl ClaudeCode {
                 args.extend([json!("--agent"), json!(agent)]);
             }
             let servers = json!({ "mcpServers": { SERVER: { "command": server, "args": args } } });
-            command.args([
-                "--mcp-config",
-                &servers.to_string(),
-                "--allowedTools",
-                &format!("mcp__{SERVER}"),
-            ]);
+            command.args(["--mcp-config", &servers.to_string()]);
+            allowed.push(format!("mcp__{SERVER}"));
+        }
+        // One rule an argument: a folder's name may hold a space.
+        if !allowed.is_empty() {
+            command.arg("--allowedTools").args(&allowed);
         }
         // Claude Code keeps a conversation itself, as a session.
         match conversation {
@@ -256,15 +269,99 @@ impl ClaudeCode {
         };
         let mut record = request.record.as_deref().and_then(open_record);
         let mut stream = Stream::default();
-        let finished = process::run(command, Some(&request.prompt), stop, |line| {
+        let question = json!({ "type": "user", "message": { "role": "user", "content": request.prompt } });
+        let finished = process::run(command, Some(&format!("{question}\n")), stop, |line, input| {
             if let Some(record) = &mut record {
                 let _ = writeln!(record, "{line}");
             }
-            stream.line(line, on_event)
+            match stream.line(line, on_event) {
+                Some(Said::Asks { id, request }) => input.send(&reply(&id, &request, stop, on_event)),
+                // It waits for another question until there's none.
+                Some(Said::Done) => input.close(),
+                None => {}
+            }
         })?;
         stream.lost |= finished.stderr.contains(LOST);
         Ok(Run { finished, stream })
     }
+}
+
+/// Claude Code's own tools for files, which a chat always has: where it
+/// may change files without asking is its own folder and the folders
+/// allowed always.
+const FILE_TOOLS: [&str; 5] = ["Read", "Write", "Edit", "Glob", "Grep"];
+const COMMAND_TOOLS: [&str; 1] = ["Bash"];
+const WEB_TOOLS: [&str; 2] = ["WebFetch", "WebSearch"];
+
+/// What may be used on this device: it works in its own folder, with the
+/// folders it was given, and reads in those without asking. What it may
+/// do without asking besides comes back as permission rules; for the rest
+/// Claude Code asks, and that comes to the app ([`reply`]).
+fn on_device(command: &mut Command, device: &OnDevice) -> Result<Vec<String>, String> {
+    std::fs::create_dir_all(&device.home).map_err(|e| format!("Couldn't make the AI's own folder: {e}"))?;
+    // The rules match where a file really is.
+    let home = std::fs::canonicalize(&device.home).map_err(|e| e.to_string())?;
+    let access = &device.access;
+    let mut tools = FILE_TOOLS.to_vec();
+    let mut allowed = vec![changing_files_in(&home)];
+    for (allow, kind) in [
+        (access.commands, &COMMAND_TOOLS[..]),
+        (access.web, &WEB_TOOLS[..]),
+    ] {
+        if allow != Allow::Off {
+            tools.extend(kind);
+        }
+        if allow == Allow::Always {
+            allowed.extend(kind.iter().map(|tool| tool.to_string()));
+        }
+    }
+    command.current_dir(&home).args([
+        "--tools",
+        &tools.join(","),
+        "--permission-mode",
+        "default",
+        "--permission-prompt-tool",
+        "stdio",
+    ]);
+    for folder in &access.folders {
+        command.arg(format!("--add-dir={}", folder.path.display()));
+        if folder.always {
+            allowed.push(changing_files_in(&folder.path));
+        }
+    }
+    Ok(allowed)
+}
+
+/// The rule that lets Claude Code change files in `folder` without asking:
+/// `//` starts an absolute path in its rules.
+fn changing_files_in(folder: &Path) -> String {
+    let path = folder.display().to_string().replace('\\', "/");
+    format!("Edit(//{}/**)", path.trim_start_matches('/'))
+}
+
+/// The answer to Claude Code's request `id`: for its permission to use a
+/// tool, the person's (no, when it's stopped meanwhile). Nothing else is
+/// asked of the app.
+fn reply(id: &str, request: &Value, stop: &Stop, on_event: &mut dyn FnMut(Event)) -> String {
+    let response = if request["subtype"] == "can_use_tool" {
+        on_event(Event::Permission {
+            id: id.to_string(),
+            tool: request["tool_name"].as_str().unwrap_or_default().to_string(),
+            input: request["input"].clone(),
+            description: request["description"].as_str().map(str::to_string),
+        });
+        let answer = match stop.wait_for(id) {
+            Some(true) => json!({ "behavior": "allow", "updatedInput": request["input"] }),
+            _ => json!({ "behavior": "deny", "message": "The person didn't allow it." }),
+        };
+        json!({ "subtype": "success", "request_id": id, "response": answer })
+    } else {
+        json!({ "subtype": "error", "request_id": id, "error": "The app doesn't answer this." })
+    };
+    format!(
+        "{}\n",
+        json!({ "type": "control_response", "response": response })
+    )
 }
 
 /// What Claude Code says of a session it's asked to resume and doesn't have.
@@ -280,6 +377,14 @@ fn last_line(text: &str) -> Option<&str> {
     text.lines().map(str::trim).rfind(|line| !line.is_empty())
 }
 
+/// A line that needs something done about it besides reading it.
+enum Said {
+    /// It asks the app something (`request`), and waits for the reply.
+    Asks { id: String, request: Value },
+    /// The answer is complete.
+    Done,
+}
+
 /// Claude Code's output for one question, read line by line.
 #[derive(Default)]
 struct Stream {
@@ -293,11 +398,11 @@ struct Stream {
 }
 
 impl Stream {
-    fn line(&mut self, line: &str, on_event: &mut dyn FnMut(Event)) {
+    fn line(&mut self, line: &str, on_event: &mut dyn FnMut(Event)) -> Option<Said> {
         // Anything that isn't a message (a warning, say) is skipped.
         let Ok(message) = serde_json::from_str::<Value>(line) else {
             self.lost |= line.contains(LOST);
-            return;
+            return None;
         };
         let blocks = || message["message"]["content"].as_array().into_iter().flatten();
         match message["type"].as_str() {
@@ -332,6 +437,12 @@ impl Stream {
                     });
                 }
             }
+            Some("control_request") => {
+                return Some(Said::Asks {
+                    id: message["request_id"].as_str().unwrap_or_default().to_string(),
+                    request: message["request"].clone(),
+                });
+            }
             Some("result") => {
                 let text = message["result"].as_str().unwrap_or_default().to_string();
                 self.result = Some(if message["is_error"] == true {
@@ -339,9 +450,11 @@ impl Stream {
                 } else {
                     Ok(text)
                 });
+                return Some(Said::Done);
             }
             _ => {}
         }
+        None
     }
 
     /// A piece of a message while Claude writes it.
@@ -549,6 +662,7 @@ mod tests {
     #[cfg(unix)]
     mod with_a_program {
         use super::*;
+        use crate::ai::device::{Access, Folder};
         use std::fs;
         use std::os::unix::fs::PermissionsExt;
 
@@ -562,15 +676,23 @@ case "$1 $2" in
     printf '%s\n' "$@" > "$here/arguments"
     echo run >> "$here/runs"
     pwd > "$here/folder"
-    cat > "$here/question"
+    read -r question
+    printf '%s' "$question" > "$here/question"
     case " $* " in *" --resume gone "*)
       echo "No conversation found with session ID: gone" >&2
       echo '{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"gone"}'
       exit 1 ;;
     esac
     echo '{"type":"system","subtype":"init","session_id":"session-1"}'
+    case " $* " in *" --permission-prompt-tool "*)
+      echo '{"type":"control_request","request_id":"req-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"},"description":"List the files"}}'
+      read -r reply
+      printf '%s' "$reply" > "$here/reply" ;;
+    esac
     echo '{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello!"}}}'
     echo '{"type":"result","subtype":"success","is_error":false,"result":"Hello!"}'
+    # Like Claude Code, it waits for another question until stdin closes.
+    read -r more || true
     ;;
 esac
 "#;
@@ -650,6 +772,7 @@ esac
                 tools: true,
                 agent: None,
                 workspace: workspace.to_path_buf(),
+                device: None,
                 conversation,
                 record: None,
             }
@@ -675,7 +798,11 @@ esac
                 ]
             );
 
-            assert_eq!(installed.saved("question"), "How many pages are there?");
+            let question: Value = serde_json::from_str(&installed.saved("question")).unwrap();
+            assert_eq!(
+                question,
+                json!({"type": "user", "message": {"role": "user", "content": "How many pages are there?"}})
+            );
             assert_eq!(
                 fs::canonicalize(installed.saved("folder").trim()).unwrap(),
                 fs::canonicalize(workspace.path()).unwrap()
@@ -684,6 +811,8 @@ esac
             let arguments = installed.arguments();
             // No built-in tools, and no servers but the app's own.
             assert_eq!(after(&arguments, "--tools"), "");
+            assert_eq!(after(&arguments, "--permission-mode"), "dontAsk");
+            assert!(!arguments.iter().any(|a| a == "--permission-prompt-tool"));
             assert!(arguments.iter().any(|a| a == "--strict-mcp-config"));
             assert_eq!(after(&arguments, "--allowedTools"), "mcp__sawmill");
             let servers: Value = serde_json::from_str(after(&arguments, "--mcp-config")).unwrap();
@@ -760,6 +889,107 @@ esac
             );
             assert_eq!(installed.saved("runs").lines().count(), 2);
             assert!(!installed.arguments().iter().any(|a| a == "--resume"));
+        }
+
+        #[test]
+        fn an_agent_uses_the_device_and_asks_the_person_first() {
+            let installed = install();
+            let workspace = tempfile::tempdir().unwrap();
+            let videos = tempfile::tempdir().unwrap();
+            let sounds = tempfile::tempdir().unwrap();
+            let home = workspace
+                .path()
+                .join(".docsync")
+                .join("agents")
+                .join("abc")
+                .join("work");
+            let mut request = request(workspace.path(), Conversation::New);
+            let folder = |path: &Path, always| Folder {
+                path: fs::canonicalize(path).unwrap(),
+                always,
+            };
+            request.device = Some(OnDevice {
+                access: Access {
+                    commands: Allow::Ask,
+                    web: Allow::Always,
+                    folders: vec![folder(videos.path(), true), folder(sounds.path(), false)],
+                },
+                home: home.clone(),
+            });
+            for yes in [true, false] {
+                let stop = Stop::default();
+                let mut events = Vec::new();
+                let answer = installed
+                    .claude
+                    .ask(&request, &stop, &mut |event| {
+                        if let Event::Permission { id, .. } = &event {
+                            stop.answer(id, yes);
+                        }
+                        events.push(event);
+                    })
+                    .unwrap();
+                assert_eq!(answer.text, "Hello!");
+                assert!(events.contains(&Event::Permission {
+                    id: "req-1".into(),
+                    tool: "Bash".into(),
+                    input: json!({"command": "ls"}),
+                    description: Some("List the files".into()),
+                }));
+                let reply: Value = serde_json::from_str(&installed.saved("reply")).unwrap();
+                assert_eq!(reply["type"], "control_response");
+                assert_eq!(reply["response"]["request_id"], "req-1");
+                let response = &reply["response"]["response"];
+                if yes {
+                    assert_eq!(
+                        *response,
+                        json!({"behavior": "allow", "updatedInput": {"command": "ls"}})
+                    );
+                } else {
+                    assert_eq!(response["behavior"], "deny");
+                }
+            }
+
+            // Its own folder, made for it, and only the tools it was given.
+            let home = fs::canonicalize(&home).unwrap();
+            assert_eq!(fs::canonicalize(installed.saved("folder").trim()).unwrap(), home);
+            let arguments = installed.arguments();
+            assert_eq!(
+                after(&arguments, "--tools"),
+                "Read,Write,Edit,Glob,Grep,Bash,WebFetch,WebSearch"
+            );
+            assert_eq!(after(&arguments, "--permission-mode"), "default");
+            assert_eq!(after(&arguments, "--permission-prompt-tool"), "stdio");
+            for given in [videos.path(), sounds.path()] {
+                let given = fs::canonicalize(given).unwrap();
+                assert!(arguments.contains(&format!("--add-dir={}", given.display())));
+            }
+            // Without asking: changing files in its own folder and the one
+            // allowed always, the web, and the workspace's tools.
+            let at = arguments.iter().position(|a| a == "--allowedTools").unwrap();
+            let rules: Vec<&str> = arguments[at + 1..]
+                .iter()
+                .take_while(|a| !a.starts_with("--"))
+                .map(String::as_str)
+                .collect();
+            let videos = fs::canonicalize(videos.path()).unwrap();
+            assert_eq!(
+                rules,
+                [
+                    changing_files_in(&home).as_str(),
+                    "WebFetch",
+                    "WebSearch",
+                    changing_files_in(&videos).as_str(),
+                    "mcp__sawmill",
+                ]
+            );
+        }
+
+        #[test]
+        fn a_rule_for_a_folder_names_it_whole() {
+            assert_eq!(
+                changing_files_in(Path::new("/Users/ada/Raw footage")),
+                "Edit(//Users/ada/Raw footage/**)"
+            );
         }
 
         #[test]

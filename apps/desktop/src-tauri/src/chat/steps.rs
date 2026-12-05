@@ -28,6 +28,50 @@ pub struct Step {
     pub failed: bool,
 }
 
+/// Something the AI asks to do on this device, in words for the chat:
+/// "Run the command “ls”", with why it wants to.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Asking {
+    /// What the answer goes to (`chat_answer`).
+    pub id: String,
+    /// What it wants to do, read before `what`: "Run the command".
+    pub does: String,
+    /// What to, whole: the command, the file, the address.
+    pub what: Option<String>,
+    /// Why, as it says it.
+    pub why: Option<String>,
+}
+
+/// One of the harness's own tools on the device (`ai::DeviceTool`): what
+/// asking for it says, what was done with it, and what to, as given.
+fn on_device(tool: &str, input: &Value) -> Option<(&'static str, &'static str, Option<String>)> {
+    let field = |name: &str| input[name].as_str().map(str::to_string);
+    Some(match tool {
+        "Bash" => ("Run the command", "Ran the command", field("command")),
+        "Read" => ("Read the file", "Read the file", field("file_path")),
+        "Write" => ("Write the file", "Wrote the file", field("file_path")),
+        "Edit" => ("Change the file", "Changed the file", field("file_path")),
+        "Glob" => ("Look for the files", "Looked for the files", field("pattern")),
+        "Grep" => ("Search the files for", "Searched the files for", field("pattern")),
+        "WebFetch" => ("Read the web page", "Read the web page", field("url")),
+        "WebSearch" => ("Search the web for", "Searched the web for", field("query")),
+        _ => return None,
+    })
+}
+
+/// How much of a command a step shows; asking shows all of it.
+const STEP_WHAT: usize = 120;
+
+/// What asking to use `tool` with `input` says.
+pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>) -> Asking {
+    let (does, what) = match on_device(tool, input) {
+        Some((does, _, what)) => (does.to_string(), what),
+        None => (format!("Use {tool}"), None),
+    };
+    Asking { id, does, what, why }
+}
+
 /// The step for a call of `tool` with `input`, which gave `result`.
 pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: bool) -> Step {
     let pages = tree::list_pages(ws).unwrap_or_default();
@@ -171,13 +215,32 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
             changed: true,
             ..only("Took an item out of the Inbox")
         },
-        other => only(other),
+        other => match on_device(other, input) {
+            Some((_, did, what)) => Step {
+                // A file by its name: the folder is in what was asked.
+                what: what.map(|what| match other {
+                    "Read" | "Write" | "Edit" => what.rsplit(['/', '\\']).next().unwrap_or(&what).to_string(),
+                    _ => shortened(&what),
+                }),
+                ..only(did)
+            },
+            None => only(other),
+        },
     };
     if failed {
         step.failed = true;
         step.changed = false;
     }
     step
+}
+
+/// `text` on one line, cut at [`STEP_WHAT`] characters.
+fn shortened(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(STEP_WHAT) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line,
+    }
 }
 
 #[cfg(test)]
@@ -401,6 +464,58 @@ mod tests {
             step(&ws, "delete_everything", &json!({}), "", false),
             did("delete_everything", None)
         );
+    }
+
+    #[test]
+    fn what_it_did_on_the_device() {
+        let space = Space::new();
+        let ws = Workspace::new(space.dir.path());
+        let long = format!("ffmpeg -i in.mov\n  {} out.mp4", "-vf scale=1280:-2 ".repeat(10));
+        let ran = step(&ws, "Bash", &json!({ "command": long }), "", false);
+        assert_eq!(ran.did, "Ran the command");
+        let what = ran.what.unwrap();
+        assert!(
+            what.starts_with("ffmpeg -i in.mov -vf") && what.ends_with('…'),
+            "{what}"
+        );
+        assert_eq!(what.chars().count(), STEP_WHAT + 1);
+        assert_eq!(
+            step(
+                &ws,
+                "Write",
+                &json!({ "file_path": "/Users/ada/Videos/cut.txt" }),
+                "",
+                false
+            ),
+            did("Wrote the file", Some("cut.txt"))
+        );
+        assert_eq!(
+            step(&ws, "WebSearch", &json!({ "query": "ffmpeg crop" }), "", true),
+            Step {
+                failed: true,
+                ..did("Searched the web for", Some("ffmpeg crop"))
+            }
+        );
+    }
+
+    #[test]
+    fn asking_says_all_of_what_it_wants() {
+        let command = "rm -rf ~/Videos/old && echo done";
+        assert_eq!(
+            asking(
+                "r1".into(),
+                "Bash",
+                &json!({ "command": command }),
+                Some("Tidy up".into())
+            ),
+            Asking {
+                id: "r1".into(),
+                does: "Run the command".into(),
+                what: Some(command.into()),
+                why: Some("Tidy up".into()),
+            }
+        );
+        assert_eq!(asking("r2".into(), "Odd", &json!({}), None).does, "Use Odd");
     }
 
     #[test]

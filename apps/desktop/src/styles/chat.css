@@ -85,6 +85,11 @@
   background: var(--brand);
 }
 
+/* An answer waits for the person's yes: the dot in the warning colour. */
+.chat-button.asking::after {
+  background: var(--warn);
+}
+
 /* An answer came while the chat was closed: a check where the dot was, popping in. */
 .chat-button-done {
   position: absolute;
@@ -489,6 +494,45 @@
 
 .chat-note {
   margin: 0;
+}
+
+/* Something an agent asks to do on this device, with the person's answer. */
+.chat-asking {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--warn-bg);
+}
+
+.chat-asking-does,
+.chat-asking-why {
+  margin: 0;
+}
+
+.chat-asking-does {
+  font-weight: 500;
+}
+
+.chat-asking-what {
+  max-height: 160px;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: var(--font-code);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-asking-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* The pages an answer made or changed, to open. */

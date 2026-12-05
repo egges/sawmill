@@ -96,17 +96,11 @@
   margin-top: -4px;
 }
 
-/* The kinds of place, as segmented buttons with a word each. */
+/* The kinds of place, as segmented buttons with a word each (settings.css). */
 .segmented.places {
   justify-self: start;
 }
 
-.segmented.places .segment {
-  width: auto;
-  gap: 6px;
-  padding: 0 12px;
-  font-weight: 500;
-}
 
 /* "On this device  Change…" */
 .kept-in-row {

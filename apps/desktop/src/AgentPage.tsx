@@ -3,14 +3,16 @@
 // page is), with a button to talk to it. Its skills are listed under it in
 // the sidebar and open in the editor from there (AgentDocView.tsx). Its name
 // and icon are changed here by hand; the line on what it does is the AI's,
-// never edited by hand (agents-design.md).
-import { type KeyboardEvent, useEffect, useState } from "react";
+// never edited by hand (agents-design.md). What it may use on this device
+// besides the pages is set here too (DeviceSettings.tsx).
+import { type KeyboardEvent, useCallback, useEffect, useState } from "react";
 import { MessageSquare } from "lucide-react";
-import { type AgentDetails, type WorkspaceInfo, failed } from "./api.ts";
+import { type AgentDetails, type DeviceAccess, type WorkspaceInfo, failed } from "./api.ts";
 import { Backlinks } from "./Backlinks.tsx";
 import type { Linkable } from "./pageLinks.tsx";
 import { AgentTextEditor } from "./AgentDocView.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
+import { DeviceSettings } from "./DeviceSettings.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
 import { useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
@@ -43,6 +45,9 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
     if (agent && initialNotes === null) setInitialNotes(agent.notes);
   }, [agent]);
   const [gone, setGone] = useState(false);
+  // Stable, as the settings read again when they change.
+  const loadDevice = useCallback(() => agents.device(id), [agents, id]);
+  const saveDevice = useCallback((access: DeviceAccess) => agents.setDevice(id, access), [agents, id]);
 
   if (!agent || agent.id !== id || initialNotes === null)
     return (
@@ -83,6 +88,10 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
       <button className="button primary" onClick={onChat}>
         <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
       </button>
+
+      <h2>On this device</h2>
+      <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
+      <DeviceSettings name={agent.name} load={loadDevice} save={saveDevice} onError={onError} />
 
       <h2>Notes</h2>
       <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
